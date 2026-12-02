@@ -169,3 +169,6 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Binary terrain data (heightmaps/splatmaps) - large, store in LFS
+*[Tt]errain*.asset      lfs

@@ -1,0 +1,55 @@
+PROJECT REQUIREMENTS
+====================
+See READ_ME_FIRST.md for step-by-step setup instructions.
+
+------------------------------------------------------------
+1. SOFTWARE
+------------------------------------------------------------
+Unity Editor ........ 6000.6.11f1  (install through Unity Hub - use this exact version)
+Git ................. https://git-scm.com/downloads
+Git LFS ............. Included with Git for Windows. Run "git lfs install" once.
+Unity Hub ........... https://unity.com/download
+
+------------------------------------------------------------
+2. UNITY ASSET STORE PACKAGES  (all FREE - NOT included in the repo)
+------------------------------------------------------------
+Sign in to the Asset Store with your Unity account, open each link, click
+"Add to My Assets", then import it inside Unity from
+Window > Package Manager > My Assets.
+
+Import every package into its default folder. Do not rename or move it.
+
+[1] Flooded Grounds
+    Folder : Assets/Flooded_Grounds
+    Link   : https://assetstore.unity.com/packages/3d/environments/flooded-grounds-48529
+
+[2] Hills, Mountains and Lakes - Terrains, Stamps and Brushes  (Wizards Code)
+    Folder : Assets/Wizards Code
+    Link   : https://assetstore.unity.com/packages/3d/environments/landscapes/hills-mountains-and-lakes-terrains-stamps-and-brushes-220273
+
+[3] Terrain Tools Sample Asset Pack  (Unity)
+    Folder : Assets/TerrainSampleAssets
+    Link   : https://assetstore.unity.com/packages/2d/textures-materials/terrain-tools-sample-asset-pack-145808
+
+[4] Grass Flowers Pack Free  (ALP)
+    Folder : Assets/ALP_Assets
+    Link   : https://assetstore.unity.com/packages/2d/textures-materials/nature/grass-flowers-pack-free-138810
+
+[5] Grass And Flowers Pack 1
+    Folder : Assets/Grass And Flowers Pack 1
+    Link   : https://assetstore.unity.com/packages/2d/textures-materials/grass-and-flowers-pack-1-17100
+
+[6] Simple Water Shader URP  (IgniteCoders)
+    Folder : Assets/IgniteCoders
+    Link   : https://assetstore.unity.com/packages/2d/textures-materials/water/simple-water-shader-urp-191449
+
+[7] Medieval Tent Small  (kawetofe)
+    Folder : Assets/kawetofe_Assets
+    Link   : https://assetstore.unity.com/packages/3d/environments/fantasy/medieval-tent-small-18736
+
+------------------------------------------------------------
+3. ALREADY INCLUDED IN THE REPO  (nothing to download)
+------------------------------------------------------------
+- AbstractOcclusion WebGpuWater (MIT licence) ... Packages/com.abstractocclusion.webgpuwater
+- Unity registry packages (URP, HDRP, Terrain Tools, Shader Graph, Input System)
+  ... Unity installs these automatically from Packages/manifest.json

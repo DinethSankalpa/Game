@@ -112,3 +112,23 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# ---------------------------------------------------------------
+# Third-party Asset Store packs - NOT committed (too large for git/LFS).
+# Each teammate downloads these from the Unity Asset Store.
+# See REQUIREMENTS.txt and READ_ME_FIRST.md.
+# ---------------------------------------------------------------
+/[Aa]ssets/ALP_Assets/
+/[Aa]ssets/ALP_Assets.meta
+/[Aa]ssets/Flooded_Grounds/
+/[Aa]ssets/Flooded_Grounds.meta
+/[Aa]ssets/Grass And Flowers Pack 1/
+/[Aa]ssets/Grass And Flowers Pack 1.meta
+/[Aa]ssets/IgniteCoders/
+/[Aa]ssets/IgniteCoders.meta
+/[Aa]ssets/TerrainSampleAssets/
+/[Aa]ssets/TerrainSampleAssets.meta
+/[Aa]ssets/Wizards Code/
+/[Aa]ssets/Wizards Code.meta
+/[Aa]ssets/kawetofe_Assets/
+/[Aa]ssets/kawetofe_Assets.meta
