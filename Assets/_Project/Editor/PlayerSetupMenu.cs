@@ -1,4 +1,5 @@
 using Subject22.Interaction;
+using Subject22.Items;
 using Subject22.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -73,10 +74,30 @@ namespace Subject22.EditorTools
             bool added = false;
             added |= Ensure<PlayerStamina>(player);
             added |= Ensure<FirstPersonController>(player);
+            if (Ensure<Inventory>(player))
+            {
+                added = true;
+                GiveStartingKnife(player.GetComponent<Inventory>());
+            }
             added |= Ensure<PlayerInteractor>(player);
             added |= Ensure<InteractionPromptUI>(player);
+            added |= Ensure<PickupFeedUI>(player);
             added |= Ensure<PlayerDebugHUD>(player);
             return added;
+        }
+
+        /// <summary>GDD 3.3: the Rusty Knife is held from the start.</summary>
+        static void GiveStartingKnife(Inventory inventory)
+        {
+            var knife = AssetDatabase.LoadAssetAtPath<ItemDefinition>("Assets/_Project/Data/Items/RustyKnife.asset");
+            if (knife == null) return;
+            var so = new SerializedObject(inventory);
+            var list = so.FindProperty("startingItems");
+            list.arraySize = 1;
+            var entry = list.GetArrayElementAtIndex(0);
+            entry.FindPropertyRelative("item").objectReferenceValue = knife;
+            entry.FindPropertyRelative("amount").intValue = 1;
+            so.ApplyModifiedProperties();
         }
 
         static bool Ensure<T>(GameObject go) where T : Component

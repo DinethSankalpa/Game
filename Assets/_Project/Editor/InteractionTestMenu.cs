@@ -1,4 +1,5 @@
 using Subject22.Interaction;
+using Subject22.Items;
 using Subject22.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -42,15 +43,47 @@ namespace Subject22.EditorTools
             var gateOpenable = gate.AddComponent<Openable>();
             Configure(gateOpenable, ("motion", 1), ("openableFrom", 1), ("openPrompt", "Lift Gate"), ("canClose", false));
 
-            // 3. Crate that needs a 1.5 s hold, like prying a supply box.
-            var crate = Box("Test Crate (hold E)", root.transform, new Vector3(3f, 0.4f, 0f), new Vector3(1.2f, 0.8f, 0.8f), new Color(0.6f, 0.5f, 0.2f));
+            // 3. Crate that needs the Crowbar and a 1.5 s hold, like prying a supply box.
+            var crate = Box("Test Crate (needs Crowbar, hold E)", root.transform, new Vector3(3f, 0.4f, 0f), new Vector3(1.2f, 0.8f, 0.8f), new Color(0.6f, 0.5f, 0.2f));
             var interactable = crate.AddComponent<Interactable>();
             Configure(interactable, ("prompt", "Pry Open"), ("holdDuration", 1.5f), ("debugMessage", "Crate pried open."));
+            SetRequirement(interactable, "requires", Item("Crowbar"), 1);
+
+            // 4. Pickups: 5 Wood, a Can of Food eaten on the spot, and the Crowbar for the crate.
+            AddPickup(root.transform, "Test Pickup: 5 Wood", new Vector3(-1f, 0.15f, 1.5f), Item("Wood"), 5, false, new Color(0.5f, 0.35f, 0.2f));
+            AddPickup(root.transform, "Test Pickup: Can of Food (eat)", new Vector3(0.5f, 0.15f, 1.5f), Item("CanOfFood"), 1, true, new Color(0.7f, 0.7f, 0.75f));
+            AddPickup(root.transform, "Test Pickup: Crowbar", new Vector3(2f, 0.15f, 1.5f), Item("Crowbar"), 1, false, new Color(0.6f, 0.1f, 0.1f));
 
             foreach (Transform child in root.transform) SnapToGround(child);
 
             Selection.activeGameObject = root;
             EditorSceneManager.MarkSceneDirty(root.scene);
+        }
+
+        static ItemDefinition Item(string file) =>
+            AssetDatabase.LoadAssetAtPath<ItemDefinition>($"Assets/_Project/Data/Items/{file}.asset");
+
+        static void AddPickup(Transform parent, string name, Vector3 localPos, ItemDefinition item, int amount, bool eat, Color colour)
+        {
+            var go = Box(name, parent, localPos, new Vector3(0.4f, 0.3f, 0.4f), colour);
+            var pickup = go.AddComponent<Pickup>();
+            Configure(pickup, ("consumeImmediately", eat));
+            var so = new SerializedObject(pickup);
+            var list = so.FindProperty("items");
+            list.arraySize = 1;
+            list.GetArrayElementAtIndex(0).FindPropertyRelative("item").objectReferenceValue = item;
+            list.GetArrayElementAtIndex(0).FindPropertyRelative("amount").intValue = amount;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetRequirement(Object target, string field, ItemDefinition item, int amount)
+        {
+            var so = new SerializedObject(target);
+            var list = so.FindProperty(field).FindPropertyRelative("items");
+            list.arraySize = 1;
+            list.GetArrayElementAtIndex(0).FindPropertyRelative("item").objectReferenceValue = item;
+            list.GetArrayElementAtIndex(0).FindPropertyRelative("amount").intValue = amount;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static GameObject Box(string name, Transform parent, Vector3 localPos, Vector3 size, Color colour)

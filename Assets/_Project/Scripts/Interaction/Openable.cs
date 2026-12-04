@@ -1,3 +1,4 @@
+using Subject22.Items;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -29,6 +30,9 @@ namespace Subject22.Interaction
         [SerializeField] bool canClose = true;
         [SerializeField] bool locked;
         [SerializeField] string lockedPrompt = "Locked";
+
+        [Tooltip("Items needed to open it, e.g. the Crowbar for the depot gate. Not needed to close it.")]
+        [SerializeField] ItemRequirement requiresToOpen = new ItemRequirement();
 
         [Header("One-way latch")]
         [Tooltip("Front = the side this object's blue Z arrow points to.")]
@@ -75,20 +79,24 @@ namespace Subject22.Interaction
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (locked) return lockedPrompt;
-            if (!IsOpen && !OnAllowedSide(interactor)) return wrongSidePrompt;
-            return IsOpen ? closePrompt : openPrompt;
+            if (IsOpen) return closePrompt;
+            if (!OnAllowedSide(interactor)) return wrongSidePrompt;
+            if (!requiresToOpen.IsMet(interactor?.Inventory)) return requiresToOpen.MissingText(interactor?.Inventory);
+            return openPrompt;
         }
 
         public bool CanInteract(PlayerInteractor interactor)
         {
             if (locked) return false;
             if (IsOpen) return canClose;
-            return OnAllowedSide(interactor);
+            return OnAllowedSide(interactor) && requiresToOpen.IsMet(interactor?.Inventory);
         }
 
         public void Interact(PlayerInteractor interactor)
         {
-            if (IsOpen) Close(); else Open();
+            if (IsOpen) { Close(); return; }
+            requiresToOpen.ConsumeFrom(interactor?.Inventory);
+            Open();
         }
 
         /// <summary>Open from a script (story events) regardless of side.</summary>

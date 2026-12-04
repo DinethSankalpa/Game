@@ -30,6 +30,8 @@ namespace Subject22.Interaction
         public float HoldProgress => _current != null && _current.HoldDuration > 0f
             ? Mathf.Clamp01(_holdTime / _current.HoldDuration) : 0f;
         public Transform ViewPoint => viewPoint;
+        /// <summary>The player's inventory, for pickups and item requirements. May be null on test rigs.</summary>
+        public Items.Inventory Inventory { get; private set; }
 
         /// <summary>Raised when the interactable under the crosshair changes (may be null).</summary>
         public event Action<IInteractable> FocusChanged;
@@ -39,6 +41,7 @@ namespace Subject22.Interaction
         void Awake()
         {
             _controller = GetComponent<FirstPersonController>();
+            Inventory = GetComponent<Items.Inventory>();
             if (viewPoint == null)
             {
                 var cam = GetComponentInChildren<Camera>();

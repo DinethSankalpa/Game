@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c717575e6d804ab0b3a1f7d08b33f792, type: 3}
+  m_Name: Cardboard
+  m_EditorClassIdentifier: Assembly-CSharp::Subject22.Items.ItemDefinition
+  id: cardboard
+  displayName: 'Cardboard'
+  category: 0
+  description: 'Stiff cardboard. Good enough for a signal shutter.'
+  icon: {fileID: 0}
+  staminaRestore: 0
+  healthRestore: 0

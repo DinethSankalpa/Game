@@ -1,3 +1,4 @@
+using Subject22.Items;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -19,6 +20,9 @@ namespace Subject22.Interaction
         [SerializeField] bool blocked;
         [SerializeField] string blockedPrompt = "";
 
+        [Tooltip("Items needed to use it, e.g. 20 Wire + 5 Scrap Metal for the antenna (tick Consume to use them up).")]
+        [SerializeField] ItemRequirement requires = new ItemRequirement();
+
         [Tooltip("Optional: printed to the Console when used. Handy for placeholders before the real behaviour exists.")]
         [SerializeField] string debugMessage = "";
 
@@ -37,12 +41,19 @@ namespace Subject22.Interaction
             if (reason != null) blockedPrompt = reason;
         }
 
-        public virtual string GetPrompt(PlayerInteractor interactor) => blocked && !string.IsNullOrEmpty(blockedPrompt) ? blockedPrompt : prompt;
-        public virtual bool CanInteract(PlayerInteractor interactor) => !blocked;
+        public virtual string GetPrompt(PlayerInteractor interactor)
+        {
+            if (blocked && !string.IsNullOrEmpty(blockedPrompt)) return blockedPrompt;
+            if (!requires.IsMet(interactor?.Inventory)) return requires.MissingText(interactor?.Inventory);
+            return prompt;
+        }
+
+        public virtual bool CanInteract(PlayerInteractor interactor) => !blocked && requires.IsMet(interactor?.Inventory);
 
         public virtual void Interact(PlayerInteractor interactor)
         {
             Used = true;
+            requires.ConsumeFrom(interactor?.Inventory);
             if (!string.IsNullOrEmpty(debugMessage)) Debug.Log($"[{name}] {debugMessage}", this);
             onInteract.Invoke();
             if (oneShot) enabled = false;
