@@ -1,3 +1,4 @@
+using Subject22.Interaction;
 using Subject22.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -16,12 +17,18 @@ namespace Subject22.EditorTools
             var existing = Object.FindAnyObjectByType<FirstPersonController>();
             if (existing != null)
             {
-                if (!EditorUtility.DisplayDialog("Player already exists",
-                        $"'{existing.name}' is already in the scene. Move it to where the Scene view is looking?", "Move it", "Cancel"))
-                    return;
-                Undo.RecordObject(existing.transform, "Move Player");
-                existing.transform.position = FindSpawnPoint();
+                // Bring an older player up to date with any components added since it was created.
+                bool added = AddMissingComponents(existing.gameObject);
+                bool move = EditorUtility.DisplayDialog("Player already exists",
+                    $"'{existing.name}' is already in the scene." + (added ? " Missing components were added to it." : "") +
+                    "\n\nMove it to where the Scene view is looking?", "Move it", "Leave it");
+                if (move)
+                {
+                    Undo.RecordObject(existing.transform, "Move Player");
+                    existing.transform.position = FindSpawnPoint();
+                }
                 Selection.activeGameObject = existing.gameObject;
+                EditorSceneManager.MarkSceneDirty(existing.gameObject.scene);
                 return;
             }
 
@@ -35,10 +42,6 @@ namespace Subject22.EditorTools
             cc.center = new Vector3(0f, 0.9f, 0f);
             cc.slopeLimit = 50f;
             cc.stepOffset = 0.4f;
-            player.AddComponent<PlayerStamina>();
-            player.AddComponent<FirstPersonController>();
-            player.AddComponent<PlayerDebugHUD>();
-
             var camGo = new GameObject("PlayerCamera") { tag = "MainCamera" };
             camGo.transform.SetParent(player.transform, false);
             camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
@@ -47,6 +50,9 @@ namespace Subject22.EditorTools
             cam.farClipPlane = 3000f; // the far lighthouse island is about 1 km away
             cam.fieldOfView = 70f;
             camGo.AddComponent<AudioListener>();
+
+            // Added after the camera exists so components that look for it in Awake find it.
+            AddMissingComponents(player);
 
             // Only one camera and audio listener should be active.
             foreach (var other in Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
@@ -59,6 +65,25 @@ namespace Subject22.EditorTools
 
             Selection.activeGameObject = player;
             EditorSceneManager.MarkSceneDirty(player.scene);
+        }
+
+        /// <summary>Adds any player component that's missing. Returns true if something was added.</summary>
+        static bool AddMissingComponents(GameObject player)
+        {
+            bool added = false;
+            added |= Ensure<PlayerStamina>(player);
+            added |= Ensure<FirstPersonController>(player);
+            added |= Ensure<PlayerInteractor>(player);
+            added |= Ensure<InteractionPromptUI>(player);
+            added |= Ensure<PlayerDebugHUD>(player);
+            return added;
+        }
+
+        static bool Ensure<T>(GameObject go) where T : Component
+        {
+            if (go.GetComponent<T>() != null) return false;
+            Undo.AddComponent<T>(go);
+            return true;
         }
 
         /// <summary>Ground point under the Scene view's centre, or the origin if nothing is hit.</summary>
