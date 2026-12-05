@@ -9,11 +9,16 @@ namespace Subject22.EditorTools
         internal const string MeshFolder = "Assets/_Project/Islands/Meshes";
         internal const string MaterialFolder = "Assets/_Project/Islands/Materials";
 
+        const float TaperPower = 0.75f, DepthCurve = 1.15f;
+
         /// <summary>
         /// Upside-down rocky cone: a ring of <paramref name="topRadius"/> at y = 0 narrowing to a point
         /// <paramref name="depth"/> below. With <paramref name="withTopCap"/> it also gets a flat top.
+        /// <paramref name="radiusAt"/> (angle in radians, measured from +X toward +Z) overrides the top
+        /// radius per direction so the rock follows an uneven coastline exactly.
         /// </summary>
-        internal static Mesh RockUnderside(string name, float topRadius, float depth, int seed, bool withTopCap)
+        internal static Mesh RockUnderside(string name, float topRadius, float depth, int seed, bool withTopCap,
+                                           System.Func<float, float> radiusAt = null)
         {
             const int segments = 56, rings = 9;
             var rng = new System.Random(seed);
@@ -27,14 +32,14 @@ namespace Subject22.EditorTools
             for (int r = 0; r <= rings; r++)
             {
                 float t = r / (float)rings;
-                float ringRadius = topRadius * Mathf.Pow(1f - t, 0.75f);
-                float y = -depth * Mathf.Pow(t, 1.15f);
+                float taper = Mathf.Pow(1f - t, TaperPower);
+                float y = -depth * Mathf.Pow(t, DepthCurve);
                 for (int s = 0; s <= segments; s++) // one extra column so the texture seam wraps cleanly
                 {
                     float a = s / (float)segments * Mathf.PI * 2f;
                     // The top ring stays close to round so it lines up with the island's edge.
-                    float wobble = r == 0 ? Noise(0.03f) : Noise(0.18f);
-                    float rr = ringRadius * (1f + wobble);
+                    float wobble = r == 0 ? (radiusAt != null ? 0f : Noise(0.03f)) : Noise(0.12f);
+                    float rr = (radiusAt != null ? radiusAt(a) : topRadius) * taper * (1f + wobble);
                     if (s == segments) { verts.Add(verts[verts.Count - segments]); uvs.Add(new Vector2(topRadius * Mathf.PI * 2f / tile, y / tile)); continue; }
                     var vtx = new Vector3(Mathf.Cos(a) * rr, y + (r == 0 ? 0f : Noise(depth * 0.03f)), Mathf.Sin(a) * rr);
                     verts.Add(vtx);
@@ -73,6 +78,13 @@ namespace Subject22.EditorTools
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return SaveMesh(mesh);
+        }
+
+        /// <summary>How far the rock face has pulled in, as a fraction of the top radius, at a depth below the top.</summary>
+        internal static float RockFaceFactor(float depthBelowTop, float depth)
+        {
+            float t = Mathf.Pow(Mathf.Clamp01(depthBelowTop / depth), 1f / DepthCurve);
+            return Mathf.Pow(1f - t, TaperPower);
         }
 
         static Mesh SaveMesh(Mesh mesh)

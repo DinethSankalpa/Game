@@ -82,7 +82,10 @@ namespace Subject22.EditorTools
             }
 
             Terrain island2 = existing2;
-            float r2 = 0f;
+            float r2, plainsY;
+            Vector3 centre;
+            System.Func<float, float> coastRadius;
+            Vector3 f = outward, sideDir = Vector3.Cross(outward, Vector3.up); // layout frame: f points away from Island 1
             if (generated)
             {
                 // Same land area ratio as asked: Island 2 = 10% of Island 1, so radius scales by sqrt(0.1).
@@ -92,65 +95,87 @@ namespace Subject22.EditorTools
                 float distance = BridgeSpan + r2 * IslandTerrainGen.UndersideRadiusFactor;
                 while (distance < 400f && LandWithin(island1, land1, bridgeHead + outward * distance, r2 * IslandTerrainGen.UndersideRadiusFactor + 4f))
                     distance += 2f;
+                centre = bridgeHead + outward * distance;
+                plainsY = bridgeHead.y + 0.2f;
                 var gen = new IslandTerrainGen.Settings
                 {
                     Name = "Island 2 Terrain", AssetPath = GeneratedTerrainPath,
-                    Centre = bridgeHead + outward * distance,
-                    PlainsWorldY = bridgeHead.y + 0.2f,
-                    LandRadius = r2, Resolution = 129, MaxHeight = 30f, PlainsHeight = 10f,
-                    HillHeight = Mathf.Clamp(r2 * 0.18f, 2f, 7f), HillScale = Mathf.Max(10f, r2 * 0.55f),
+                    Centre = centre, PlainsWorldY = plainsY,
+                    LandRadius = r2, Resolution = 129, MaxHeight = 40f, PlainsHeight = 10f,
+                    HillHeight = Mathf.Clamp(r2 * 0.4f, 4f, 14f), HillScale = Mathf.Max(8f, r2 * 0.4f),
                     Seed = 2202, Source = island1,
                 };
-                gen.Flats.Add(new IslandTerrainGen.Flat(-outward * r2 * 0.9f, Mathf.Max(5f, r2 * 0.18f), 0f));   // bridge landing, level with the deck
-                gen.Flats.Add(new IslandTerrainGen.Flat(outward * r2 * 0.25f, Mathf.Max(7f, r2 * 0.3f), 2.5f)); // church terrace, one level up
+                // Level ground for every spot, a path from the bridge up to the church, and the pond basin.
+                foreach (var spot in Island2Spots)
+                    if (spot.FlatRadius > 0f)
+                        gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(spot.A, spot.B, f, sideDir, r2), spot.FlatRadius, spot.FlatHeight));
+                gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(-0.9f, 0f, f, sideDir, r2), Mathf.Max(5f, r2 * 0.18f), 0f)); // bridge landing
+                gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(-0.6f, 0f, f, sideDir, r2), 4f, 0.4f));
+                gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(-0.32f, 0f, f, sideDir, r2), 4f, 1f));
+                gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(PondA, PondB, f, sideDir, r2), PondRadius, -2.5f));
                 island2 = IslandTerrainGen.Generate(gen);
+                coastRadius = a => IslandTerrainGen.CoastRadius(gen, a);
+            }
+            else
+            {
+                var existingLand = LandInfo.Measure(island2);
+                centre = existingLand.Centre;
+                r2 = existingLand.Radius / 0.85f;
+                float fixedRadius = r2;
+                coastRadius = _ => fixedRadius;
+                f = Flat(centre - bridgeHead).normalized;
+                sideDir = Vector3.Cross(f, Vector3.up);
+                plainsY = Height(island2, centre);
             }
 
-            var land2 = LandInfo.Measure(island2);
             var root = new GameObject(Island2Root);
             Undo.RegisterCreatedObjectUndo(root, "Build Island 2");
+            float rockDepth = r2 * 1.5f;
+            float rockTopBelowPlains = IslandTerrainGen.CoastDrop + 0.3f;
             if (generated)
             {
                 Undo.SetTransformParent(island2.transform, root.transform, "Parent Island 2 terrain");
-                float edge = r2 * IslandTerrainGen.UndersideRadiusFactor;
-                var rock = IslandMeshUtil.RockUnderside("Island2_Underside", edge, edge * 1.4f, 2202, false);
-                Vector3 top = IslandTerrainGen.TerrainCentre(island2);
-                top.y = island2.transform.position.y + 10f - IslandTerrainGen.CoastDrop - 0.3f;
-                IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, IslandTerrainGen.RockMaterialFrom(island1, RockMat()), top, true);
+                // The rock follows the coastline exactly, so nothing sticks out past the edge.
+                var rock = IslandMeshUtil.RockUnderside("Island2_Underside", r2, rockDepth, 2202, false, a => coastRadius(a) * 0.99f);
+                IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, RockMat(),
+                                          new Vector3(centre.x, plainsY - rockTopBelowPlains, centre.z), true);
             }
 
-            // Where the bridge lands on Island 2: the closest land to the Island 1 bridge head.
-            Vector3 landing = NearestLand(island2, land2, bridgeHead);
-            Vector3 dir = Flat(landing - bridgeHead).normalized;
-            Vector3 side = Vector3.Cross(dir, Vector3.up); // 90° to the left of the bridge direction
-            landing += dir * 3f;
+            // Bridge lands on Island 2's coast facing Island 1, 3 m inland.
+            float landingAngle = AngleOf(-f);
+            Vector3 landing = centre + DirAt(landingAngle) * (coastRadius(landingAngle) - 3f);
             landing.y = Height(island2, landing);
-            Quaternion facing = Quaternion.LookRotation(dir);
+            Vector3 dir = Flat(landing - bridgeHead).normalized;
+            Vector3 side = Vector3.Cross(dir, Vector3.up);
+            Quaternion facing = Quaternion.LookRotation(f);
 
             BuildBridge(root.transform, bridgeHead, landing, dir, side);
 
             // ---- Church islet placeholders (GDD Zones 6 and 8, MAP_LAYOUT.md Island 2) ----
             var zones = new GameObject("Blockout");
             zones.transform.SetParent(root.transform, false);
-            Vector3 c = land2.Centre; float r = land2.Radius;
+            foreach (var spot in Island2Spots)
+            {
+                Vector3 pos = centre + LayoutOffset(spot.A, spot.B, f, sideDir, r2);
+                pos.y = Height(island2, pos);
+                Island1BlockoutGenerator.CreatePlaceholder(zones.transform, spot.Name, pos, spot.Size, spot.Kind, facing);
+            }
+            // The lookout sits on whatever hill is toward Island 3, near the coast.
             Vector3 toIsland3 = BearingDirection(LighthouseBearing);
+            Vector3 lookout = centre + toIsland3 * coastRadius(AngleOf(toIsland3)) * 0.78f;
+            lookout.y = Height(island2, lookout);
+            Island1BlockoutGenerator.CreatePlaceholder(zones.transform, "Church Lookout (sees Island 3)", lookout, new Vector3(3f, 0.3f, 3f), Kind.Story,
+                                                       Quaternion.LookRotation(toIsland3));
 
-            void Zone(string name, Vector3 pos, Vector3 size, Kind kind) =>
-                Island1BlockoutGenerator.CreatePlaceholder(zones.transform, name, OnLand(island2, land2, pos), size, kind, facing);
+            // Pond like Island 1's pools.
+            if (generated)
+            {
+                Vector3 pond = centre + LayoutOffset(PondA, PondB, f, sideDir, r2);
+                pond.y = plainsY - 1.2f;
+                IslandMeshUtil.Cylinder("Pond Water", zones.transform, pond, PondRadius + 1f, 0.05f, IslandTerrainGen.WaterMaterialFrom(island1));
+            }
 
-            Zone("Church Stairs (2 short flights)", landing + dir * 6f, new Vector3(4f, 2f, 6f), Kind.Story);
-            Zone("Stamina Trinket (stair service recess)", landing + dir * 6f + side * 3f, new Vector3(0.6f, 0.6f, 0.6f), Kind.Loot);
-            Zone("ENEMY Mutated Eagles x2 (church stairs)", landing + dir * 11f - side * 2f, new Vector3(1f, 1f, 1f), Kind.Enemy);
-            Zone("Counterweight Puzzle", landing + dir * 15f - side * 6f, new Vector3(2f, 3f, 2f), Kind.Story);
-            Zone("Church", c + dir * r * 0.25f, new Vector3(9f, 10f, 15f), Kind.Building);
-            Zone("Church Bunker Hatch (Campsite 3, fast travel)", c + dir * r * 0.1f + side * r * 0.4f, new Vector3(2f, 0.4f, 2f), Kind.Camp);
-            Zone("Solar Generator + Cable Connector", c + dir * r * 0.18f + side * r * 0.5f, new Vector3(1.5f, 1.5f, 1f), Kind.Story);
-            Zone("Graveyard", c - dir * r * 0.2f + side * r * 0.45f, new Vector3(8f, 0.2f, 7f), Kind.Area);
-            Zone("Church Lookout (sees Island 3)", c + toIsland3 * r * 0.8f, new Vector3(3f, 0.3f, 3f), Kind.Story);
-            Zone("Rope Anchor (Act VI rappel)", landing + side * 6f, new Vector3(0.5f, 1f, 0.5f), Kind.Story);
-            Zone("Service Steps down (Act VI)", landing + side * 9f + dir * 2f, new Vector3(2f, 1f, 4f), Kind.Story);
-
-            BuildLedgeAndDepot(root.transform, landing, dir, side, facing);
+            BuildLedgeAndDepot(root.transform, centre, plainsY, landingAngle, coastRadius, rockTopBelowPlains, rockDepth);
 
             // Trees and grass like Island 1's, kept off the paths, placeholders and bridge landing.
             int trees = 0;
@@ -160,6 +185,8 @@ namespace Subject22.EditorTools
                 IslandTerrainGen.AddClearings(clearings, zones.transform, 2f);
                 IslandTerrainGen.AddClearings(clearings, root.transform.Find("Bridge (organizer prop placeholder)"), 1f);
                 IslandTerrainGen.AddClearing(clearings, landing, 6f);
+                for (float a = -0.75f; a <= 0.1f; a += 0.15f) // path from the bridge up to the church
+                    IslandTerrainGen.AddClearing(clearings, centre + LayoutOffset(a, 0f, f, sideDir, r2), 3.5f);
                 trees = IslandTerrainGen.ScatterTrees(island2, island1, r2, clearings, 1f, 2202);
                 IslandTerrainGen.PaintGrass(island2, island1, clearings, 2202);
             }
@@ -215,28 +242,90 @@ namespace Subject22.EditorTools
             Object.DestroyImmediate(gapMarker.GetComponentInChildren<Collider>());
         }
 
-        static void BuildLedgeAndDepot(Transform parent, Vector3 landing, Vector3 dir, Vector3 side, Quaternion facing)
+        /// <summary>
+        /// Act VI route under Island 2: a maintenance ledge from under the bridge deck, around the cliff face
+        /// and down to the depot, which is cut into the rock below the island.
+        /// </summary>
+        static void BuildLedgeAndDepot(Transform parent, Vector3 centre, float plainsY, float landingAngle,
+                                       System.Func<float, float> coastRadius, float rockTopBelowPlains, float rockDepth)
         {
             var group = new GameObject("Under the Bridge (Act VI)").transform;
             group.SetParent(parent, false);
             var iron = IslandMeshUtil.Mat("Bridge_Iron", new Color(0.25f, 0.25f, 0.27f));
 
-            // Maintenance ledge: runs back under the deck, then along Island 2's cliff to the depot.
-            Vector3 ledgeY = Vector3.up * -2.8f;
-            Vector3 underBridge = landing - dir * 14f + ledgeY;
-            Vector3 cliffFoot = landing - dir * 2f + ledgeY;
-            Vector3 depotDoor = landing - dir * 2f + side * 12f + Vector3.up * -6f;
-            Segment(group, "Maintenance Ledge (under deck)", underBridge, cliffFoot, 1.2f, iron);
-            Segment(group, "Maintenance Ledge (along cliff)", cliffFoot, depotDoor, 1.2f, iron);
+            // A point on the rock face at an angle and depth below the plains, pushed out by `out` metres.
+            Vector3 FacePoint(float angle, float depth, float outward)
+            {
+                float face = coastRadius(angle) * IslandMeshUtil.RockFaceFactor(Mathf.Max(0f, depth - rockTopBelowPlains), rockDepth);
+                Vector3 p = centre + DirAt(angle) * (face + outward);
+                p.y = plainsY - depth;
+                return p;
+            }
 
+            const float ledgeDepth = 2.8f, depotDepth = 7f;
+            float depotAngle = landingAngle - 60f * Mathf.Deg2Rad; // round to the right of the bridge, same side as the rope anchor
+
+            Vector3 underBridge = centre + DirAt(landingAngle) * (coastRadius(landingAngle) + 10f);
+            underBridge.y = plainsY - ledgeDepth;
+            Vector3 previous = FacePoint(landingAngle, ledgeDepth, 1f);
+            Segment(group, "Maintenance Ledge (under deck)", underBridge, previous, 1.2f, iron);
+
+            const int steps = 6;
+            for (int k = 1; k <= steps; k++)
+            {
+                float t = k / (float)steps;
+                Vector3 next = FacePoint(Mathf.Lerp(landingAngle, depotAngle, t), Mathf.Lerp(ledgeDepth, depotDepth, t), 1f);
+                Segment(group, $"Maintenance Ledge {k} (along cliff)", previous, next, 1.2f, iron);
+                previous = next;
+            }
+
+            Vector3 door = FacePoint(depotAngle, depotDepth, 0f);
+            Vector3 outDir = DirAt(depotAngle);
+            Vector3 tangent = Vector3.Cross(Vector3.up, outDir);
+            var faceOut = Quaternion.LookRotation(outDir);
             Island1BlockoutGenerator.CreatePlaceholder(group, "Depot (beacon, binoculars, supply crate)",
-                depotDoor + side * 4.5f + Vector3.down * 0.1f, new Vector3(8f, 4f, 6f), Kind.Building, facing);
-            Island1BlockoutGenerator.CreatePlaceholder(group, "Depot Gate (Crowbar)", depotDoor + side * 0.6f, new Vector3(3f, 3f, 0.3f), Kind.Story,
-                Quaternion.LookRotation(side));
-            Island1BlockoutGenerator.CreatePlaceholder(group, "Rad-Shield Trinket (depot alcove)", depotDoor + side * 7.5f + dir * 2f, new Vector3(0.6f, 0.6f, 0.6f), Kind.Loot, facing);
-            Island1BlockoutGenerator.CreatePlaceholder(group, "Grappling Hook (mid-cliff)", landing + side * 6f + Vector3.up * -3.5f, new Vector3(0.6f, 0.4f, 0.6f), Kind.Loot, facing);
-            Island1BlockoutGenerator.CreatePlaceholder(group, "ENEMY Bridge Eagle (Act VI, level 7)", underBridge + Vector3.up * 1f, new Vector3(1f, 1f, 1f), Kind.Enemy, facing);
+                door - outDir * 4f + Vector3.down * 0.1f, new Vector3(8f, 4f, 6f), Kind.Building, faceOut);
+            Island1BlockoutGenerator.CreatePlaceholder(group, "Depot Gate (Crowbar)", door + outDir * 0.3f, new Vector3(3f, 3f, 0.3f), Kind.Story, faceOut);
+            Island1BlockoutGenerator.CreatePlaceholder(group, "Rad-Shield Trinket (depot alcove)", door - outDir * 5.5f + tangent * 2.5f, new Vector3(0.6f, 0.6f, 0.6f), Kind.Loot, faceOut);
+
+            Vector3 midCliff = FacePoint(Mathf.Lerp(landingAngle, depotAngle, 0.5f), Mathf.Lerp(ledgeDepth, depotDepth, 0.5f), 1f);
+            Island1BlockoutGenerator.CreatePlaceholder(group, "Grappling Hook (mid-cliff ledge)", midCliff + Vector3.up * 0.1f, new Vector3(0.6f, 0.4f, 0.6f), Kind.Loot, faceOut);
+            Island1BlockoutGenerator.CreatePlaceholder(group, "ENEMY Bridge Eagle (Act VI, level 7)", underBridge + Vector3.up * 1f, new Vector3(1f, 1f, 1f), Kind.Enemy, faceOut);
         }
+
+        // ---- Island 2 layout -------------------------------------------------------------------
+        // A = along the bridge direction (toward the far side), B = to the right of it, both in islet radii.
+        // FlatRadius > 0 levels the ground there, FlatHeight metres above the islet's plains.
+
+        struct Spot
+        {
+            public string Name; public float A, B; public Vector3 Size; public Kind Kind; public float FlatRadius, FlatHeight;
+            public Spot(string name, float a, float b, Vector3 size, Kind kind, float flatRadius = 0f, float flatHeight = 0f)
+            { Name = name; A = a; B = b; Size = size; Kind = kind; FlatRadius = flatRadius; FlatHeight = flatHeight; }
+        }
+
+        static readonly Spot[] Island2Spots =
+        {
+            new Spot("Church", 0.3f, 0f, new Vector3(9f, 10f, 15f), Kind.Building, 9f, 2.5f),
+            new Spot("Church Stairs (2 short flights)", 0.0f, 0f, new Vector3(4f, 2f, 5f), Kind.Story, 3f, 1.6f),
+            new Spot("Stamina Trinket (stair service recess)", 0.0f, 0.14f, new Vector3(0.6f, 0.6f, 0.6f), Kind.Loot),
+            new Spot("ENEMY Mutated Eagles x2 (church stairs)", -0.15f, -0.12f, new Vector3(1f, 1f, 1f), Kind.Enemy),
+            new Spot("Graveyard", -0.08f, 0.5f, new Vector3(8f, 0.2f, 7f), Kind.Area, 6f, 0.5f),
+            new Spot("Church Bunker Hatch (Campsite 3, fast travel)", 0.45f, 0.42f, new Vector3(2f, 0.4f, 2f), Kind.Camp, 3f, 1.5f),
+            new Spot("Solar Generator + Cable Connector", 0.38f, -0.36f, new Vector3(1.5f, 1.5f, 1f), Kind.Story, 3f, 2.5f),
+            new Spot("Counterweight Puzzle", -0.42f, -0.3f, new Vector3(2f, 3f, 2f), Kind.Story, 3f, 0.3f),
+            new Spot("Rope Anchor (Act VI rappel)", -0.8f, 0.28f, new Vector3(0.5f, 1f, 0.5f), Kind.Story, 3f, 0f),
+            new Spot("Service Steps down (Act VI)", -0.72f, 0.42f, new Vector3(2f, 1f, 4f), Kind.Story, 3f, 0f),
+        };
+
+        const float PondA = -0.05f, PondB = -0.5f, PondRadius = 4f;
+
+        static Vector3 LayoutOffset(float a, float b, Vector3 forward, Vector3 right, float radius) => (forward * a + right * b) * radius;
+
+        /// <summary>Angle in radians from +X toward +Z, matching the terrain generator's coastline.</summary>
+        static float AngleOf(Vector3 v) => Mathf.Atan2(v.z, v.x);
+
+        static Vector3 DirAt(float angle) => new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
 
         static void Segment(Transform parent, string name, Vector3 a, Vector3 b, float width, Material mat)
         {
@@ -295,10 +384,9 @@ namespace Subject22.EditorTools
             terrain.treeDistance = Mathf.Max(terrain.treeDistance, LighthouseDistance + radius * 2f);
 
             float undersideTop = centre.y - IslandTerrainGen.CoastDrop - 0.3f;
-            float undersideRadius = radius * IslandTerrainGen.UndersideRadiusFactor;
-            var rock = IslandMeshUtil.RockUnderside("Island3_Underside", undersideRadius, undersideRadius * 1.4f, 3303, false);
-            IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, IslandTerrainGen.RockMaterialFrom(island1, RockMat()),
-                                      new Vector3(centre.x, undersideTop, centre.z), false);
+            var rock = IslandMeshUtil.RockUnderside("Island3_Underside", radius, radius * 1.5f, 3303, false,
+                                                    angle => IslandTerrainGen.CoastRadius(gen, angle) * 0.99f);
+            IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, RockMat(), new Vector3(centre.x, undersideTop, centre.z), false);
 
             float Ground(Vector3 p) => terrain.SampleHeight(p) + terrain.transform.position.y;
 
