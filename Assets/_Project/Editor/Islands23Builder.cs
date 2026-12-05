@@ -52,6 +52,18 @@ namespace Subject22.EditorTools
                 bridgeHead.y = island1.SampleHeight(bridgeHead) + island1.transform.position.y;
             }
 
+            // The marker sits inside Island 1's zone circle, short of the real coast. Walk outward to the
+            // actual edge so the bridge starts there and Island 2 is joined only by the bridge.
+            Vector3 outward = Flat(bridgeHead - land1.Centre).normalized;
+            if (outward.sqrMagnitude < 0.5f) outward = Vector3.right;
+            bridgeHead = FindCoast(island1, land1, bridgeHead, outward);
+            var marker = GameObject.Find(BridgeHeadMarker);
+            if (marker != null && Vector3.Distance(marker.transform.position, bridgeHead) > 0.5f)
+            {
+                Undo.RecordObject(marker.transform, "Move bridge head marker to the coast");
+                marker.transform.position = bridgeHead;
+            }
+
             bool generated = true;
             if (existing2 != null)
             {
@@ -76,12 +88,14 @@ namespace Subject22.EditorTools
                 // Same land area ratio as asked: Island 2 = 10% of Island 1, so radius scales by sqrt(0.1).
                 float r1 = land1.Radius / 0.85f; // LandInfo pulls its radius in by 15%
                 r2 = r1 * Mathf.Sqrt(Island2AreaFraction);
-                Vector3 outward = Flat(bridgeHead - land1.Centre).normalized;
-                if (outward.sqrMagnitude < 0.5f) outward = Vector3.right;
+                // At least BridgeSpan of open air, and further out if Island 1's coast bulges toward it.
+                float distance = BridgeSpan + r2 * IslandTerrainGen.UndersideRadiusFactor;
+                while (distance < 400f && LandWithin(island1, land1, bridgeHead + outward * distance, r2 * IslandTerrainGen.UndersideRadiusFactor + 4f))
+                    distance += 2f;
                 var gen = new IslandTerrainGen.Settings
                 {
                     Name = "Island 2 Terrain", AssetPath = GeneratedTerrainPath,
-                    Centre = bridgeHead + outward * (BridgeSpan + r2),
+                    Centre = bridgeHead + outward * distance,
                     PlainsWorldY = bridgeHead.y + 0.2f,
                     LandRadius = r2, Resolution = 129, MaxHeight = 30f, PlainsHeight = 10f,
                     HillHeight = Mathf.Clamp(r2 * 0.18f, 2f, 7f), HillScale = Mathf.Max(10f, r2 * 0.55f),
@@ -449,6 +463,30 @@ namespace Subject22.EditorTools
             }
             best.y = Height(t, best);
             return best;
+        }
+
+        /// <summary>
+        /// Walks from <paramref name="from"/> along <paramref name="outward"/> to the last land before open air
+        /// (15 m with no land ends the walk), and returns a ground point just inside that edge.
+        /// </summary>
+        static Vector3 FindCoast(Terrain t, LandInfo land, Vector3 from, Vector3 outward)
+        {
+            const float step = 0.5f;
+            float lastLand = 0f;
+            for (float d = 0f; d < 400f && d - lastLand < 15f; d += step)
+                if (IsLand(t, land, from + outward * d)) lastLand = d;
+            Vector3 p = from + outward * Mathf.Max(0f, lastLand - 1.5f);
+            p.y = Height(t, p);
+            return p;
+        }
+
+        /// <summary>True if any of the terrain's land lies within <paramref name="radius"/> of <paramref name="centre"/>.</summary>
+        static bool LandWithin(Terrain t, LandInfo land, Vector3 centre, float radius)
+        {
+            for (float x = -radius; x <= radius; x += 2f)
+            for (float z = -radius; z <= radius; z += 2f)
+                if (x * x + z * z <= radius * radius && IsLand(t, land, centre + new Vector3(x, 0f, z))) return true;
+            return false;
         }
 
         /// <summary>Ground point at <paramref name="p"/>, pulled toward the island centre until it's on land.</summary>
