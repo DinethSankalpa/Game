@@ -6,6 +6,7 @@ every commit and pull request.
 
 Setup instructions are in [READ_ME_FIRST.md](READ_ME_FIRST.md). The required tools and Asset Store
 packs are in [REQUIREMENTS.txt](REQUIREMENTS.txt). The agreed map is in [MAP_LAYOUT.md](MAP_LAYOUT.md).
+Everything built so far, and how to use it, is in [PROGRESS.md](PROGRESS.md).
 
 ---
 
@@ -100,6 +101,8 @@ Every pull request description **must** include the sections below. The template
 7. **Known issues / follow-ups**: anything unfinished or that needs another PR.
 
 Also:
+- **Update [PROGRESS.md](PROGRESS.md)** in the same PR when you add or change a system, tool or
+  map area, so it always describes the current project.
 - Keep each PR about one topic. Split unrelated work into separate PRs.
 - The project must compile with **no errors** and the main scene must enter Play mode before you
   open the PR.

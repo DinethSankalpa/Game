@@ -1,0 +1,442 @@
+# Subject 22: what we've built so far
+
+This document records everything done on the project so far: the fixes, the decisions, the
+systems, the tools, and how to use and test each one. Update it whenever something important
+is added.
+
+- **Last updated:** 2026-12-06
+- **Branch:** `feature/player-and-blockout` (pushed to GitHub; no pull request opened yet)
+- **Unity:** 6000.6.11f1, URP, Input System only
+- **Main scene:** `Assets/Scenes/SampleScene.unity`
+
+Related documents:
+
+| Document | What it's for |
+|---|---|
+| [READ_ME_FIRST.md](READ_ME_FIRST.md) | Setting up the project on a new computer |
+| [REQUIREMENTS.txt](REQUIREMENTS.txt) | Exact Unity version and the 7 Asset Store packs, with links |
+| [MAP_LAYOUT.md](MAP_LAYOUT.md) | The agreed three-island map (replaces GDD Part 2.1) |
+| [AGENTS.md](AGENTS.md) | Rules for commits, branches and pull requests |
+| Master Game Design Document (PDF, shared separately) | The full game design: story, acts, zones, items, enemies |
+
+---
+
+## Contents
+
+1. [The game in one paragraph](#1-the-game-in-one-paragraph)
+2. [Timeline](#2-timeline)
+3. [Getting the project to open and run](#3-getting-the-project-to-open-and-run)
+4. [The map](#4-the-map)
+5. [Player controller and stamina](#5-player-controller-and-stamina)
+6. [Interaction system](#6-interaction-system)
+7. [Inventory, items and pickups](#7-inventory-items-and-pickups)
+8. [Subtitles, hints and story flags](#8-subtitles-hints-and-story-flags)
+9. [Act I: the bunker opening](#9-act-i-the-bunker-opening)
+10. [Island 1 blockout](#10-island-1-blockout)
+11. [Islands 2 and 3](#11-islands-2-and-3)
+12. [The Subject 22 menu (all editor tools)](#12-the-subject-22-menu-all-editor-tools)
+13. [File map](#13-file-map)
+14. [What's in the saved scene](#14-whats-in-the-saved-scene)
+15. [Known limitations](#15-known-limitations)
+16. [Next steps](#16-next-steps)
+
+---
+
+## 1. The game in one paragraph
+
+**Subject 22** is a first-person narrative survival game made by a team of three in 7 days for a
+competition. The player wakes in an underground bunker on a floating island, explores three
+islands joined by sky gaps, gathers supplies, crafts, fights mutated animals, and talks in Morse
+code with a stranger in a lighthouse on a far island they can see but never reach. The story is
+told in seven acts.
+
+## 2. Timeline
+
+All commits are on `feature/player-and-blockout`, oldest first.
+
+| Date | Commit | What happened |
+|---|---|---|
+| 12-01 | `27b6f25` | Initial check-in of the Unity project |
+| 12-02 | `1fc6e56` | Scene work, the WebGPU water package, and the setup docs |
+| 12-05 | `a81d4d9` | Fixed Unity 6.6 compile errors; added the agreed map layout ([MAP_LAYOUT.md](MAP_LAYOUT.md)) |
+| 12-05 | `bbf7d1d` | First-person player controller and stamina |
+| 12-05 | `f9b1bc9` | Island 1 blockout generator |
+| 12-05 | `020970c` | Interaction system (E / hold E) |
+| 12-05 | `799236b` | Inventory, 29 items and pickups |
+| 12-06 | `c2bf96f` | Subtitles, story flags and the Act I bunker opening |
+| 12-06 | `c7b81ff` | Scene saved with the player, the Island 1 blockout and the test objects |
+| 12-06 | `6990e93` → `d8541a7` | Islands 2 and 3: builders, hilly terrains dressed like Island 1, the bridge, pools, and the paint-saving fix |
+| 12-06 | `8781db7` | [AGENTS.md](AGENTS.md) team rules and the pull request template |
+
+## 3. Getting the project to open and run
+
+When we started, the project wouldn't enter Play mode and the water was pink. These were the
+causes and fixes:
+
+| Problem | Cause | Fix | Committed? |
+|---|---|---|---|
+| Pink water | The **Simple Water Shader URP** (IgniteCoders) folder was missing even though Package Manager said "In Project" | Re-imported the pack from Package Manager | n/a (pack is gitignored) |
+| `Readme.asset` parse error | An apostrophe in the IgniteCoders readme broke the YAML | In `Assets/IgniteCoders/Simple Water Shader/Info/Readme.asset`, changed `There's` → `There''s` and `doesn't` → `doesn''t` | **No**: pack is gitignored, so every teammate must do this |
+| CS0619 `GetInstanceID` errors in the WebGPU water package | Unity 6.6 made `GetInstanceID()` an error | Added `WaterHeightQuery.NewOwnerId()` (a simple counter). `WaterBuoyancy` and `WaterSprayPump` now use their own owner id instead | Yes (the package is in `Packages/`) |
+| Flooded Grounds: CS0104 `MinAttribute` is ambiguous | Unity now has its own `MinAttribute` | Added `using MinAttribute = UnityEngine.PostProcessing.MinAttribute;` to `PostProcessing/Editor/PropertyDrawers/MinDrawer.cs` | **No**: pack is gitignored |
+| Flooded Grounds: CS0619 `EndNameEditAction` | Removed in Unity 6.6 | In `PostProcessing/Editor/PostProcessingFactory.cs`, the "create profile" menu now makes the asset directly with `GenerateUniqueAssetPath` and `ProjectWindowUtil.ShowCreatedAsset` | **No**: pack is gitignored |
+| Flooded Grounds: lowercase `EventType` errors in CurveEditor | Old API names | Unity's API updater fixed these automatically on import | n/a |
+
+> **Teammates:** the three gitignored fixes above must be repeated on each computer after
+> importing the packs.
+
+Other setup facts we found:
+- **Input System only** is enabled (`activeInputHandler: 1`). Scripts read `Keyboard.current` and
+  `Mouse.current`; the old `Input` class won't work.
+- **Domain reload is off** in Enter Play Mode Options, so static fields keep their values between
+  Play sessions. Our static systems reset themselves with
+  `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
+
+## 4. The map
+
+Agreed on 2026-12-05 from the team's sketch. Full details are in [MAP_LAYOUT.md](MAP_LAYOUT.md).
+
+```
+ ISLAND 1 (main)        BRIDGE        ISLAND 2 (church islet)     ~1 km of open sky     ISLAND 3 (far)
+ bunker, watchtower ============== church, graveyard, depot   . . . . . . . . . . . .  LIGHTHOUSE
+ town, cave, camp      (sky gap)   under the bridge                                     + ruined city
+ freight yard                                                                           (unreachable)
+```
+
+- **Island 1** is the main island (Acts I–III, V, VII).
+- **Island 2** is a small church islet joined to Island 1 **only by the bridge** (Acts IV–VI).
+  Its land area is **10% of Island 1's**.
+- **Island 3** holds the **only lighthouse in the game** and a ruined city. It's about **1 km away
+  at a 60° bearing from the watchtower**, and **can't be reached**: no bridge, ledge or grapple
+  point leads there. The Morse conversation and the ending depend on that.
+
+In the scene, Island 1 is the user-made terrain under the `Cube (1)` object (terrain data:
+`Assets/New Terrain.asset`). Its terrain uses four layers from the Terrain Tools Sample Asset Pack:
+**Grass_B** (the olive green on the hills), **Heather**, **Muddy** and **Tidal_Pools**. Its pools
+use the `Water_mat_03` material from the IgniteCoders water pack.
+
+## 5. Player controller and stamina
+
+**Scripts:** `Scripts/Player/FirstPersonController.cs`, `PlayerStamina.cs`, `PlayerDebugHUD.cs`
+**Add to a scene:** `Subject 22 → Add Player To Scene`
+
+### Controls
+
+| Key | Action |
+|---|---|
+| W A S D | Move |
+| Mouse | Look |
+| Left Shift | Sprint (uses stamina) |
+| Space | Jump (costs stamina) |
+| C | Crouch on/off |
+| E / hold E | Interact (see section 6) |
+| Esc | Unlock the mouse cursor |
+| Left click | Lock the cursor again |
+
+### Numbers (all editable in the Inspector)
+
+| Setting | Value |
+|---|---|
+| Walk / sprint / crouch speed | 4 / 7 / 2 m/s |
+| Jump height | 1.1 m |
+| Gravity | −20 |
+| Standing / crouching height | 1.8 m / 1.0 m |
+| Sprint stamina drain | 20 per second |
+| Jump stamina cost | 10 |
+| "Exhausted" below | 20 stamina (sprinting stops) |
+
+### Behaviour
+- Uses a **CharacterController**.
+- **Crouch** checks for headroom before standing up, so you can't stand inside a low tunnel.
+- **Fall recovery:** if the player falls more than **20 m** (off a cliff or the bridge), they
+  return to the last stable ground. "Stable" is checked with four probe rays around the feet.
+- Public API used by other systems: `InputEnabled`, `SprintAllowed`, `IsSprinting`,
+  `IsCrouching`, `Teleport(position, yaw)`.
+
+### Stamina (`PlayerStamina`)
+`Max`, `Current`, `Normalized`, `IsExhausted`, `TrySpend`, `Drain`, `Restore`, `SetMax`, and a
+`Changed` event.
+
+### Debug HUD (`PlayerDebugHUD`)
+A temporary on-screen stamina bar and a centre dot. `ShowVitals` hides the bar but keeps the dot
+(used in the Act I opening).
+
+### What "Add Player To Scene" does
+Creates a `Player` object (tagged Player) with a CharacterController and a `PlayerCamera` child
+(MainCamera tag, field of view 70, far clip 3000 m so Island 3 is visible). It adds all player
+components: stamina, controller, inventory (starting with the **Rusty Knife**), interactor,
+prompt UI, pickup feed and debug HUD. It turns off other cameras. If a player already exists, it
+adds any missing components and asks whether to move the player to the view.
+
+## 6. Interaction system
+
+**Scripts:** `Scripts/Interaction/`
+
+- **`PlayerInteractor`** (on the player): looks for interactables in front of the camera
+  (reach **2.5 m**). **Tap E** for normal interactions; **hold E** for ones with a hold time (a
+  progress bar fills). Exposes `Current`, `HoldProgress`, `Inventory`, and the `FocusChanged` and
+  `Interacted` events.
+- **`IInteractable`**: the interface every interactable implements: `GetPrompt`, `CanInteract`,
+  `HoldDuration`, `Interact`.
+- **`InteractionPromptUI`**: shows "[E] Open door" or "[Hold E] Pry open crate" in the middle of
+  the screen. Greyed out when it can't be used (for example "Needs Crowbar").
+- **`Interactable`**: a general-purpose interactable you configure in the Inspector:
+  - prompt text, hold time, one-shot
+  - blocked state with a message (`SetBlocked`)
+  - **item requirement** (needs/consumes items; see section 7)
+  - **story**: subtitle lines to say and a story flag to set
+  - a UnityEvent `onInteract`
+- **`Openable`**: doors, gates and hatches:
+  - **Swing** (hinge) or **Slide** (lift) motion
+  - locked, with a message; can require an item to open
+  - **one-way latch**: can only be opened from the front or the back
+  - `Open`, `Close`, `Lock`, `Unlock`, and `onOpened` / `onClosed` events
+
+**Test it:** `Subject 22 → Add Interaction Test Objects` places, in front of the scene view:
+
+| Object | Shows |
+|---|---|
+| Test Door | Tap E to swing open/closed |
+| Test Gate | One-way: opens only from the front side, lifts up |
+| Test Crate | Hold E for 1.5 s; needs the Crowbar |
+| Test Pickup: 5 Wood | Picking up items |
+| Test Pickup: Can of Food | Eaten on the spot (restores stamina) |
+| Test Pickup: Crowbar | Unique key item; then try the crate |
+
+## 7. Inventory, items and pickups
+
+**Scripts:** `Scripts/Items/`  **Item data:** `Assets/_Project/Data/Items/`
+
+- **`ItemDefinition`** (ScriptableObject; create with `Create → Subject 22 → Item`): id, display
+  name, **category** (Material, Food, Medical, KeyItem, Weapon, Ammo, Trinket), description, icon,
+  stamina restore, health restore. Key items, weapons and trinkets are **unique** (max 1).
+- **`Inventory`** (on the player): `Count`, `Has`, `HasAll`, `Add`, `Remove`, `TryConsume`, and
+  the `Changed` and `Consumed` events. Eating food restores stamina.
+- **`Pickup`**: put on any object to make it collectible. Set the items and amounts, a custom
+  prompt, an optional hold time, "consume immediately" (eat on the spot), and what happens after
+  (hide, destroy or keep).
+- **`ItemRequirement`**: used by `Interactable` and `Openable`. Lists the items needed, whether
+  they're used up, and gives messages like **"Needs 20 Wire (have 5)"**.
+- **`PickupFeedUI`**: shows "+5 Wood (5)" on screen when you pick something up.
+
+### The 29 items (from the GDD)
+
+| Category | Items |
+|---|---|
+| Materials | Wood, Wire, Tape, Scrap Metal, Battery, Cardboard |
+| Food & medical | Can of Food (stamina 40, health 25), Bandage (health 40) |
+| Ammo | Arrow |
+| Key items | Electric Torch, Wall Clock, Lighter, Firetorch, Backpack, Crowbar, Grappling Hook, Binoculars, Rescue Beacon, Spare Lens, Green Lamp, Gasoline Can |
+| Weapons | Rusty Knife (starting weapon), Machete Knife, Rusty Sword, Makeshift Bow, Sword-Bow Hybrid |
+| Trinkets | Stamina Trinket, Ironhide Trinket, Rad-Shield Trinket |
+
+Health isn't implemented yet. The health values are stored in the items, ready for it.
+
+## 8. Subtitles, hints and story flags
+
+- **`ScreenUI`** (`Scripts/UI/`): creates itself the first time it's used. Static calls:
+  - `ScreenUI.Say("line")` or `Say(lines)`: subtitles at the bottom, one after another
+  - `ScreenUI.Hint("text")`: an objective/controls hint in a box at the top
+  - `ScreenUI.FadeThrough(colour, ...)`: fade to a colour, run something at the peak, fade back
+  - `ScreenUI.Flash(colour, ...)`: a quick full-screen flash
+- **`StoryState`** (`Scripts/Story/`): global story flags: `Has`, `Set`, `Clear`, and a `FlagSet`
+  event. Every flag that gets set is logged to the Console as `Story: <flag>`.
+- **`StoryTrigger`**: an invisible trigger zone. When the player walks in it can say lines, show a
+  hint and set a flag. It can require a flag first, or skip if a flag is already set.
+
+## 9. Act I: the bunker opening
+
+**Script:** `Scripts/Story/Act1Bunker.cs`  **Builder:** `Subject 22 → Build Act I Bunker`
+
+The builder makes a grey-box bunker room (8 × 6 × 3 m) **14 m under the bunker hatch marker** on
+Island 1, with:
+a bed, a green lamp, a counter with a can of food, the **War Radio**, a ladder and shaft, the
+inside hatch, the outside hatch ("Enter Bunker"), a surface exit facing the cliff, and a story
+trigger at the cliff lookout.
+
+### How the opening plays
+
+1. Screen starts black. The player wakes on the **bed**, with vitals hidden, and the screen fades in.
+2. A controls hint appears.
+3. The player must **eat the food** (flag `act1_ate_food`) and **test the radio**
+   (flag `act1_radio_tested`). The ladder stays blocked until both are done.
+4. Climb the ladder and open the **hatch** (flag `act1_hatch_opened`). The first time, the screen
+   flashes white, and the player arrives on the surface.
+5. Walking to the **cliff edge** plays the GDD lines, then shows the hint
+   **"Search the abandoned town for supplies."**
+
+Flags used: `act1_started`, `act1_ate_food`, `act1_radio_tested`, `act1_hatch_opened`.
+
+> The bunker hasn't been built into the saved scene yet. Run the menu item, then save.
+
+## 10. Island 1 blockout
+
+**Builder:** `Subject 22 → Build Island 1 Blockout` (script `Editor/Island1BlockoutGenerator.cs`)
+
+It measures Island 1's terrain (finding the real land and ignoring the holes) and places
+**25 labelled placeholder boxes** for every GDD location, snapped to the ground. Colours show what
+each one is:
+
+| Colour / kind | Meaning |
+|---|---|
+| Story | Story objects and puzzles |
+| Landmark | Big landmarks |
+| Building | Buildings |
+| Area | Areas such as the graveyard or woods |
+| Hazard | Dangerous areas (radiation) |
+| Loot | Items to find |
+| Camp | Campsites / fast travel |
+| Enemy | Enemy spawns |
+
+**Locations placed:** Bunker Hatch (Campsite 1), Watchtower (Campsite 4, Morse rail), Cliff Edge
+Lookout, Town Courtyard, Act I Supply Box, Playground, Silent Building (clock), Workshop (spare
+lens), Cave Bypass Exit, Middle Gate, Rock Shelter (Campsite 2), Bear Arena / Cave Exit, Bridge
+Head, Boards Cache, Woods, Abandoned Camp, Generator (wire + Rusty Sword), Irradiated Hollow,
+Cave Mouth, Freight Yard, Steel Box (gasoline), and the enemies: Mutated Dog, White Wolf, White
+Bear boss, and Alpha Wolf + 3 Wolves.
+
+Each placeholder is named `BO_<name>` and has a "Shape" and a floating "Label" (the label always
+faces the camera, via `BlockoutLabel`). Materials are in `Assets/_Project/Blockout/Materials/`.
+
+**`Subject 22 → Snap Selected To Ground`** drops selected objects onto the terrain.
+
+## 11. Islands 2 and 3
+
+**Builders:** `Subject 22 → Build Island 2 (Church Islet + Bridge)` and
+`Subject 22 → Build Island 3 (Far Lighthouse)` (script `Editor/Islands23Builder.cs`).
+Both can be re-run; they ask before replacing the old version.
+
+### How the terrains are made (`Editor/IslandTerrainGen.cs`)
+
+Both islands are generated terrains, built to look like Island 1:
+- **Shape:** round, with an **uneven coastline**, ground that dips toward the cliff edge, and
+  terrain holes outside the coast.
+- **Hills:** **ridged noise**, so hills rise to sharp crests and peaks like Island 1's.
+- **Level areas** ("flats") are carved for paths and buildings, so nothing is buried in a hill.
+- **Ground paint copied from Island 1:** it measures how Island 1's four layers are mixed on
+  flat, gentle, steep and very steep ground, and paints the same mix. **Grass_B (olive green)**
+  goes on hills and slopes, and the sandy layers stay on flats, paths and the cliff rim.
+- **Trees and grass copied from Island 1**, at Island 1's density, kept off paths and placeholders.
+- A **rock underside** mesh hangs under each island, shaped to follow its coastline exactly.
+- Fixed random seeds, so a rebuild gives the same island.
+
+> **Fixed bug:** paint applied by script was sometimes not saved, so terrains reloaded as one
+> plain layer. The generator now saves the terrain file first and stores its paint textures inside
+> it.
+
+### Island 2: the church islet
+
+- **Size:** 10% of Island 1's land area (about 30 m radius).
+- **Position:** the builder walks from the Bridge Head marker to **Island 1's real coast**, starts
+  the bridge there (and moves the marker to match), then places Island 2 at least **30 m** out.
+  It keeps moving it out until none of Island 1's land is near, so the islands **only connect by
+  the bridge**.
+- **The bridge:** 3 m wide wooden planks with handrails and supports, with a **5 m missing section**
+  in the middle for **Act IV** (marked "Missing Deck (Act IV: 6 Wood + 2 Tape)"). The gap is too
+  wide to jump.
+- **Layout** (placed relative to the islet's centre and coast, each on levelled ground):
+  - a cleared path rising from the bridge landing to the **Church Stairs** and the **Church** on a
+    raised terrace
+  - Stamina Trinket, Mutated Eagles ×2, Counterweight Puzzle
+  - **Graveyard**, **Church Bunker Hatch (Campsite 3, fast travel)**, Solar Generator
+  - **Church Lookout** on a hill facing Island 3
+  - Rope Anchor and Service Steps at the cliff edge (Act VI)
+- **Under the bridge (Act VI):** a **maintenance ledge** from under the deck, round the cliff face
+  and down to the **Depot**, which is cut into the rock below the island (beacon, binoculars,
+  supply crate). Also: the Depot Gate (needs the Crowbar), Rad-Shield Trinket, Grappling Hook and
+  the Bridge Eagle.
+- **Water:** 4 pools in pits between the hills, using Island 1's water material.
+
+### Island 3: the far lighthouse
+
+- **Position:** 1 km from the watchtower at a 60° bearing, about 15 m higher.
+- **Terrain:** hilly (up to about 28 m), about 120 m radius, painted and treed like Island 1.
+  **No collisions**, because it's scenery only. Its trees are set to draw from Island 1.
+- **The Signalman's Lighthouse** on a raised headland facing Island 1: white tower with red bands,
+  gallery, glowing lamp room and roof, plus a point light (range 220 m).
+- **`LighthouseLamp`** (`Scripts/World/`) controls the light: `SetOn(true/false)`, `IsOn`,
+  `SignalPoint`. The Morse system and day/night cycle will drive it later.
+- **Ruined city:** 16 leaning grey buildings on flat ground behind the lighthouse.
+- The builder warns if Island 2 is in the same direction and might block the watchtower's view.
+
+## 12. The Subject 22 menu (all editor tools)
+
+| Menu item | What it does |
+|---|---|
+| Add Player To Scene | Adds or updates the player with all components |
+| Build Island 1 Blockout | Places the 25 labelled Island 1 placeholders |
+| Snap Selected To Ground | Drops the selected objects onto the terrain |
+| Build Island 2 (Church Islet + Bridge) | Generates Island 2, the bridge, placeholders, ledge, depot, pools, trees and grass |
+| Build Island 3 (Far Lighthouse) | Generates Island 3, the lighthouse, the ruins and trees |
+| Build Act I Bunker | Builds the bunker room and the Act I opening |
+| Add Interaction Test Objects | Places a test door, gate, crate and pickups |
+
+**After running any builder, save the scene (Ctrl+S)** before committing.
+
+## 13. File map
+
+```
+Assets/_Project/
+├── Scripts/
+│   ├── Player/        FirstPersonController, PlayerStamina, PlayerDebugHUD
+│   ├── Interaction/   IInteractable, PlayerInteractor, Interactable, Openable, InteractionPromptUI
+│   ├── Items/         ItemDefinition, ItemAmount, Inventory, Pickup, ItemRequirement, PickupFeedUI
+│   ├── Story/         StoryState, StoryTrigger, Act1Bunker
+│   ├── UI/            ScreenUI
+│   ├── World/         LighthouseLamp
+│   └── Blockout/      BlockoutLabel
+├── Editor/
+│   ├── PlayerSetupMenu.cs          Add Player To Scene
+│   ├── InteractionTestMenu.cs      Add Interaction Test Objects
+│   ├── Island1BlockoutGenerator.cs Island 1 blockout, Snap To Ground, shared placeholder helpers
+│   ├── Act1BunkerBuilder.cs        Build Act I Bunker
+│   ├── Islands23Builder.cs         Build Island 2 / Build Island 3
+│   ├── IslandTerrainGen.cs         Terrain generation and copying Island 1's look
+│   └── IslandMeshUtil.cs           Rock underside meshes, materials, primitive helpers
+├── Data/Items/                     29 item assets
+├── Blockout/Materials/             Placeholder and bunker materials
+└── Islands/                        Generated Island 2/3 terrains, rock meshes, materials
+```
+
+Namespaces: `Subject22.Player`, `Subject22.Interaction`, `Subject22.Items`, `Subject22.Story`,
+`Subject22.UI`, `Subject22.World`, `Subject22.EditorTools`.
+
+## 14. What's in the saved scene
+
+`SampleScene.unity` currently contains:
+- **Island 1** (`Cube (1)` with its terrain and rock shapes) and the **Island1_Blockout** markers
+- **Island2_Church**: terrain, rock underside, bridge, blockout, pools, ledge and depot
+- **Island3_Lighthouse**: terrain, rock underside, lighthouse, ruins
+- **Player** with its camera
+- **Interaction Test Objects**
+- The old second terrain (`Cube (2)`), **hidden**; it was replaced by the generated Island 2
+
+Not in the scene yet: the **Act I bunker** (run `Build Act I Bunker`).
+
+## 15. Known limitations
+
+- **Placeholders only:** all locations are labelled boxes. The real models still need to be made
+  or chosen.
+- **IMGUI interface:** the HUD, prompts, subtitles and pickup feed use Unity's old `OnGUI`. They
+  work but should be replaced with a proper UI.
+- **No health yet**: items store health values, but nothing uses them.
+- **Pools have no swimming or collision**; the player can walk into them.
+- **Grass and trees copy Island 1**, so if Island 1's trees or grass change, rebuild Islands 2 and 3.
+- **Three pack fixes aren't in git** (see section 3), so each teammate must apply them.
+- `ReadmeEditor.cs`, `Readme.cs` and ProBuilder's `Settings.json` keep showing as changed. That's
+  only line endings, and they are deliberately not committed.
+
+## 16. Next steps
+
+Suggested order, following the GDD:
+
+1. Build the **Act I bunker** into the scene and play the opening end to end.
+2. **Health system** (damage, healing with food and bandages, death and respawn).
+3. **Act I town:** the dog fight, the metal supply box, and the clock batteries.
+4. **Combat:** the Rusty Knife first, then the other weapons.
+5. **Day/night cycle**, with the lighthouse lamp on only at night.
+6. **Morse signalling** between the watchtower and the lighthouse.
+7. **Crafting** (for example the bridge boards in Act IV).
+8. Replace placeholders with real models, and IMGUI with a proper UI.
+9. Open a **pull request** from `feature/player-and-blockout` to `main`, following
+   [AGENTS.md](AGENTS.md).
