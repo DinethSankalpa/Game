@@ -82,6 +82,8 @@ namespace AbstractOcclusion.WebGpuWater
     [DisallowMultipleComponent]
     public class WaterSprayPump : MonoBehaviour
     {
+        readonly int _ownerId = WaterHeightQuery.NewOwnerId();
+
         // ---- serialized defaults (named so no literal is buried in the field initializers) ----
         const float DefaultSurfaceBand = 0.25f;
         const float DefaultMinImpactSpeed = 0.6f;
@@ -387,7 +389,7 @@ namespace AbstractOcclusion.WebGpuWater
                 else needRipples = true;
             }
 
-            int owner = GetInstanceID();
+            int owner = _ownerId;
             if (needRipples)
                 body.SampleHeights(owner, 0f, _worldPoints, _rippleSamples, TriggerFields, excludeInteractiveRipples: false);
             if (needAnalytic)

@@ -97,6 +97,7 @@ namespace AbstractOcclusion.WebGpuWater
         // The results buffer is rented from a shared owner-keyed cache so floaters and (later) hulls share
         // one reuse mechanism; _results caches this frame's rented buffer for the solver and the gizmos.
         static readonly WaterHeightQuery SharedQuery = new WaterHeightQuery();
+        readonly int _ownerId = WaterHeightQuery.NewOwnerId();
 
         /// <summary>Drop every rented results buffer. Part of WaterVolume.ResetStaticState's sweep:
         /// this registrar is static, so under Fast Enter Play Mode it would otherwise carry the
@@ -119,7 +120,7 @@ namespace AbstractOcclusion.WebGpuWater
                 Debug.LogWarning("WaterBuoyancy: no WaterVolume in the scene; object will not float.");
         }
 
-        void OnDestroy() => SharedQuery.Release(GetInstanceID());
+        void OnDestroy() => SharedQuery.Release(_ownerId);
 
         void BuildSamplePoints()
         {
@@ -199,8 +200,8 @@ namespace AbstractOcclusion.WebGpuWater
             BuildWorldPoints();
             // ONE batched surface query for every point (height + normal + velocity), through the water
             // height seam. objectWidth becomes the ripple LOD cut-off (0 = full spectrum). The results buffer
-            // is rented per-owner (GetInstanceID is stable + unique) so there is no per-frame allocation.
-            int ownerId = GetInstanceID();
+            // is rented per-owner (_ownerId is stable + unique) so there is no per-frame allocation.
+            int ownerId = _ownerId;
             _results = SharedQuery.RentResults(ownerId, _worldPoints.Length);
             _body.SampleHeights(ownerId, objectWidth, _worldPoints, _results,
                                 WaterQueryFields.HeightNormalVelocity, ignoreInteractiveRipples);
