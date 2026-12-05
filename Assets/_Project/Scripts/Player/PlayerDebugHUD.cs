@@ -13,6 +13,9 @@ namespace Subject22.Player
 
         Texture2D _pixel;
 
+        /// <summary>Hide the vitals until the story reveals them (Act I: after eating the first ration).</summary>
+        public bool ShowVitals { get; set; } = true;
+
         void Awake()
         {
             if (stamina == null) stamina = GetComponent<PlayerStamina>();
@@ -23,6 +26,11 @@ namespace Subject22.Player
         void OnGUI()
         {
             if (stamina == null) return;
+            if (!ShowVitals)
+            {
+                DrawRect(new Rect(Screen.width * 0.5f - 2, Screen.height * 0.5f - 2, 4, 4), new Color(1f, 1f, 1f, 0.8f));
+                return;
+            }
             const float x = 20f, y = 20f, w = 220f, h = 14f;
             DrawRect(new Rect(x - 2, y - 2, w + 4, h + 4), new Color(0f, 0f, 0f, 0.6f));
             DrawRect(new Rect(x, y, w * stamina.Normalized, h),

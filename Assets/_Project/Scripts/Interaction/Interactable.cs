@@ -23,6 +23,12 @@ namespace Subject22.Interaction
         [Tooltip("Items needed to use it, e.g. 20 Wire + 5 Scrap Metal for the antenna (tick Consume to use them up).")]
         [SerializeField] ItemRequirement requires = new ItemRequirement();
 
+        [Header("Story")]
+        [Tooltip("Monologue lines said when used, shown as subtitles.")]
+        [TextArea] [SerializeField] string[] sayLines = new string[0];
+        [Tooltip("Story flag set when used, e.g. act1_radio_tested.")]
+        [SerializeField] string setsFlag = "";
+
         [Tooltip("Optional: printed to the Console when used. Handy for placeholders before the real behaviour exists.")]
         [SerializeField] string debugMessage = "";
 
@@ -55,6 +61,8 @@ namespace Subject22.Interaction
             Used = true;
             requires.ConsumeFrom(interactor?.Inventory);
             if (!string.IsNullOrEmpty(debugMessage)) Debug.Log($"[{name}] {debugMessage}", this);
+            UI.ScreenUI.Say(sayLines);
+            Story.StoryState.Set(setsFlag);
             onInteract.Invoke();
             if (oneShot) enabled = false;
         }
