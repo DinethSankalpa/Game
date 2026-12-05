@@ -21,46 +21,55 @@ namespace Subject22.EditorTools
 
             var verts = new System.Collections.Generic.List<Vector3>();
             var tris = new System.Collections.Generic.List<int>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            const float tile = 6f; // metres per texture repeat
 
             for (int r = 0; r <= rings; r++)
             {
                 float t = r / (float)rings;
                 float ringRadius = topRadius * Mathf.Pow(1f - t, 0.75f);
                 float y = -depth * Mathf.Pow(t, 1.15f);
-                for (int s = 0; s < segments; s++)
+                for (int s = 0; s <= segments; s++) // one extra column so the texture seam wraps cleanly
                 {
                     float a = s / (float)segments * Mathf.PI * 2f;
                     // The top ring stays close to round so it lines up with the island's edge.
                     float wobble = r == 0 ? Noise(0.03f) : Noise(0.18f);
                     float rr = ringRadius * (1f + wobble);
-                    verts.Add(new Vector3(Mathf.Cos(a) * rr, y + (r == 0 ? 0f : Noise(depth * 0.03f)), Mathf.Sin(a) * rr));
+                    if (s == segments) { verts.Add(verts[verts.Count - segments]); uvs.Add(new Vector2(topRadius * Mathf.PI * 2f / tile, y / tile)); continue; }
+                    var vtx = new Vector3(Mathf.Cos(a) * rr, y + (r == 0 ? 0f : Noise(depth * 0.03f)), Mathf.Sin(a) * rr);
+                    verts.Add(vtx);
+                    uvs.Add(new Vector2(a * topRadius / tile, vtx.y / tile));
                 }
             }
             int tip = verts.Count;
             verts.Add(new Vector3(Noise(topRadius * 0.1f), -depth * 1.05f, Noise(topRadius * 0.1f)));
+            uvs.Add(new Vector2(0f, -depth / tile));
 
+            const int row = segments + 1;
             for (int r = 0; r < rings; r++)
             for (int s = 0; s < segments; s++)
             {
-                int a = r * segments + s, b = r * segments + (s + 1) % segments;
-                int c = (r + 1) * segments + s, d = (r + 1) * segments + (s + 1) % segments;
+                int a = r * row + s, b = a + 1;
+                int c = (r + 1) * row + s, d = c + 1;
                 tris.AddRange(new[] { a, b, d, a, d, c });
             }
-            int last = rings * segments;
+            int last = rings * row;
             for (int s = 0; s < segments; s++)
-                tris.AddRange(new[] { last + s, last + (s + 1) % segments, tip });
+                tris.AddRange(new[] { last + s, last + s + 1, tip });
 
             if (withTopCap)
             {
                 int centre = verts.Count;
                 verts.Add(new Vector3(0f, topRadius * 0.02f, 0f));
+                uvs.Add(Vector2.zero);
                 for (int s = 0; s < segments; s++)
-                    tris.AddRange(new[] { centre, (s + 1) % segments, s });
+                    tris.AddRange(new[] { centre, s + 1, s });
             }
 
             var mesh = new Mesh { name = name };
             mesh.SetVertices(verts);
             mesh.SetTriangles(tris, 0);
+            mesh.SetUVs(0, uvs);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return SaveMesh(mesh);
@@ -77,6 +86,7 @@ namespace Subject22.EditorTools
                 existing.Clear();
                 existing.SetVertices(mesh.vertices);
                 existing.SetTriangles(mesh.triangles, 0);
+                existing.SetUVs(0, mesh.uv);
                 existing.RecalculateNormals();
                 existing.RecalculateBounds();
                 EditorUtility.SetDirty(existing);

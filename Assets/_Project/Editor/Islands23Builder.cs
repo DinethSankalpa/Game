@@ -26,6 +26,9 @@ namespace Subject22.EditorTools
         const float LighthouseBearing = 60f;   // degrees clockwise from world +Z, seen from the watchtower
         const float LighthouseDistance = 1000f; // metres (GDD: about 1 km of open sky)
         const float BridgeGapLength = 5f;       // missing deck in Act IV; too wide to sprint-jump
+        const float BridgeSpan = 30f;           // open air between Island 1's bridge head and Island 2's coast
+        const float Island2AreaFraction = 0.10f;// Island 2's land area relative to Island 1's
+        const string Island3TerrainPath = "Assets/_Project/Islands/Island3_Terrain.asset";
 
         // =====================================================================================
         // Island 2
@@ -49,28 +52,44 @@ namespace Subject22.EditorTools
                 bridgeHead.y = island1.SampleHeight(bridgeHead) + island1.transform.position.y;
             }
 
-            Terrain island2;
-            bool generated = false;
+            bool generated = true;
             if (existing2 != null)
             {
                 int choice = EditorUtility.DisplayDialogComplex("Island 2",
                     $"There's already a second terrain ('{existing2.name}' under '{RootName(existing2)}').\n\n" +
-                    "Use it as the church islet (it won't be moved or reshaped), or generate a new islet next to the bridge head and hide the old one?",
-                    "Use existing terrain", "Cancel", "Generate new islet");
+                    $"Generate a new hilly islet ({Island2AreaFraction:P0} of Island 1's area) next to the bridge head and hide the old one, " +
+                    "or use the existing terrain as it is?",
+                    "Generate new islet", "Cancel", "Use existing terrain");
                 if (choice == 1) return;
-                if (choice == 2)
+                generated = choice == 0;
+                if (generated)
                 {
                     Undo.RecordObject(existing2.transform.root.gameObject, "Hide old Island 2");
                     existing2.transform.root.gameObject.SetActive(false);
-                    island2 = GenerateIslandTerrain(island1, land1, bridgeHead);
-                    generated = true;
                 }
-                else island2 = existing2;
             }
-            else
+
+            Terrain island2 = existing2;
+            float r2 = 0f;
+            if (generated)
             {
-                island2 = GenerateIslandTerrain(island1, land1, bridgeHead);
-                generated = true;
+                // Same land area ratio as asked: Island 2 = 10% of Island 1, so radius scales by sqrt(0.1).
+                float r1 = land1.Radius / 0.85f; // LandInfo pulls its radius in by 15%
+                r2 = r1 * Mathf.Sqrt(Island2AreaFraction);
+                Vector3 outward = Flat(bridgeHead - land1.Centre).normalized;
+                if (outward.sqrMagnitude < 0.5f) outward = Vector3.right;
+                var gen = new IslandTerrainGen.Settings
+                {
+                    Name = "Island 2 Terrain", AssetPath = GeneratedTerrainPath,
+                    Centre = bridgeHead + outward * (BridgeSpan + r2),
+                    PlainsWorldY = bridgeHead.y + 0.2f,
+                    LandRadius = r2, Resolution = 129, MaxHeight = 30f, PlainsHeight = 10f,
+                    HillHeight = Mathf.Clamp(r2 * 0.18f, 2f, 7f), HillScale = Mathf.Max(10f, r2 * 0.55f),
+                    Seed = 2202, Source = island1,
+                };
+                gen.Flats.Add(new IslandTerrainGen.Flat(-outward * r2 * 0.9f, Mathf.Max(5f, r2 * 0.18f), 0f));   // bridge landing, level with the deck
+                gen.Flats.Add(new IslandTerrainGen.Flat(outward * r2 * 0.25f, Mathf.Max(7f, r2 * 0.3f), 2.5f)); // church terrace, one level up
+                island2 = IslandTerrainGen.Generate(gen);
             }
 
             var land2 = LandInfo.Measure(island2);
@@ -79,11 +98,11 @@ namespace Subject22.EditorTools
             if (generated)
             {
                 Undo.SetTransformParent(island2.transform, root.transform, "Parent Island 2 terrain");
-                float edge = land2.Radius / 0.85f; // LandInfo pulls its radius in by 15%
-                var rock = IslandMeshUtil.RockUnderside("Island2_Underside", edge, edge * 1.3f, 2202, false);
-                Vector3 top = land2.Centre;
-                top.y = island2.transform.position.y + island2.terrainData.size.y * 0.5f - 0.3f;
-                IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, RockMat(), top, true);
+                float edge = r2 * IslandTerrainGen.UndersideRadiusFactor;
+                var rock = IslandMeshUtil.RockUnderside("Island2_Underside", edge, edge * 1.4f, 2202, false);
+                Vector3 top = IslandTerrainGen.TerrainCentre(island2);
+                top.y = island2.transform.position.y + 10f - IslandTerrainGen.CoastDrop - 0.3f;
+                IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, IslandTerrainGen.RockMaterialFrom(island1, RockMat()), top, true);
             }
 
             // Where the bridge lands on Island 2: the closest land to the Island 1 bridge head.
@@ -109,21 +128,34 @@ namespace Subject22.EditorTools
             Zone("Stamina Trinket (stair service recess)", landing + dir * 6f + side * 3f, new Vector3(0.6f, 0.6f, 0.6f), Kind.Loot);
             Zone("ENEMY Mutated Eagles x2 (church stairs)", landing + dir * 11f - side * 2f, new Vector3(1f, 1f, 1f), Kind.Enemy);
             Zone("Counterweight Puzzle", landing + dir * 15f - side * 6f, new Vector3(2f, 3f, 2f), Kind.Story);
-            Zone("Church", c + dir * r * 0.2f, new Vector3(12f, 12f, 20f), Kind.Building);
+            Zone("Church", c + dir * r * 0.25f, new Vector3(9f, 10f, 15f), Kind.Building);
             Zone("Church Bunker Hatch (Campsite 3, fast travel)", c + dir * r * 0.1f + side * r * 0.4f, new Vector3(2f, 0.4f, 2f), Kind.Camp);
             Zone("Solar Generator + Cable Connector", c + dir * r * 0.18f + side * r * 0.5f, new Vector3(1.5f, 1.5f, 1f), Kind.Story);
-            Zone("Graveyard", c - dir * r * 0.2f + side * r * 0.45f, new Vector3(12f, 0.2f, 10f), Kind.Area);
+            Zone("Graveyard", c - dir * r * 0.2f + side * r * 0.45f, new Vector3(8f, 0.2f, 7f), Kind.Area);
             Zone("Church Lookout (sees Island 3)", c + toIsland3 * r * 0.8f, new Vector3(3f, 0.3f, 3f), Kind.Story);
             Zone("Rope Anchor (Act VI rappel)", landing + side * 6f, new Vector3(0.5f, 1f, 0.5f), Kind.Story);
             Zone("Service Steps down (Act VI)", landing + side * 9f + dir * 2f, new Vector3(2f, 1f, 4f), Kind.Story);
 
             BuildLedgeAndDepot(root.transform, landing, dir, side, facing);
 
+            // Trees and grass like Island 1's, kept off the paths, placeholders and bridge landing.
+            int trees = 0;
+            if (generated)
+            {
+                var clearings = new List<Vector3>();
+                IslandTerrainGen.AddClearings(clearings, zones.transform, 2f);
+                IslandTerrainGen.AddClearings(clearings, root.transform.Find("Bridge (organizer prop placeholder)"), 1f);
+                IslandTerrainGen.AddClearing(clearings, landing, 6f);
+                trees = IslandTerrainGen.ScatterTrees(island2, island1, r2, clearings, 1f, 2202);
+                IslandTerrainGen.PaintGrass(island2, island1, clearings, 2202);
+            }
+
             Selection.activeGameObject = root;
             EditorSceneManager.MarkSceneDirty(root.scene);
             SceneView.lastActiveSceneView?.FrameSelected();
-            Debug.Log($"Subject 22: built Island 2 on '{island2.name}'{(generated ? " (new terrain)" : "")}. " +
-                      $"Bridge is {Vector3.Distance(bridgeHead, landing):0} m long with a {BridgeGapLength} m gap for Act IV.");
+            Debug.Log($"Subject 22: built Island 2 on '{island2.name}'" +
+                      (generated ? $" (new terrain, radius {r2:0} m = {Island2AreaFraction:P0} of Island 1's area, {trees} trees)" : "") +
+                      $". Bridge is {Vector3.Distance(bridgeHead, landing):0} m long with a {BridgeGapLength} m gap for Act IV.");
         }
 
         static void BuildBridge(Transform parent, Vector3 from, Vector3 to, Vector3 dir, Vector3 side)
@@ -199,52 +231,6 @@ namespace Subject22.EditorTools
             IslandMeshUtil.Box(name, parent, (a + b) * 0.5f, Quaternion.LookRotation(d.normalized), new Vector3(width, 0.2f, d.magnitude), mat);
         }
 
-        /// <summary>A round islet with a church terrace, cut out with terrain holes, beyond the bridge head.</summary>
-        static Terrain GenerateIslandTerrain(Terrain island1, LandInfo land1, Vector3 bridgeHead)
-        {
-            const int res = 257;
-            const float size = 150f, height = 40f, plateau = 0.5f;
-            const float edgeR = 0.46f, gap = 30f;
-
-            Vector3 dir = Flat(bridgeHead - land1.Centre).normalized;
-            if (dir.sqrMagnitude < 0.5f) dir = Vector3.right;
-            Vector3 centre = bridgeHead + dir * (gap + edgeR * size);
-
-            var data = new TerrainData { heightmapResolution = res };
-            data.size = new Vector3(size, height, size);
-            var heights = new float[res, res];
-            var solid = new bool[res - 1, res - 1];
-            for (int z = 0; z < res; z++)
-            for (int x = 0; x < res; x++)
-            {
-                Vector3 offset = new Vector3((x / (res - 1f) - 0.5f) * size, 0f, (z / (res - 1f) - 0.5f) * size);
-                float r = offset.magnitude / size;
-                float h = plateau + (Mathf.PerlinNoise(x * 0.05f, z * 0.05f) - 0.5f) * 0.02f;
-                // Church terrace: one level higher on the far side from the bridge (GDD Zone 6).
-                float along = Vector3.Dot(offset, dir) / size;
-                h += 0.15f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.12f, along)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.36f, r)));
-                // Outside the islet: drop to zero so land measuring sees a clear step (it's under holes anyway).
-                heights[z, x] = r > edgeR + 0.03f ? 0f : h;
-                if (x < res - 1 && z < res - 1) solid[z, x] = r < edgeR;
-            }
-            data.SetHeights(0, 0, heights);
-            data.SetHoles(0, 0, solid);
-            if (island1.terrainData.terrainLayers != null && island1.terrainData.terrainLayers.Length > 0)
-                data.terrainLayers = island1.terrainData.terrainLayers;
-
-            IslandMeshUtil.EnsureFolder("Assets/_Project/Islands");
-            if (AssetDatabase.LoadAssetAtPath<TerrainData>(GeneratedTerrainPath) != null) AssetDatabase.DeleteAsset(GeneratedTerrainPath);
-            AssetDatabase.CreateAsset(data, GeneratedTerrainPath);
-
-            var go = Terrain.CreateTerrainGameObject(data);
-            go.name = "Island 2 Terrain";
-            Undo.RegisterCreatedObjectUndo(go, "Generate Island 2 terrain");
-            go.transform.position = centre - new Vector3(size * 0.5f, height * plateau - 0.5f, size * 0.5f); // centre already carries the bridge head height
-            var terrain = go.GetComponent<Terrain>();
-            terrain.materialTemplate = island1.materialTemplate;
-            return terrain;
-        }
-
         // =====================================================================================
         // Island 3
         // =====================================================================================
@@ -259,36 +245,58 @@ namespace Subject22.EditorTools
             Vector3 tower = FindMarker(WatchtowerMarker, out bool hasTower);
             if (!hasTower) tower = LandInfo.Measure(terrains[0]).Centre;
 
+            Terrain island1 = terrains[0];
             Vector3 dir = BearingDirection(LighthouseBearing);
             const float radius = 120f;
-            Vector3 centre = tower + dir * LighthouseDistance + Vector3.up * 15f;
+            Vector3 centre = tower + dir * LighthouseDistance;
+            centre.y = tower.y + 15f;
 
             var root = new GameObject(Island3Root);
             Undo.RegisterCreatedObjectUndo(root, "Build Island 3");
             root.transform.position = centre;
 
-            var grass = IslandMeshUtil.Mat("Island3_Grass", new Color(0.33f, 0.4f, 0.24f));
             var ruin = IslandMeshUtil.Mat("Island3_Ruins", new Color(0.36f, 0.34f, 0.32f));
             var ruinDark = IslandMeshUtil.Mat("Island3_RuinsDark", new Color(0.24f, 0.23f, 0.22f));
             var white = IslandMeshUtil.Mat("Lighthouse_White", new Color(0.85f, 0.85f, 0.82f));
             var red = IslandMeshUtil.Mat("Lighthouse_Red", new Color(0.6f, 0.12f, 0.1f));
             var glass = IslandMeshUtil.Mat("Lighthouse_Glass", new Color(1f, 0.95f, 0.75f), emission: new Color(4f, 3.6f, 2.4f));
 
-            // Land: flat grassy top on a rocky underside. Scenery only, so no colliders.
-            var rock = IslandMeshUtil.RockUnderside("Island3_Underside", radius, radius * 1.5f, 3303, false);
-            IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, RockMat(), centre, false);
-            IslandMeshUtil.Cylinder("Grass Top", root.transform, centre - Vector3.up * 1f, radius * 0.99f, 1.2f, grass);
+            // Land: a hilly terrain dressed like Island 1, on a rocky underside.
+            Vector3 lhOffset = -dir * radius * 0.72f;  // lighthouse on a headland facing Island 1
+            Vector3 cityOffset = dir * radius * 0.15f; // ruined city on the level ground behind it
+            var gen = new IslandTerrainGen.Settings
+            {
+                Name = "Island 3 Terrain", AssetPath = Island3TerrainPath,
+                Centre = centre, PlainsWorldY = centre.y, LandRadius = radius,
+                Resolution = 257, MaxHeight = 90f, PlainsHeight = 15f, HillHeight = 28f, HillScale = 55f,
+                Seed = 3303, Source = island1,
+            };
+            gen.Flats.Add(new IslandTerrainGen.Flat(lhOffset, 12f, 8f));
+            gen.Flats.Add(new IslandTerrainGen.Flat(cityOffset, radius * 0.4f, 2f));
+            var terrain = IslandTerrainGen.Generate(gen);
+            Undo.SetTransformParent(terrain.transform, root.transform, "Parent Island 3 terrain");
+            // Scenery only: nobody can reach it, so no collision. Trees must still draw from Island 1.
+            var terrainCollider = terrain.GetComponent<TerrainCollider>();
+            if (terrainCollider != null) terrainCollider.enabled = false;
+            terrain.treeDistance = Mathf.Max(terrain.treeDistance, LighthouseDistance + radius * 2f);
 
-            // Lighthouse near the edge that faces Island 1.
-            Vector3 lhBase = centre - dir * radius * 0.72f;
+            float undersideTop = centre.y - IslandTerrainGen.CoastDrop - 0.3f;
+            float undersideRadius = radius * IslandTerrainGen.UndersideRadiusFactor;
+            var rock = IslandMeshUtil.RockUnderside("Island3_Underside", undersideRadius, undersideRadius * 1.4f, 3303, false);
+            IslandMeshUtil.MeshObject("Underside Rock", root.transform, rock, IslandTerrainGen.RockMaterialFrom(island1, RockMat()),
+                                      new Vector3(centre.x, undersideTop, centre.z), false);
+
+            float Ground(Vector3 p) => terrain.SampleHeight(p) + terrain.transform.position.y;
+
+            Vector3 lhBase = centre + lhOffset;
+            lhBase.y = Ground(lhBase);
             var lh = new GameObject("Signalman's Lighthouse").transform;
             lh.SetParent(root.transform, false);
             lh.position = lhBase;
-            IslandMeshUtil.Cylinder("Tower", lh, lhBase, 4f, 32f, white);
+            IslandMeshUtil.Cylinder("Tower", lh, lhBase - Vector3.up * 1f, 4f, 33f, white);
             IslandMeshUtil.Cylinder("Red Band", lh, lhBase + Vector3.up * 12f, 4.08f, 4f, red);
             IslandMeshUtil.Cylinder("Red Band", lh, lhBase + Vector3.up * 24f, 4.08f, 4f, red);
             IslandMeshUtil.Cylinder("Gallery", lh, lhBase + Vector3.up * 32f, 6f, 0.6f, ruinDark);
-            IslandMeshUtil.Cylinder("Gallery Rail", lh, lhBase + Vector3.up * 32.6f, 6.05f, 1.1f, ruinDark);
             IslandMeshUtil.Cylinder("Lamp Room", lh, lhBase + Vector3.up * 32.6f, 3f, 4f, glass);
             IslandMeshUtil.Cylinder("Roof", lh, lhBase + Vector3.up * 36.6f, 3.5f, 1.6f, red);
 
@@ -316,23 +324,33 @@ namespace Subject22.EditorTools
             so.FindProperty("glow").objectReferenceValue = glow;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // Ruined city buildings behind the lighthouse (GDD: ruined silhouettes).
+            // Ruined city on the level ground behind the lighthouse (GDD: ruined silhouettes).
             var ruins = new GameObject("Ruined Buildings").transform;
             ruins.SetParent(root.transform, false);
             var rng = new System.Random(3303);
             float Rand(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             int placed = 0;
-            for (int attempt = 0; attempt < 200 && placed < 16; attempt++)
+            for (int attempt = 0; attempt < 300 && placed < 16; attempt++)
             {
-                Vector2 p = Random2(rng) * radius * 0.78f;
-                Vector3 pos = centre + new Vector3(p.x, 0f, p.y);
+                Vector2 p = Random2(rng) * radius * 0.42f;
+                Vector3 pos = centre + cityOffset + new Vector3(p.x, 0f, p.y);
                 if (Vector3.Distance(Flat(pos), Flat(lhBase)) < 28f) continue; // keep the lighthouse clear
-                Vector3 size = new Vector3(Rand(10f, 24f), Rand(15f, 55f), Rand(10f, 24f));
+                pos.y = Ground(pos);
+                Vector3 size = new Vector3(Rand(10f, 22f), Rand(15f, 50f), Rand(10f, 22f));
                 // A lean of a few degrees makes them read as ruins rather than a skyline.
                 var rot = Quaternion.Euler(Rand(-6f, 6f), Rand(0f, 360f), Rand(-6f, 6f));
-                IslandMeshUtil.Box($"Ruin {placed + 1}", ruins, pos + Vector3.up * (size.y * 0.5f - 1.5f), rot, size, placed % 3 == 0 ? ruinDark : ruin, collider: false);
+                IslandMeshUtil.Box($"Ruin {placed + 1}", ruins, pos + Vector3.up * (size.y * 0.5f - 2f), rot, size, placed % 3 == 0 ? ruinDark : ruin, collider: false);
                 placed++;
             }
+
+            // Trees like Island 1's on the hills, kept out of the city and off the lighthouse headland.
+            // No grass: it would never draw at this distance.
+            var clearings = new List<Vector3>();
+            IslandTerrainGen.AddClearings(clearings, lh, 4f);
+            IslandTerrainGen.AddClearings(clearings, ruins, 4f);
+            IslandTerrainGen.AddClearing(clearings, centre + cityOffset, radius * 0.3f);
+            int trees = IslandTerrainGen.ScatterTrees(terrain, island1, radius, clearings, 0.8f, 3303);
+            Debug.Log($"Subject 22: Island 3 has {trees} trees.");
 
             Selection.activeGameObject = root;
             EditorSceneManager.MarkSceneDirty(root.scene);
@@ -353,7 +371,7 @@ namespace Subject22.EditorTools
         static List<Terrain> SortedTerrains()
         {
             var list = new List<Terrain>(Terrain.activeTerrains);
-            list.RemoveAll(t => t == null || t.terrainData == null);
+            list.RemoveAll(t => t == null || t.terrainData == null || t.transform.root.name == Island3Root); // Island 3 is scenery, never Island 1
             list.Sort((a, b) => Area(b).CompareTo(Area(a)));
             return list;
             static float Area(Terrain t) => t.terrainData.size.x * t.terrainData.size.z;
@@ -366,9 +384,9 @@ namespace Subject22.EditorTools
             var old = GameObject.Find(rootName);
             if (old == null) return true;
             if (!EditorUtility.DisplayDialog("Replace?", $"'{rootName}' already exists. Replace it?", "Replace", "Cancel")) return false;
-            // Keep a generated Island 2 terrain out of the deletion: it's rebuilt anyway, but an existing one must survive.
+            // Generated terrains are rebuilt anyway, but a terrain someone made by hand must survive the replace.
             foreach (var t in old.GetComponentsInChildren<Terrain>(true))
-                if (AssetDatabase.GetAssetPath(t.terrainData) != GeneratedTerrainPath)
+                if (AssetDatabase.GetAssetPath(t.terrainData) is var path && path != GeneratedTerrainPath && path != Island3TerrainPath)
                     Undo.SetTransformParent(t.transform, null, "Keep terrain");
             Undo.DestroyObjectImmediate(old);
             return true;

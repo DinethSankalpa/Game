@@ -158,7 +158,8 @@ namespace Subject22.EditorTools
         {
             island1 = island2 = null;
             var terrains = new List<Terrain>(Terrain.activeTerrains);
-            terrains.RemoveAll(t => t == null || t.terrainData == null);
+            // Island 3 is a big scenery terrain far away; it must never be mistaken for Island 1.
+            terrains.RemoveAll(t => t == null || t.terrainData == null || t.transform.root.name == "Island3_Lighthouse");
             if (terrains.Count == 0) return false;
             terrains.Sort((a, b) => Area(b).CompareTo(Area(a)));
             island1 = terrains[0];
