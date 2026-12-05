@@ -102,8 +102,9 @@ namespace Subject22.EditorTools
                     Name = "Island 2 Terrain", AssetPath = GeneratedTerrainPath,
                     Centre = centre, PlainsWorldY = plainsY,
                     LandRadius = r2, Resolution = 129, MaxHeight = 40f, PlainsHeight = 10f,
-                    HillHeight = Mathf.Clamp(r2 * 0.4f, 4f, 14f), HillScale = Mathf.Max(8f, r2 * 0.4f),
-                    Seed = 2202, Source = island1,
+                    // Tall, sharp, ridged hills like Island 1's, packed into the gaps between the spots.
+                    HillHeight = Mathf.Clamp(r2 * 0.55f, 6f, 18f), HillScale = Mathf.Max(7f, r2 * 0.32f),
+                    Seed = 2202, Source = island1, Ridged = true,
                 };
                 // Level ground for every spot, a path from the bridge up to the church, and the pond basin.
                 foreach (var spot in Island2Spots)
@@ -112,7 +113,8 @@ namespace Subject22.EditorTools
                 gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(-0.9f, 0f, f, sideDir, r2), Mathf.Max(5f, r2 * 0.18f), 0f)); // bridge landing
                 gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(-0.6f, 0f, f, sideDir, r2), 4f, 0.4f));
                 gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(-0.32f, 0f, f, sideDir, r2), 4f, 1f));
-                gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(PondA, PondB, f, sideDir, r2), PondRadius, -2.5f));
+                foreach (var pool in Island2Pools) // pits for the water pools, like Island 1's
+                    gen.Flats.Add(new IslandTerrainGen.Flat(LayoutOffset(pool.x, pool.y, f, sideDir, r2), pool.z, PoolFloor));
                 island2 = IslandTerrainGen.Generate(gen);
                 coastRadius = a => IslandTerrainGen.CoastRadius(gen, a);
             }
@@ -167,12 +169,17 @@ namespace Subject22.EditorTools
             Island1BlockoutGenerator.CreatePlaceholder(zones.transform, "Church Lookout (sees Island 3)", lookout, new Vector3(3f, 0.3f, 3f), Kind.Story,
                                                        Quaternion.LookRotation(toIsland3));
 
-            // Pond like Island 1's pools.
+            // Water pools in the pits, with Island 1's water material.
             if (generated)
             {
-                Vector3 pond = centre + LayoutOffset(PondA, PondB, f, sideDir, r2);
-                pond.y = plainsY - 1.2f;
-                IslandMeshUtil.Cylinder("Pond Water", zones.transform, pond, PondRadius + 1f, 0.05f, IslandTerrainGen.WaterMaterialFrom(island1));
+                var water = IslandTerrainGen.WaterMaterialFrom(island1);
+                int n = 0;
+                foreach (var pool in Island2Pools)
+                {
+                    Vector3 p = centre + LayoutOffset(pool.x, pool.y, f, sideDir, r2);
+                    p.y = plainsY + PoolWaterLevel;
+                    IslandMeshUtil.Cylinder($"Pool {++n} Water", zones.transform, p, pool.z + 1f, 0.05f, water);
+                }
             }
 
             BuildLedgeAndDepot(root.transform, centre, plainsY, landingAngle, coastRadius, rockTopBelowPlains, rockDepth);
@@ -318,7 +325,15 @@ namespace Subject22.EditorTools
             new Spot("Service Steps down (Act VI)", -0.72f, 0.42f, new Vector3(2f, 1f, 4f), Kind.Story, 3f, 0f),
         };
 
-        const float PondA = -0.05f, PondB = -0.5f, PondRadius = 4f;
+        /// <summary>Water pools: x = A, y = B (layout units), z = pit floor radius in metres.</summary>
+        static readonly Vector3[] Island2Pools =
+        {
+            new Vector3(-0.05f, -0.5f, 4f),  // the main pond, beside the path
+            new Vector3(0.75f, -0.25f, 2.5f),
+            new Vector3(-0.4f, 0.66f, 2.5f),
+            new Vector3(0.12f, -0.72f, 2.2f),
+        };
+        const float PoolFloor = -2.2f, PoolWaterLevel = -1f; // metres relative to the islet's plains
 
         static Vector3 LayoutOffset(float a, float b, Vector3 forward, Vector3 right, float radius) => (forward * a + right * b) * radius;
 
@@ -372,7 +387,7 @@ namespace Subject22.EditorTools
                 Name = "Island 3 Terrain", AssetPath = Island3TerrainPath,
                 Centre = centre, PlainsWorldY = centre.y, LandRadius = radius,
                 Resolution = 257, MaxHeight = 90f, PlainsHeight = 15f, HillHeight = 28f, HillScale = 55f,
-                Seed = 3303, Source = island1,
+                Seed = 3303, Source = island1, Ridged = true,
             };
             gen.Flats.Add(new IslandTerrainGen.Flat(lhOffset, 12f, 8f));
             gen.Flats.Add(new IslandTerrainGen.Flat(cityOffset, radius * 0.4f, 2f));

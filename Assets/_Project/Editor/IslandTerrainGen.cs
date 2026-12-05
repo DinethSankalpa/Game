@@ -42,6 +42,7 @@ namespace Subject22.EditorTools
             public float HillHeight = 5f;
             public float HillScale = 25f;   // metres per hill
             public int Seed = 1;
+            public bool Ridged;             // sharp crests and spikes like Island 1's hills, instead of rounded ones
             public readonly List<Flat> Flats = new List<Flat>();
             public Terrain Source;          // Island 1: layers, trees and grass come from here
         }
@@ -57,6 +58,11 @@ namespace Subject22.EditorTools
             var data = new TerrainData { heightmapResolution = res };
             data.size = new Vector3(size, s.MaxHeight, size);
 
+            // Save the asset before painting so the splat textures Unity creates belong to a real asset file.
+            IslandMeshUtil.EnsureFolder(System.IO.Path.GetDirectoryName(s.AssetPath).Replace('\\', '/'));
+            if (AssetDatabase.LoadAssetAtPath<TerrainData>(s.AssetPath) != null) AssetDatabase.DeleteAsset(s.AssetPath);
+            AssetDatabase.CreateAsset(data, s.AssetPath);
+
             float ox = s.Seed * 17.31f % 500f, oz = s.Seed * 29.17f % 500f;
             var heights = new float[res, res];
             for (int z = 0; z < res; z++)
@@ -66,7 +72,8 @@ namespace Subject22.EditorTools
                 float d = CoastDistance(o, s.LandRadius, ox, oz);
                 if (d > 1.08f) { heights[z, x] = 0f; continue; } // under the holes; zero gives land measuring a clean step
 
-                float hills = Fbm(o.x / s.HillScale + ox, o.y / s.HillScale + oz, 4);
+                float hills = s.Ridged ? RidgedFbm(o.x / s.HillScale + ox, o.y / s.HillScale + oz, 4)
+                                       : Fbm(o.x / s.HillScale + ox, o.y / s.HillScale + oz, 4);
                 // Raised to a power so hills rise to peaks, like Island 1's, instead of soft domes.
                 hills = Mathf.Pow(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.8f, hills)), 1.6f);
                 float inland = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.95f, d));
@@ -97,9 +104,7 @@ namespace Subject22.EditorTools
 
             if (s.Source != null) PaintLike(data, s.Source, s, size);
 
-            IslandMeshUtil.EnsureFolder(System.IO.Path.GetDirectoryName(s.AssetPath).Replace('\\', '/'));
-            if (AssetDatabase.LoadAssetAtPath<TerrainData>(s.AssetPath) != null) AssetDatabase.DeleteAsset(s.AssetPath);
-            AssetDatabase.CreateAsset(data, s.AssetPath);
+            Persist(data);
 
             var go = Terrain.CreateTerrainGameObject(data);
             go.name = s.Name;
@@ -120,6 +125,19 @@ namespace Subject22.EditorTools
         /// <summary>Distance from the island centre to its coast in a direction (radians from +X toward +Z).</summary>
         internal static float CoastRadius(Settings s, float angle) =>
             s.LandRadius * Wobble(angle, s.Seed * 17.31f % 500f, s.Seed * 29.17f % 500f);
+
+        /// <summary>Ridged noise: sharp crests where Perlin noise crosses its midpoint, like eroded peaks.</summary>
+        static float RidgedFbm(float x, float z, int octaves)
+        {
+            float sum = 0f, amp = 1f, norm = 0f, freq = 1f;
+            for (int i = 0; i < octaves; i++)
+            {
+                float ridge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * freq, z * freq) - 1f);
+                sum += ridge * ridge * amp;
+                norm += amp; amp *= 0.5f; freq *= 2.1f;
+            }
+            return sum / norm;
+        }
 
         static float Fbm(float x, float z, int octaves)
         {
@@ -156,21 +174,15 @@ namespace Subject22.EditorTools
             if (src.terrainLayers == null || src.terrainLayers.Length == 0) return;
             int srcLayers = src.alphamapLayers;
 
-            // Grass green on the gentle ground: Island 1's greenest layer, or a generated grass layer if none is green.
-            var layerList = new List<TerrainLayer>(src.terrainLayers);
-            int green = GreenestLayer(src.terrainLayers, out float greenness);
-            if (green < 0 || greenness < 0.03f)
-            {
-                layerList.Add(GrassLayer());
-                green = layerList.Count - 1;
-            }
-            data.terrainLayers = layerList.ToArray();
-            int layers = layerList.Count;
+            // Island 1's greenest layer (its olive hill grass) goes on hills and slopes, as on Island 1.
+            data.terrainLayers = src.terrainLayers;
+            int layers = srcLayers;
+            int green = GreenestLayer(src.terrainLayers);
 
             // Average layer weights on Island 1, per slope band.
             var land = LandInfo.Measure(source);
             var maps = src.GetAlphamaps(0, 0, src.alphamapWidth, src.alphamapHeight);
-            var profile = new float[SlopeBins.Length, layers]; // a generated grass layer stays 0 here
+            var profile = new float[SlopeBins.Length, layers];
             var counts = new int[SlopeBins.Length];
             const int n = 128;
             for (int i = 0; i < n; i++)
@@ -208,9 +220,11 @@ namespace Subject22.EditorTools
                 float u = (x + 0.5f) / ar, v = (y + 0.5f) / ar;
                 float st = data.GetSteepness(u, v);
                 float coast = CoastDistance(new Vector2((u - 0.5f) * size, (v - 0.5f) * size), s.LandRadius, ox, oz);
-                // Green on gentle slopes away from the cliff edge; steep ground and the rim keep Island 1's rock/sand mix.
-                float grassy = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 34f, st)))
-                             * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 0.97f, coast)));
+                // Green on hills and slopes, like Island 1; flats, paths and the cliff rim keep its sandy mix.
+                float aboveFlat = data.GetInterpolatedHeight(u, v) - s.PlainsHeight;
+                float hilly = Mathf.Max(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 28f, st)),
+                                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 3.5f, aboveFlat)));
+                float grassy = hilly * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.85f, 0.98f, coast)));
                 // Blend between the two nearest slope bands.
                 int b1 = 0;
                 while (b1 < SlopeBins.Length - 1 && st > SlopeBins[b1 + 1]) b1++;
@@ -222,12 +236,13 @@ namespace Subject22.EditorTools
                     // Patchy variation so it doesn't look like a flat average.
                     float patch = 0.6f + 0.8f * Mathf.PerlinNoise(u * 9f + l * 31.7f, v * 9f + l * 17.3f);
                     w[l] = Mathf.Lerp(profile[b1, l], profile[b2, l], t) * patch;
-                    if (l == green) w[l] += 2.5f * grassy * patch;
+                    if (l == green) w[l] += 3f * grassy * patch;
                     sum += w[l];
                 }
                 for (int l = 0; l < layers; l++) outMaps[y, x, l] = sum > 0f ? w[l] / sum : (l == 0 ? 1f : 0f);
             }
             data.SetAlphamaps(0, 0, outMaps);
+            Persist(data);
         }
 
         static void CopyTerrainSettings(Terrain dst, Terrain src)
@@ -284,6 +299,7 @@ namespace Subject22.EditorTools
                 trees.Add(ti);
             }
             data.SetTreeInstances(trees.ToArray(), true);
+            Persist(data);
             return trees.Count;
         }
 
@@ -341,6 +357,7 @@ namespace Subject22.EditorTools
                     }
                 data.SetDetailLayer(0, 0, l, layer);
             }
+            Persist(data);
         }
 
         static bool CanGrow(Terrain t, Vector3 p, List<Vector3> clearings, out float u, out float v)
@@ -360,6 +377,24 @@ namespace Subject22.EditorTools
         // Helpers
         // =====================================================================================
 
+        /// <summary>
+        /// Makes sure the terrain's splat (paint) textures are stored inside its asset file and writes it to disk.
+        /// Without this, paint applied by script can be lost and the terrain shows only its first layer.
+        /// </summary>
+        static void Persist(TerrainData data)
+        {
+            if (!AssetDatabase.Contains(data)) return;
+            var textures = data.alphamapTextures;
+            for (int i = 0; i < textures.Length; i++)
+            {
+                if (textures[i] == null || AssetDatabase.Contains(textures[i])) continue;
+                if (string.IsNullOrEmpty(textures[i].name)) textures[i].name = "SplatAlpha " + i;
+                AssetDatabase.AddObjectToAsset(textures[i], data);
+            }
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssetIfDirty(data);
+        }
+
         internal static Vector3 TerrainCentre(Terrain t) =>
             t.transform.position + new Vector3(t.terrainData.size.x * 0.5f, 0f, t.terrainData.size.z * 0.5f);
 
@@ -377,16 +412,16 @@ namespace Subject22.EditorTools
         internal static void AddClearing(List<Vector3> list, Vector3 worldPos, float radius) =>
             list.Add(new Vector3(worldPos.x, worldPos.z, radius));
 
-        /// <summary>Index of the layer whose texture is the most green, and how green it is (G minus max(R, B)).</summary>
-        static int GreenestLayer(TerrainLayer[] layers, out float greenness)
+        /// <summary>Index of the layer whose texture is the most green (largest share of green in its average colour).</summary>
+        static int GreenestLayer(TerrainLayer[] layers)
         {
-            int best = -1; greenness = float.MinValue;
+            int best = -1; float bestShare = float.MinValue;
             for (int i = 0; i < layers.Length; i++)
             {
                 if (layers[i] == null || layers[i].diffuseTexture == null) continue;
                 Color c = AverageColour(layers[i].diffuseTexture);
-                float g = c.g - Mathf.Max(c.r, c.b);
-                if (g > greenness) { greenness = g; best = i; }
+                float share = c.g / Mathf.Max(0.001f, c.r + c.g + c.b);
+                if (share > bestShare) { bestShare = share; best = i; }
             }
             return best;
         }
@@ -408,47 +443,6 @@ namespace Subject22.EditorTools
             foreach (var p in read.GetPixels()) sum += p;
             Object.DestroyImmediate(read);
             return sum / (n * n);
-        }
-
-        const string GrassTexturePath = "Assets/_Project/Islands/Textures/Island_Grass.png";
-        const string GrassLayerPath = "Assets/_Project/Islands/Textures/Island_Grass.terrainlayer";
-
-        /// <summary>A generated green grass terrain layer, for when Island 1 has no green layer to borrow.</summary>
-        static TerrainLayer GrassLayer()
-        {
-            var layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(GrassLayerPath);
-            if (layer != null) return layer;
-            IslandMeshUtil.EnsureFolder("Assets/_Project/Islands/Textures");
-
-            const int n = 256;
-            var tex = new Texture2D(n, n, TextureFormat.RGB24, false);
-            var dark = new Color(0.16f, 0.3f, 0.09f);
-            var light = new Color(0.36f, 0.5f, 0.18f);
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                // Tileable noise: sample a circle in noise space for each axis.
-                float ax = x / (float)n * Mathf.PI * 2f, ay = y / (float)n * Mathf.PI * 2f;
-                float big = Mathf.PerlinNoise(Mathf.Cos(ax) * 1.5f + 10f + Mathf.Cos(ay) * 0.3f, Mathf.Sin(ax) * 1.5f + Mathf.Sin(ay) * 1.5f + 10f);
-                float fine = Mathf.PerlinNoise(Mathf.Cos(ax) * 8f + 50f + Mathf.Sin(ay) * 2f, Mathf.Sin(ax) * 8f + Mathf.Cos(ay) * 8f + 50f);
-                tex.SetPixel(x, y, Color.Lerp(dark, light, big * 0.6f + fine * 0.4f));
-            }
-            System.IO.File.WriteAllBytes(GrassTexturePath, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(GrassTexturePath);
-            if (AssetImporter.GetAtPath(GrassTexturePath) is TextureImporter importer)
-            {
-                importer.wrapMode = TextureWrapMode.Repeat;
-                importer.SaveAndReimport();
-            }
-
-            layer = new TerrainLayer
-            {
-                diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(GrassTexturePath),
-                tileSize = new Vector2(6f, 6f),
-            };
-            AssetDatabase.CreateAsset(layer, GrassLayerPath);
-            return layer;
         }
 
         /// <summary>Island 1's water material (from its pools) if it has one, otherwise a plain blue-green water stand-in.</summary>
