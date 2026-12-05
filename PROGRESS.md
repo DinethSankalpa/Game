@@ -111,9 +111,10 @@ Agreed on 2026-12-05 from the team's sketch. Full details are in [MAP_LAYOUT.md]
   point leads there. The Morse conversation and the ending depend on that.
 
 In the scene, Island 1 is the user-made terrain under the `Cube (1)` object (terrain data:
-`Assets/New Terrain.asset`). Its terrain uses four layers from the Terrain Tools Sample Asset Pack:
-**Grass_B** (the olive green on the hills), **Heather**, **Muddy** and **Tidal_Pools**. Its pools
-use the `Water_mat_03` material from the IgniteCoders water pack.
+`Assets/New Terrain.asset`). Its terrain uses five layers: four from the Terrain Tools Sample Asset
+Pack (**Grass_B**, the olive green on the hills, plus **Heather**, **Muddy** and **Tidal_Pools**)
+and one from the Wizards Code *Hills, Mountains and Lakes* pack. It has no trees or grass painted
+yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
 
 ## 5. Player controller and stamina
 
@@ -313,10 +314,12 @@ Both islands are generated terrains, built to look like Island 1:
   terrain holes outside the coast.
 - **Hills:** **ridged noise**, so hills rise to sharp crests and peaks like Island 1's.
 - **Level areas** ("flats") are carved for paths and buildings, so nothing is buried in a hill.
-- **Ground paint copied from Island 1:** it measures how Island 1's four layers are mixed on
+- **Ground paint copied from Island 1:** it measures how Island 1's five layers are mixed on
   flat, gentle, steep and very steep ground, and paints the same mix. **Grass_B (olive green)**
   goes on hills and slopes, and the sandy layers stay on flats, paths and the cliff rim.
 - **Trees and grass copied from Island 1**, at Island 1's density, kept off paths and placeholders.
+  Island 1 has none painted yet, so Islands 2 and 3 have none either. Paint some on Island 1 and
+  rebuild, and they'll appear.
 - A **rock underside** mesh hangs under each island, shaped to follow its coastline exactly.
 - Fixed random seeds, so a rebuild gives the same island.
 
@@ -350,7 +353,7 @@ Both islands are generated terrains, built to look like Island 1:
 ### Island 3: the far lighthouse
 
 - **Position:** 1 km from the watchtower at a 60° bearing, about 15 m higher.
-- **Terrain:** hilly (up to about 28 m), about 120 m radius, painted and treed like Island 1.
+- **Terrain:** hilly (up to about 28 m), about 120 m radius, painted like Island 1.
   **No collisions**, because it's scenery only. Its trees are set to draw from Island 1.
 - **The Signalman's Lighthouse** on a raised headland facing Island 1: white tower with red bands,
   gallery, glowing lamp room and roof, plus a point light (range 220 m).
