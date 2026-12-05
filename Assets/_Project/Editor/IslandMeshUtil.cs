@@ -1,0 +1,152 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace Subject22.EditorTools
+{
+    /// <summary>Generated meshes and materials for the floating islands (rocky undersides, flat tops).</summary>
+    static class IslandMeshUtil
+    {
+        internal const string MeshFolder = "Assets/_Project/Islands/Meshes";
+        internal const string MaterialFolder = "Assets/_Project/Islands/Materials";
+
+        /// <summary>
+        /// Upside-down rocky cone: a ring of <paramref name="topRadius"/> at y = 0 narrowing to a point
+        /// <paramref name="depth"/> below. With <paramref name="withTopCap"/> it also gets a flat top.
+        /// </summary>
+        internal static Mesh RockUnderside(string name, float topRadius, float depth, int seed, bool withTopCap)
+        {
+            const int segments = 56, rings = 9;
+            var rng = new System.Random(seed);
+            float Noise(float amount) => (float)(rng.NextDouble() * 2.0 - 1.0) * amount;
+
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+
+            for (int r = 0; r <= rings; r++)
+            {
+                float t = r / (float)rings;
+                float ringRadius = topRadius * Mathf.Pow(1f - t, 0.75f);
+                float y = -depth * Mathf.Pow(t, 1.15f);
+                for (int s = 0; s < segments; s++)
+                {
+                    float a = s / (float)segments * Mathf.PI * 2f;
+                    // The top ring stays close to round so it lines up with the island's edge.
+                    float wobble = r == 0 ? Noise(0.03f) : Noise(0.18f);
+                    float rr = ringRadius * (1f + wobble);
+                    verts.Add(new Vector3(Mathf.Cos(a) * rr, y + (r == 0 ? 0f : Noise(depth * 0.03f)), Mathf.Sin(a) * rr));
+                }
+            }
+            int tip = verts.Count;
+            verts.Add(new Vector3(Noise(topRadius * 0.1f), -depth * 1.05f, Noise(topRadius * 0.1f)));
+
+            for (int r = 0; r < rings; r++)
+            for (int s = 0; s < segments; s++)
+            {
+                int a = r * segments + s, b = r * segments + (s + 1) % segments;
+                int c = (r + 1) * segments + s, d = (r + 1) * segments + (s + 1) % segments;
+                tris.AddRange(new[] { a, b, d, a, d, c });
+            }
+            int last = rings * segments;
+            for (int s = 0; s < segments; s++)
+                tris.AddRange(new[] { last + s, last + (s + 1) % segments, tip });
+
+            if (withTopCap)
+            {
+                int centre = verts.Count;
+                verts.Add(new Vector3(0f, topRadius * 0.02f, 0f));
+                for (int s = 0; s < segments; s++)
+                    tris.AddRange(new[] { centre, (s + 1) % segments, s });
+            }
+
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return SaveMesh(mesh);
+        }
+
+        static Mesh SaveMesh(Mesh mesh)
+        {
+            EnsureFolder(MeshFolder);
+            string path = $"{MeshFolder}/{mesh.name}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null)
+            {
+                // Overwrite in place so scene references stay valid.
+                existing.Clear();
+                existing.SetVertices(mesh.vertices);
+                existing.SetTriangles(mesh.triangles, 0);
+                existing.RecalculateNormals();
+                existing.RecalculateBounds();
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        internal static Material Mat(string name, Color colour, bool doubleSided = false, Color? emission = null)
+        {
+            EnsureFolder(MaterialFolder);
+            string path = $"{MaterialFolder}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null) return mat;
+            mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", colour);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.05f);
+            if (doubleSided && mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f); // safety net for the generated rock
+            if (emission.HasValue && mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission.Value);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        internal static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material mat, Vector3 worldPos, bool collider)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            if (collider) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return go;
+        }
+
+        internal static GameObject Box(string name, Transform parent, Vector3 worldPos, Quaternion rot, Vector3 size, Material mat, bool collider = true)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(worldPos, rot);
+            go.transform.localScale = size;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+            return go;
+        }
+
+        internal static GameObject Cylinder(string name, Transform parent, Vector3 worldPos, float radius, float height, Material mat, bool collider = false)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos + Vector3.up * (height * 0.5f);
+            go.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f); // cylinder primitive is 2 units tall
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+            return go;
+        }
+
+        internal static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+    }
+}

@@ -16,7 +16,7 @@ namespace Subject22.EditorTools
         const string RootName = "Island1_Blockout";
         const string MaterialFolder = "Assets/_Project/Blockout/Materials";
 
-        enum Kind { Story, Landmark, Building, Area, Hazard, Loot, Camp, Enemy }
+        internal enum Kind { Story, Landmark, Building, Area, Hazard, Loot, Camp, Enemy }
 
         /// <summary>
         /// One placeholder. x/z are in island radii: +x points toward Island 2 (the bridge side),
@@ -171,7 +171,7 @@ namespace Subject22.EditorTools
         static Vector3 TerrainCentre(Terrain t) => t.transform.position + Vector3.Scale(t.terrainData.size * 0.5f, new Vector3(1f, 0f, 1f));
 
         /// <summary>Where the island's raised land is: its centre and an inner radius that keeps zones off the cliffs.</summary>
-        struct LandInfo
+        internal struct LandInfo
         {
             public Vector3 Centre; public float Radius; public float LandHeightThreshold;
 
@@ -211,7 +211,7 @@ namespace Subject22.EditorTools
             }
         }
 
-        static bool IsHole(TerrainData data, float u, float v)
+        internal static bool IsHole(TerrainData data, float u, float v)
         {
             int res = data.holesResolution;
             int x = Mathf.Clamp(Mathf.FloorToInt(u * res), 0, res - 1);
@@ -250,8 +250,13 @@ namespace Subject22.EditorTools
             return best;
         }
 
-        static void CreatePlaceholder(Transform parent, Zone zone, Vector3 groundPos, Quaternion facing)
+        static void CreatePlaceholder(Transform parent, Zone zone, Vector3 groundPos, Quaternion facing) =>
+            CreatePlaceholder(parent, zone.Name, groundPos, zone.Size, zone.Kind, facing);
+
+        /// <summary>A labelled grey-box placeholder standing on <paramref name="groundPos"/>. Shared with the other island builders.</summary>
+        internal static GameObject CreatePlaceholder(Transform parent, string zoneName, Vector3 groundPos, Vector3 size, Kind kind, Quaternion facing)
         {
+            var zone = new Zone(zoneName, 0f, 0f, size, kind);
             // Unscaled parent at ground level, so moving it moves the shape and its label together
             // and the label isn't distorted by the shape's scale.
             var holder = new GameObject("BO_" + zone.Name);
@@ -270,6 +275,7 @@ namespace Subject22.EditorTools
                 Object.DestroyImmediate(shape.GetComponent<Collider>()); // markers shouldn't block movement
 
             AddLabel(holder.transform, zone.Name, zone.Size.y + 1.5f);
+            return holder;
         }
 
         static void CreateHollowPillars(Transform parent, Terrain terrain, LandInfo land, Vector3 right, Vector3 forward, Quaternion facing)
@@ -299,7 +305,7 @@ namespace Subject22.EditorTools
 
         /// <param name="target">An unscaled transform to hang the label from.</param>
         /// <param name="heightAboveTarget">How far above the target the label floats, in metres.</param>
-        static void AddLabel(Transform target, string text, float heightAboveTarget)
+        internal static void AddLabel(Transform target, string text, float heightAboveTarget)
         {
             var label = new GameObject("Label");
             label.transform.SetParent(target, false);
@@ -323,7 +329,7 @@ namespace Subject22.EditorTools
 
         static readonly Dictionary<Kind, Material> MaterialCache = new Dictionary<Kind, Material>();
 
-        static Material MaterialFor(Kind kind)
+        internal static Material MaterialFor(Kind kind)
         {
             if (MaterialCache.TryGetValue(kind, out var cached) && cached != null) return cached;
 
