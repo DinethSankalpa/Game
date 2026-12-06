@@ -15,8 +15,15 @@ namespace AbstractOcclusion.WebGpuWater
     {
         readonly Dictionary<int, WaterSample[]> _resultsByOwner = new Dictionary<int, WaterSample[]>();
 
+        static int s_nextOwnerId;
+
+        /// <summary>A new process-unique owner id. Store it once per owner (e.g. in a field initializer) and
+        /// reuse it. Replaces Object.GetInstanceID(), which is a compile error from Unity 6.6 on.
+        /// Thread-safe, because field initializers can run off the main thread during deserialization.</summary>
+        public static int NewOwnerId() => System.Threading.Interlocked.Increment(ref s_nextOwnerId);
+
         /// <summary>A results buffer of at least <paramref name="count"/> for <paramref name="ownerId"/>,
-        /// reused across frames and grown when the count rises. Use a stable id (e.g. GetInstanceID()).</summary>
+        /// reused across frames and grown when the count rises. Use a stable id (e.g. <see cref="NewOwnerId"/>).</summary>
         public WaterSample[] RentResults(int ownerId, int count)
         {
             if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
