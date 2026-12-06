@@ -67,6 +67,7 @@ All commits are on `feature/player-and-blockout`, oldest first.
 | 12-06 | `c7b81ff` | Scene saved with the player, the Island 1 blockout and the test objects |
 | 12-06 | `6990e93` → `d8541a7` | Islands 2 and 3: builders, hilly terrains dressed like Island 1, the bridge, pools, and the paint-saving fix |
 | 12-06 | `8781db7` | [AGENTS.md](AGENTS.md) team rules and the pull request template |
+| 12-06 | `world-cave-bunkers-props` (PR #2) | Generated world from the PDFs: terrain, moated mountain, cave, bunkers, landmarks, creatures, sky. Playable player with vault, ledge climbing, ladders and swimming. See [AGENT.md](AGENT.md) and [BUGS_AND_TODO.md](BUGS_AND_TODO.md) |
 
 ## 3. Getting the project to open and run
 
@@ -406,7 +407,11 @@ Namespaces: `Subject22.Player`, `Subject22.Interaction`, `Subject22.Items`, `Sub
 
 ## 14. What's in the saved scene
 
-`SampleScene.unity` currently contains:
+> **Since PR #2:** `SampleScene.unity` holds the **generated world** (built by **Subject 22 > Build Steps**; see [AGENT.md](AGENT.md)) and the playable Player standing in the starting bunker.
+> The scene described below (the blockout and Islands 2/3 from this branch) is kept unchanged as **`Assets/Scenes/Team_Blockout.unity`**.
+> The two layouts differ (church and lighthouse placement, bridge start; see [MAP_LAYOUT.md](MAP_LAYOUT.md)). The team still has to decide which one is canonical.
+
+`Team_Blockout.unity` contains:
 - **Island 1** (`Cube (1)` with its terrain and rock shapes) and the **Island1_Blockout** markers
 - **Island2_Church**: terrain, rock underside, bridge, blockout, pools, ledge and depot
 - **Island3_Lighthouse**: terrain, rock underside, lighthouse, ruins
