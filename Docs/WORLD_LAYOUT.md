@@ -17,6 +17,23 @@ It keeps the sun, the Global Volume and the hand-made island 2 rock cone (`Under
 Terrain painting is not kept. The rebuild regenerates the splatmap, so paint textures, trees and
 grass **after** the layout is final, or stop rebuilding once you start painting.
 
+## Verifying a build
+
+**Subject 22 > Verify World** runs ~230 physics checks and lists anything broken. It also runs by itself after step 5 and after the full build:
+ground is solid; every cave tunnel node has a floor, a rock ceiling and head room; both cave mouths are open with no floor gap;
+the two routes stay apart; both bunker hatches are cut through the terrain; the bridge reaches both islands at a walkable slope;
+asset-pack buildings stand on the ground, don't overlap, and keep off the street; nothing renders pink; all 4 must-use props are placed.
+A failure names the object and the step to re-run.
+
+## Asset packs (buildings)
+
+Step 4 swaps grey-box buildings for **Flooded Grounds** prefabs: church, town buildings, cabins, lighthouse, port office, gravestones,
+cars, lamps, wall clock, boat, and the Act II radio antenna. On first run it saves the pack's pre-assembled buildings as our own prefabs in
+`Assets/World/Prefabs/FloodedGrounds` (or run step 0). Rows of buildings are laid out from their real sizes.
+Story markers (clock, rats trigger, glass box, lighthouse-top items) are moved onto the real floors.
+Pack materials are Built-in pipeline, so step 4 converts them to URP Lit every time. The pack folder is git-ignored, so each machine converts its own copy.
+Without the pack, the grey boxes stay and the build still works.
+
 ## Island 1 (main), 600 × 600 m, centred on the origin
 
 | Place | World position (x, y, z) | Act |
@@ -70,9 +87,11 @@ now the deep rock core, with a generated rock skirt sealing the terrain edge. Th
 ground level (y ~20). The lighthouse sits on the north-east headland (ground ~46, tower 23 m, gallery ~y 69), with a
 fence and a locked gate facing the port.
 
-**Bridge note:** the organizer bridge model is one ~11 m segment. Island 2 was moved 48 m closer
-(x 440 → 392), so the crossing is ~20 m: 2 chained segments, not stretched.
-For the spec's 55 m crossing, set `Island2Center.x` back to 440 and rebuild (5 segments).
+**Bridge note:** the organizer bridge model is one ~11 m segment. Instead of stretching it:
+island 2 was moved 48 m closer (x 440 → 392), and island 1 grows a small rock **headland** where the bridge starts
+(`BridgeHeadlandAngleDeg` / `BridgeHeadlandLength` in `WorldLayout.cs`). The crossing is ~20 m: 2 segments at native scale, with
+a small floating rock support under the joint. For a longer crossing, shorten the headland or move island 2 back east;
+the support rocks and the segment count follow automatically.
 
 ## Island 3 (backdrop)
 

@@ -60,7 +60,7 @@ namespace Subject22.World
             // Caps over the junction chambers hide the seams where tunnels meet.
             foreach (var ch in new[] { WorldLayout.CaveMainPath[0], WorldLayout.CaveMainPath[WorldLayout.CaveMainPath.Length - 1] })
             {
-                var cap = WorldAssets.Box(root.transform, "Chamber_CeilingCap", Vector3.zero, new Vector3(15f, 1.2f, 15f), rock, false);
+                var cap = WorldAssets.Box(root.transform, "Cave_ChamberCeilingCap", Vector3.zero, new Vector3(15f, 1.2f, 15f), rock, true);
                 cap.transform.position = new Vector3(ch.p.x, ch.CeilingY + 0.9f, ch.p.z);
             }
             return root;
@@ -214,9 +214,11 @@ namespace Subject22.World
 
             // --- entrance (radioactive pond side) ---
             BuildPortal(mouths, "CaveMouth_Entrance", WorldLayout.CaveEntranceMouth, new Vector3(0f, 0f, -1f), rock, 6.5f);
+            BuildPortalFrame(mouths, "CaveMouth_Entrance_Frame", WorldLayout.CaveEntry[1], WorldLayout.CaveEntry[0], rock);
 
             // --- exit (lake side) + bear ambush overhang ---
             BuildPortal(mouths, "CaveMouth_Exit", WorldLayout.CaveExitMouth, new Vector3(1f, 0f, -0.2f), rock, 6f);
+            BuildPortalFrame(mouths, "CaveMouth_Exit_Frame", WorldLayout.CaveExit[1], WorldLayout.CaveExit[2], rock);
 
             // --- radioactive pond stepping stones (Act III), south shore -> entrance ---
             var stones = new GameObject("RadPond_SteppingStones").transform;
@@ -245,15 +247,47 @@ namespace Subject22.World
             Vector3 outDir = exitMouth - exitIn; outDir.y = 0f; outDir.Normalize();
             var overhang = new GameObject("CaveExit_BearOverhang").transform;
             overhang.SetParent(mouths, false);
-            overhang.position = exitMouth + Vector3.up * 6.8f + outDir * 1.5f;
+            overhang.position = exitMouth + Vector3.up * 7.6f + outDir * 5.2f;   // back edge just outside the mouth, never inside the tunnel
             overhang.rotation = Quaternion.LookRotation(outDir, Vector3.up);
-            WorldAssets.Box(overhang, "Overhang_Slab", new Vector3(0f, 0f, -2f), new Vector3(10f, 2.4f, 9f), rock)
+            WorldAssets.Box(overhang, "Overhang_Slab", new Vector3(0f, 0f, 0f), new Vector3(10f, 2.4f, 9f), rock)
                 .transform.localRotation = Quaternion.Euler(-4f, 0f, 3f);
             WorldAssets.Box(overhang, "Overhang_Lip", new Vector3(0.8f, -0.4f, 2.6f), new Vector3(7f, 1.6f, 3f), rock)
                 .transform.localRotation = Quaternion.Euler(6f, 8f, -5f);
             var spawn = new GameObject("Spawn_BearBoss_Ambush");
             spawn.transform.SetParent(overhang, false);
             spawn.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+        }
+
+        /// <summary>
+        /// Rock frame round a cave mouth: a lintel over the tunnel and a pillar each
+        /// side, reaching back into the hill. Closes the gap the terrain holes leave
+        /// above and beside the tunnel where it breaks out of the cliff.
+        /// Named Cave_* so it counts as cave rock.
+        /// </summary>
+        private static void BuildPortalFrame(Transform parent, string name, CaveNode inner, CaveNode mouth, Material rock)
+        {
+            Vector3 o = mouth.p - inner.p; o.y = 0f; o.Normalize();
+            var frame = new GameObject(name).transform;
+            frame.SetParent(parent, false);
+            frame.position = mouth.p;
+            frame.rotation = Quaternion.LookRotation(o, Vector3.up);
+
+            const float depth = 5f;          // how far into the hill
+            const float top = 18f;           // reaches well above the cliff cut
+            float ceil = mouth.CeilingY - mouth.p.y;
+            float halfW = mouth.rx;
+            float zc = -depth * 0.5f + 0.4f; // front face 0.4 m proud of the mouth plane
+
+            var lintel = WorldAssets.Box(frame, "Cave_PortalLintel", Vector3.zero, new Vector3(halfW * 2f + 4f, top - ceil + 0.3f, depth), rock, true);
+            lintel.transform.localPosition = new Vector3(0f, ceil - 0.3f + (top - ceil + 0.3f) * 0.5f, zc);
+            lintel.transform.localRotation = Quaternion.identity;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var pillar = WorldAssets.Box(frame, side < 0 ? "Cave_PortalPillar_L" : "Cave_PortalPillar_R", Vector3.zero,
+                    new Vector3(2.4f, top + 1f, depth), rock, true);
+                pillar.transform.localPosition = new Vector3(side * (halfW - 0.15f + 1.2f), (top + 1f) * 0.5f - 1f, zc);
+                pillar.transform.localRotation = Quaternion.Euler(0f, 0f, side * 3f);
+            }
         }
 
         private static void BuildPortal(Transform parent, string name, Vector3 mouth, Vector3 outward, Material rock, float length)

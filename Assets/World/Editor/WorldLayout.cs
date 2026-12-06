@@ -121,7 +121,7 @@ namespace Subject22.World
         public const float Island2Size = 200f;          // terrain footprint
         public const float Island2Radius = 90f;         // usable round-ish top
         public const float Island2BaseY = 20f;          // port / bridge level
-        public static readonly Vector3 Island2BridgeEnd = new Vector3(304f, 18f, 208f);
+        public static readonly Vector3 Island2BridgeEnd = new Vector3(318f, 14f, 209f);   // flat landing just inside island 2's west rim
         public static readonly Vector3 PortCenter = new Vector3(372f, 20f, 150f);
         public static readonly Vector3 LighthouseCenter = new Vector3(427f, 46f, 255f);
         public const float LighthouseHeight = 23f;      // top gallery ~ Y 69
@@ -225,8 +225,16 @@ namespace Subject22.World
             float n2 = Mathf.PerlinNoise(cx * 5.2f + 90f, sz * 5.2f + 13f);
             float n3 = Mathf.PerlinNoise(cx * 13f + 7f, sz * 13f + 61f);
             _ = u;
-            return 276f + (n1 - 0.5f) * 22f + (n2 - 0.5f) * 12f + (n3 - 0.5f) * 5f;
+            float r = 276f + (n1 - 0.5f) * 22f + (n2 - 0.5f) * 12f + (n3 - 0.5f) * 5f;
+            // Rock headland where the organizer bridge starts (toward island 2).
+            float da = Mathf.DeltaAngle(angle * Mathf.Rad2Deg, BridgeHeadlandAngleDeg) * Mathf.Deg2Rad;
+            r += BridgeHeadlandLength * Mathf.Exp(-(da / 0.075f) * (da / 0.075f));
+            return r;
         }
+
+        /// <summary>Direction (deg, atan2(z, x)) and reach of the bridge headland on island 1's rim.</summary>
+        public const float BridgeHeadlandAngleDeg = 36f;
+        public const float BridgeHeadlandLength = 31.5f;
 
         /// <summary>Distance inside the island 1 rim (positive = inside, negative = off the edge).</summary>
         public static float IslandEdgeDistance(float x, float z)

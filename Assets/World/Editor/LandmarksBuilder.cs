@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -43,6 +44,206 @@ namespace Subject22.World
             BuildWaterfall(root);
             BuildHousing(root);
             BuildLootBoxSlots(root);
+            DressWithAssetPacks();
+        }
+
+        // ------------------------------------------------------------------
+        // Asset-pack dressing (Flooded Grounds). Grey-box stays if the pack is missing.
+        // ------------------------------------------------------------------
+        private static void DressWithAssetPacks()
+        {
+            if (!PrefabDressing.PackPresent) return;
+            PackMaterialUpgrader.ConvertAll();   // pack materials are Built-in pipeline -> pink in URP
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDressing.Prefab("Pref_Church1_A")) == null)
+                PrefabDressing.ExtractAssembled();
+
+            // Town (street runs east-west).
+            var town = new (string slot, string prefab)[] {
+                ("ClockBuilding_2Storey", "Pref_BrickHouse_A"), ("Ruin_A", "Pref_IndBuilding1_A"), ("Ruin_B", "Pref_IndBuilding2_A"),
+                ("Ruin_C", "Pref_IndBuilding1_B"), ("Ruin_D", "Pref_BrickHouse_B"), ("Ruin_E", "Pref_IndBuilding2_B") };
+            foreach (var (slot, prefab) in town)
+                PrefabDressing.Dress(GameObject.Find(slot)?.transform, PrefabDressing.Prefab(prefab), 0f, _t);
+
+            // Housing area (Act VII).
+            var houses = new (string slot, string prefab)[] {
+                ("House_Large_GlassBox", "Pref_Cabin2_A"), ("House_B", "Pref_Cabin1_A"), ("House_C", "Pref_Cabin1_B"), ("House_D", "Pref_Cabin2_B") };
+            foreach (var (slot, prefab) in houses)
+                PrefabDressing.Dress(GameObject.Find(slot)?.transform, PrefabDressing.Prefab(prefab), 0f, _t);
+
+            // Church on the summit, nave east-west.
+            PrefabDressing.Dress(GameObject.Find("Zone06_Church")?.transform, PrefabDressing.Prefab("Pref_Church1_A"), 0f, _t);
+
+            // Real buildings are bigger than the grey-box slots: lay each row out
+            // from the actual sizes so nothing overlaps or sits on the street.
+            var tc = WorldLayout.TownCenter;
+            ArrangeRow(new[] { "Ruin_A", "ClockBuilding_2Storey", "Ruin_B" }, tc, +1f, 4.5f + 3f, 6f);
+            ArrangeRow(new[] { "Ruin_C", "Ruin_D", "Ruin_E" }, tc, -1f, 4.5f + 3f, 6f);
+            var hc = WorldLayout.HousingAreaCenter;
+            ArrangeRow(new[] { "House_Large_GlassBox", "House_B" }, hc, +1f, 4f, 8f);
+            ArrangeRow(new[] { "House_C", "House_D" }, hc, -1f, 4f, 8f);
+
+            Physics.SyncTransforms();
+            FitStoryMarkersToInteriors();
+
+            // Props that replace single grey boxes.
+            string[] graves = { "Prop_Gravestone_A", "Prop_Gravestone_B", "Prop_Gravestone_C", "Prop_Gravestone_D", "Prop_Gravestone_E" };
+            SwapBoxes("Church_Graveyard", "Grave_", i => PrefabDressing.FgProp(graves[i % graves.Length]));
+            SwapBoxes("Zone02_Town_Buildings", "RustedCar_", i => PrefabDressing.FgProp(i % 2 == 0 ? "Prop_Car1_DM" : "Prop_Car_A"));
+            SwapBoxes("Zone02_Town_Buildings", "StreetLight_", i => PrefabDressing.FgProp(i % 2 == 0 ? "Prop_Lamp_A" : "Prop_Lamp_B"), keepTilt: true);
+
+            // Wall clock lying in the rubble on the clock building's upper floor (Act I).
+            var clockMarker = GameObject.Find("Prop_WallClock_2Batteries");
+            if (clockMarker != null)
+            {
+                var c = PrefabDressing.Place(clockMarker.transform, PrefabDressing.FgProp("Prop_Clock_A"), clockMarker.transform.position, 20f, null);
+                if (c != null) c.transform.position = clockMarker.transform.position + Vector3.up * 0.05f;
+            }
+
+            // Boat at the dock (Act IV).
+            var boatBox = GameObject.Find("Boat_Rowing");
+            if (boatBox != null)
+            {
+                var boat = PrefabDressing.Place(boatBox.transform.parent, PrefabDressing.FgProp("Prop_Boat_A"),
+                    new Vector3(boatBox.transform.position.x, WorldLayout.GreatLakeWaterY - 0.35f, boatBox.transform.position.z), boatBox.transform.eulerAngles.y, null);
+                if (boat != null) { boat.name = "Model_Boat"; boatBox.SetActive(false); }
+            }
+
+            // Antenna for the Act II repair, next to the starting bunker hatch.
+            var hatch = WorldLayout.BunkerHatchWorld;
+            var bunker = GameObject.Find("Zone01_StartingBunker");
+            if (bunker != null)
+            {
+                var ant = PrefabDressing.Place(bunker.transform, $"{PrefabDressing.FgRoot}/Prefabs/Buildings/Structures1/Struct_RadioTower_A.prefab",
+                    new Vector3(hatch.x + 6f, 0f, hatch.z + 4f), 30f, _t, 1f, "Antenna_ActII_Repair");
+                if (ant != null)
+                {
+                    var oldJ = ant.transform.parent.Find("Interact_AntennaJunction");
+                    if (oldJ != null) Object.DestroyImmediate(oldJ.gameObject);
+                    Marker(ant.transform.parent, "Interact_AntennaJunction", ant.transform.position - ant.transform.parent.position + Vector3.up * 1.2f, "Act II: repair with 20 wires + 5 scrap metal.");
+                }
+            }
+
+            // Island 2: lighthouse + port office.
+            var t2 = GameObject.Find("Terrain_Island02")?.GetComponent<Terrain>();
+            var lhSlot = GameObject.Find("Zone09_LighthouseCompound")?.transform;
+            if (lhSlot != null && t2 != null)
+            {
+                var lh = PrefabDressing.Dress(lhSlot, PrefabDressing.Prefab("LightHouse_A"), 45f, t2, 0.15f,
+                    n => n == "Tower" || n == "Gallery_Deck" || n.StartsWith("Lamp_") || n.StartsWith("Rail_"));
+                if (lh != null)
+                {
+                    Physics.SyncTransforms();
+                    var floors = PrefabDressing.FloorsAt(lhSlot.position, lh);
+                    var b = PrefabDressing.Bounds(lh);
+                    float top = floors.Count > 0 ? floors[floors.Count - 1] : b.max.y - 4f;
+                    foreach (var n in new[] { "Campsite4_Bedroll", "Pickup_Binoculars", "Crate_10_Batteries", "SignalFire_GlassLens_Point", "Grapple_Anchor_Top" })
+                    {
+                        var m = lhSlot.Find(n);
+                        if (m != null) m.position = new Vector3(m.position.x, top + 0.5f, m.position.z);
+                    }
+                }
+            }
+            var port = GameObject.Find("Zone08_AbandonedPort")?.transform;
+            if (port != null && t2 != null)
+            {
+                PrefabDressing.Place(port, PrefabDressing.Prefab("GuardHouse_A"), port.position + new Vector3(-6f, 0f, -12f), 20f, t2, 1f, "Model_PortOffice");
+            }
+        }
+
+        /// <summary>
+        /// Packs dressed buildings side by side along X (gap between them), centred
+        /// on `centre`, each set back `setback` m from the centre line on the
+        /// zSign side. Moves the whole slot so its story markers follow.
+        /// </summary>
+        private static void ArrangeRow(string[] slotNames, Vector3 centre, float zSign, float setback, float gap)
+        {
+            var slots = new List<Transform>();
+            var models = new List<GameObject>();
+            foreach (var n in slotNames)
+            {
+                var slot = GameObject.Find(n)?.transform;
+                Transform model = null;
+                if (slot != null) foreach (Transform c in slot) if (c.name.StartsWith("Model_")) model = c;
+                if (model == null) continue;
+                slots.Add(slot); models.Add(model.gameObject);
+            }
+            if (slots.Count == 0) return;
+
+            float total = gap * (slots.Count - 1);
+            foreach (var m in models) total += PrefabDressing.Bounds(m).size.x;
+            float cursor = centre.x - total * 0.5f;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var b = PrefabDressing.Bounds(models[i]);
+                float tx = cursor + b.size.x * 0.5f;
+                float tz = centre.z + zSign * (setback + b.size.z * 0.5f);
+                slots[i].position += new Vector3(tx - b.center.x, 0f, tz - b.center.z);
+                cursor += b.size.x + gap;
+
+                // Re-seat on the ground at the new spot.
+                b = PrefabDressing.Bounds(models[i]);
+                float baseY = float.MaxValue;
+                foreach (var dx in new[] { -0.45f, 0f, 0.45f })
+                    foreach (var dz in new[] { -0.45f, 0f, 0.45f })
+                        baseY = Mathf.Min(baseY, G(b.center.x + b.size.x * dx, b.center.z + b.size.z * dz));
+                slots[i].position += Vector3.up * (baseY - 0.15f - b.min.y);
+            }
+        }
+
+        /// <summary>Moves interior story markers onto the real floors of the dressed buildings.</summary>
+        private static void FitStoryMarkersToInteriors()
+        {
+            var clock = GameObject.Find("ClockBuilding_2Storey");
+            var model = clock != null ? clock.transform.Find("Model_Pref_BrickHouse_A") : null;
+            if (model != null)
+            {
+                var floors = PrefabDressing.FloorsAt(clock.transform.position, model.gameObject);
+                if (floors.Count >= 2)
+                {
+                    Vector3 c = clock.transform.position;
+                    Set(clock.transform, "Trigger_Rats_GroundFloor", new Vector3(c.x, floors[0] + 1f, c.z));
+                    Set(clock.transform, "Prop_WallClock_2Batteries", new Vector3(c.x - 2f, floors[1] + 0.05f, c.z + 1.5f));
+                    Set(clock.transform, "Prop_MetalBox_RustyKnifePry", new Vector3(c.x + 2f, floors[1] + 0.4f, c.z - 1.5f));
+                }
+            }
+            var big = GameObject.Find("House_Large_GlassBox");
+            var cabin = big != null ? big.transform.Find("Model_Pref_Cabin2_A") : null;
+            if (cabin != null)
+            {
+                var floors = PrefabDressing.FloorsAt(big.transform.position, cabin.gameObject);
+                if (floors.Count > 0)
+                {
+                    float dy = floors[0] - big.transform.position.y;
+                    foreach (Transform t in big.transform)
+                        if (t.name.StartsWith("GlassBox")) t.position += Vector3.up * dy;
+                }
+            }
+        }
+
+        private static void Set(Transform parent, string name, Vector3 world)
+        {
+            var t = parent.Find(name);
+            if (t == null) { var go = GameObject.Find(name); t = go != null ? go.transform : null; }
+            if (t != null) t.position = world;
+        }
+
+        /// <summary>Replaces grey boxes named prefix* under a group with pack props at the same spot.</summary>
+        private static void SwapBoxes(string group, string prefix, System.Func<int, string> prefabFor, bool keepTilt = false)
+        {
+            var g = GameObject.Find(group);
+            if (g == null) return;
+            var boxes = new List<Transform>();
+            foreach (Transform t in g.transform) if (t.name.StartsWith(prefix) && t.GetComponent<Renderer>() != null) boxes.Add(t);
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                var bx = boxes[i];
+                var inst = PrefabDressing.Place(g.transform, prefabFor(i), bx.position, bx.eulerAngles.y, _t);
+                if (inst == null) continue;
+                inst.name = "Model_" + bx.name;
+                if (keepTilt && Mathf.Abs(Mathf.DeltaAngle(0f, bx.eulerAngles.z)) > 20f)
+                    inst.transform.rotation = Quaternion.Euler(0f, bx.eulerAngles.y, 80f);
+                bx.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>
@@ -172,12 +373,13 @@ namespace Subject22.World
             var rs = WorldLayout.RockShelter;
             var shelter = Group(root, "Campsite2_RockShelter", new Vector3(rs.x, G(rs.x, rs.z), rs.z));
             var rock = Island01Builder.RockMaterial();
-            var roof = Box(shelter, "Overhang_Rock", shelter.position + new Vector3(-2f, 4.2f, 0f), new Vector3(7f, 1.6f, 8f), rock);
-            roof.transform.rotation = Quaternion.Euler(0f, 0f, -8f);
-            Box(shelter, "Overhang_BackWall", shelter.position + new Vector3(-5f, 2f, 0f), new Vector3(1.5f, 4.5f, 8f), rock);
+            // Back wall on the south side, so it never stands in front of the cave exit.
+            var roof = Box(shelter, "Overhang_Rock", shelter.position + new Vector3(0f, 4.2f, -2.5f), new Vector3(8f, 1.6f, 7f), rock);
+            roof.transform.rotation = Quaternion.Euler(8f, 0f, 0f);
+            Box(shelter, "Overhang_BackWall", shelter.position + new Vector3(0f, 2f, -5.5f), new Vector3(8f, 4.5f, 1.5f), rock);
             var fire = WorldAssets.Cylinder(shelter, "Campfire", Vector3.zero, new Vector3(1.2f, 0.1f, 1.2f), _concreteDark);
             fire.transform.position = shelter.position + new Vector3(0f, 0.1f, 0f);
-            Box(shelter, "Bedroll", shelter.position + new Vector3(-3f, 0.1f, 1.5f), new Vector3(0.9f, 0.15f, 2f), _fabric);
+            Box(shelter, "Bedroll", shelter.position + new Vector3(1.5f, 0.1f, -3.5f), new Vector3(0.9f, 0.15f, 2f), _fabric);
             Marker(shelter, "FastTravel_Campsite2", new Vector3(0f, 0.5f, 0f), "Campsite #2 (eat, craft, sleep, fast travel).");
 
             // Dock on the lake's west shore with the boat + lantern (Act IV).

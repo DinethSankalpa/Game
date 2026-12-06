@@ -272,10 +272,19 @@ namespace Subject22.World
             float lateral = Mathf.Abs(d.x * outward.y - d.y * outward.x);
             if (f < -3f || f > reach + 12f) return h;
             float w = (1f - WorldLayout.Smooth(4.5f, 10f, lateral))
-                      * WorldLayout.Smooth(-2.5f, 0.5f, f)
+                      * WorldLayout.Smooth(-2.5f, -0.5f, f)
                       * (1f - WorldLayout.Smooth(reach, reach + 12f, f));
             float target = mouth.y - 0.05f + Mathf.Max(0f, f) * 0.03f;
             return Mathf.Lerp(h, Mathf.Min(h, target), w);
+        }
+
+        private static bool InFrontOfMouth(float x, float z, Vector3 inner, Vector3 mouth)
+        {
+            Vector2 outward = new Vector2(mouth.x - inner.x, mouth.z - inner.z).normalized;
+            Vector2 d = new Vector2(x - mouth.x, z - mouth.z);
+            float f = Vector2.Dot(d, outward);
+            float lateral = Mathf.Abs(d.x * outward.y - d.y * outward.x);
+            return f > -0.4f && lateral < 10f;
         }
 
         private static float ApplyCaveCover(float x, float z, float h, float lakeMask)
@@ -433,16 +442,25 @@ namespace Subject22.World
                 {
                     float wx = -WorldLayout.IslandCornerOffset + (hx + 0.5f) * step;
                     if (wx < _coverMinX || wx > _coverMaxX) continue;
-                    int ix = Mathf.Clamp(Mathf.RoundToInt((wx + WorldLayout.IslandCornerOffset) / cell), 0, hm - 1);
-                    int iz = Mathf.Clamp(Mathf.RoundToInt((wz + WorldLayout.IslandCornerOffset) / cell), 0, hm - 1);
-                    float ground = metres[iz, ix];
+                    // Hole cell (hx, hz) is the terrain quad between height samples hx..hx+1, hz..hz+1.
+                    int ix = Mathf.Clamp(hx, 0, hm - 2);
+                    int iz = Mathf.Clamp(hz, 0, hm - 2);
+                    // Use the whole terrain quad: any quad that dips into the tunnel is cut,
+                    // so no sloped sliver is left across a doorway.
+                    int ix1 = Mathf.Min(ix + 1, hm - 1), iz1 = Mathf.Min(iz + 1, hm - 1);
+                    float gMax = Mathf.Max(Mathf.Max(metres[iz, ix], metres[iz, ix1]), Mathf.Max(metres[iz1, ix], metres[iz1, ix1]));
+                    float gMin = Mathf.Min(Mathf.Min(metres[iz, ix], metres[iz, ix1]), Mathf.Min(metres[iz1, ix], metres[iz1, ix1]));
+                    // Keep the ground solid in front of each mouth plane so the
+                    // walk-in floor has no gap where the tunnel mesh begins.
+                    if (InFrontOfMouth(wx, wz, WorldLayout.CaveEntry[1].p, WorldLayout.CaveEntry[0].p) ||
+                        InFrontOfMouth(wx, wz, WorldLayout.CaveExit[1].p, WorldLayout.CaveExit[2].p)) continue;
                     for (int i = 0; i < _cover.Length; i++)
                     {
                         var c = _cover[i];
                         float dx = wx - c.x, dz = wz - c.z;
                         float lim = c.rx * 0.92f;
                         if (dx * dx + dz * dz > lim * lim) continue;
-                        if (ground > c.floor + 0.25f && ground < c.ceiling + 0.6f) { holes[hz, hx] = false; break; }
+                        if (gMax > c.floor + 0.25f && gMin < c.ceiling + 0.6f) { holes[hz, hx] = false; break; }
                     }
                 }
             }

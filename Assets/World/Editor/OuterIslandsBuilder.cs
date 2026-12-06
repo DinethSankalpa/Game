@@ -274,9 +274,6 @@ namespace Subject22.World
             var rust2 = WorldAssets.Get("M_RustBlue", new Color(0.18f, 0.28f, 0.36f), 0.2f, 0.4f);
             var metal = WorldAssets.Get("M_MetalDark", new Color(0.18f, 0.18f, 0.19f), 0.35f, 0.6f);
 
-            // Timber pier sticking out over the void, toward the south.
-            var pier = WorldAssets.Box(go.transform, "Pier_Timber", new Vector3(0f, -0.2f, -38f), new Vector3(6f, 0.4f, 36f), wood, true);
-            pier.transform.localRotation = Quaternion.identity;
 
             // Shipping containers (12 m x 2.6 m x 2.4 m).
             Vector3[] cpos = { new Vector3(-14f, 1.3f, 6f), new Vector3(-14f, 3.9f, 6f), new Vector3(-9f, 1.3f, 12f), new Vector3(10f, 1.3f, -4f), new Vector3(13f, 1.3f, 10f) };
@@ -298,26 +295,27 @@ namespace Subject22.World
 
         public static void BuildBridge(Transform root, Terrain island1, Terrain island2)
         {
-            // Island 1 end: walk from inland toward island 2 until we reach the rim.
-            Vector3 target = WorldLayout.Island2BridgeEnd;
-            Vector3 start = WorldLayout.BridgeAnchor;
-            Vector3 dir = (target - start); dir.y = 0f; dir.Normalize();
-            Vector3 a = start - dir * 30f;
-            for (int i = 0; i < 200; i++)
+            // Walk out from each island's centre toward the other one; the last
+            // point that is still solid ground (>= 1 m inside the rim) is that end.
+            Vector3 c1 = new Vector3(WorldLayout.BridgeAnchor.x - 40f, 0f, WorldLayout.BridgeAnchor.z);
+            Vector3 c2 = WorldLayout.Island2Center; c2.y = 0f;
+            Vector3 dir = c2 - c1; dir.y = 0f; dir.Normalize();
+
+            Vector3 a = c1;
+            for (int i = 0; i < 400; i++)
             {
-                Vector3 next = a + dir * 1f;
-                if (WorldLayout.IslandEdgeDistance(next.x, next.z) < 2.5f) break;
-                a = next;
+                Vector3 n = a + dir * 0.5f;
+                if (WorldLayout.IslandEdgeDistance(n.x, n.z) < 1.5f) break;
+                a = n;
+            }
+            Vector3 b = c2;
+            for (int i = 0; i < 400; i++)
+            {
+                Vector3 n = b - dir * 0.5f;
+                if (Island2EdgeDistance(n.x, n.z) < 1.5f) break;
+                b = n;
             }
             a.y = island1.SampleHeight(a) + island1.transform.position.y;
-
-            Vector3 b = target;
-            for (int i = 0; i < 200; i++)
-            {
-                Vector3 prev = b - dir * 1f;
-                if (Island2EdgeDistance(prev.x, prev.z) < 2.5f) break;
-                b = prev;
-            }
             b.y = island2.SampleHeight(b) + island2.transform.position.y;
 
             var go = new GameObject("Bridge_OrganizerAsset_PLACEHOLDER");
@@ -328,12 +326,35 @@ namespace Subject22.World
 
             var wood = WorldAssets.Get("M_WoodOld", new Color(0.36f, 0.27f, 0.19f));
             var metal = WorldAssets.Get("M_MetalDark", new Color(0.18f, 0.18f, 0.19f), 0.35f, 0.6f);
-            float len = span.magnitude + 6f; // overlap both rims
+            float len = span.magnitude + 3f; // overlap both rims a little
             WorldAssets.Box(go.transform, "Deck", new Vector3(0f, -0.15f, 0f), new Vector3(6f, 0.3f, len), wood, true);
             WorldAssets.Box(go.transform, "Rail_L", new Vector3(-2.9f, 0.6f, 0f), new Vector3(0.15f, 1.2f, len), metal, true);
             WorldAssets.Box(go.transform, "Rail_R", new Vector3(2.9f, 0.6f, 0f), new Vector3(0.15f, 1.2f, len), metal, true);
             Marker(go.transform, "Spawn_BridgeEagle_ActVI", new Vector3(0f, 12f, 0f), "Act VI bridge eagle (Level 7).");
             Marker(go.transform, "GlassPanel_DropPoint_ActVII", new Vector3(0f, 0.5f, -span.magnitude * 0.5f), "Act VII: glass panel dropped at the bridge threshold.");
+
+            // Small floating rock pier under every joint between ~11 m segments.
+            const float seg = 10.8f;
+            int joints = Mathf.CeilToInt(len / seg) - 1;
+            for (int j = 1; j <= joints; j++)
+            {
+                float z = -len * 0.5f + seg * j;
+                Vector3 centre = go.transform.TransformPoint(new Vector3(0f, 0f, z));
+                float topY = centre.y - 0.35f;
+                System.Func<float, Vector2> edge = ang =>
+                {
+                    float r = 4.2f * (0.85f + 0.3f * Mathf.PerlinNoise(Mathf.Cos(ang) * 2f + j * 7f, Mathf.Sin(ang) * 2f));
+                    return new Vector2(centre.x + Mathf.Cos(ang) * r, centre.z + Mathf.Sin(ang) * r);
+                };
+                var mesh = Island01Builder.BuildRockChunk("BridgePier_" + j, edge, (x, zz) => topY + 0.6f,
+                    new Vector2(0.6f, -0.4f), depth: 22f - topY, seed: 90f + j, ring: 28, bands: 6);
+                mesh = AddTopCap(mesh, 28, new Vector3(centre.x, topY - 0.4f, centre.z));
+                SaveMesh(mesh, TerrainFolder + "/BridgePier_" + j + ".asset");
+                var pier = new GameObject("BridgeSupport_FloatingRock_" + j);
+                pier.transform.SetParent(go.transform.parent, false);
+                pier.AddComponent<MeshFilter>().sharedMesh = mesh;
+                pier.AddComponent<MeshRenderer>().sharedMaterial = Island01Builder.RockMaterial();
+            }
         }
 
         // ------------------------------------------------------------------

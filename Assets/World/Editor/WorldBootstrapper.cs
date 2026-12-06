@@ -36,16 +36,16 @@ namespace Subject22.World
         }
 
         [MenuItem("Subject 22/Build Steps/2 - Starting bunker + cave", false, 2)]
-        public static void MenuStep2() { Step2_BunkerCave(); Save("Step 2 done"); }
+        public static void MenuStep2() { Step2_BunkerCave(); Step5_Props(); Save("Step 2 done (props re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/3 - Island 2, bridge, island 3", false, 3)]
-        public static void MenuStep3() { Step3_OuterIslands(); Save("Step 3 done"); }
+        public static void MenuStep3() { Step3_OuterIslands(); Step4_Landmarks(); Step5_Props(); Save("Step 3 done (buildings + props re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/4 - Buildings (grey-box landmarks)", false, 4)]
-        public static void MenuStep4() { Step4_Landmarks(); Save("Step 4 done"); }
+        public static void MenuStep4() { Step4_Landmarks(); Step5_Props(); Save("Step 4 done (props re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/5 - Must-use props", false, 5)]
-        public static void MenuStep5() { Step5_Props(); Save("Step 5 done"); }
+        public static void MenuStep5() { Step5_Props(); Save("Step 5 done"); WorldVerifier.VerifyFromMenu(); }
 
         public static void BuildMainIsland()
         {
@@ -55,6 +55,7 @@ namespace Subject22.World
             Step4_Landmarks();
             Step5_Props();
             Save("Main island rebuilt");
+            WorldVerifier.Run(out _);
         }
 
         private static void Save(string msg)
