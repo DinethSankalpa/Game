@@ -248,7 +248,7 @@ namespace Subject22.EditorTools
             light.color = colour;
             light.intensity = intensity;
             light.range = range;
-            light.shadows = LightShadows.Soft;
+            light.shadows = name == "Ceiling Bulb" ? LightShadows.Soft : LightShadows.None;
         }
 
         static Material Mat(string name, Color colour)
