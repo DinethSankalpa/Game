@@ -276,6 +276,7 @@ namespace Subject22.EditorTools
                 Object.DestroyImmediate(shape.GetComponent<Collider>()); // markers shouldn't block movement
 
             AddLabel(holder.transform, zone.Name, zone.Size.y + 1.5f);
+            OrganizerCrates.Place(holder.transform);
             return holder;
         }
 

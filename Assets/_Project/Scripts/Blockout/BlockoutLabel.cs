@@ -4,13 +4,19 @@ namespace Subject22.Blockout
 {
     /// <summary>
     /// Floating name tag for a blockout placeholder. Turns to face the Scene view camera in the
-    /// editor and the main camera in Play mode, so zone names read from any side.
+    /// editor. Hide debug labels during gameplay while leaving in-world signs intact.
     /// </summary>
     [ExecuteAlways]
     public class BlockoutLabel : MonoBehaviour
     {
+        void OnEnable()
+        {
+            if (TryGetComponent<Renderer>(out var label)) label.forceRenderingOff = Application.isPlaying;
+        }
+
         void LateUpdate()
         {
+            if (Application.isPlaying) return;
             Camera cam = Camera.main;
 #if UNITY_EDITOR
             if (!Application.isPlaying && UnityEditor.SceneView.lastActiveSceneView != null)

@@ -190,7 +190,7 @@ namespace Subject22.EditorTools
             {
                 var clearings = new List<Vector3>();
                 IslandTerrainGen.AddClearings(clearings, zones.transform, 2f);
-                IslandTerrainGen.AddClearings(clearings, root.transform.Find("Bridge (organizer prop placeholder)"), 1f);
+                IslandTerrainGen.AddClearings(clearings, root.transform.Find("Bridge (Provided)"), 1f);
                 IslandTerrainGen.AddClearing(clearings, landing, 6f);
                 for (float a = -0.75f; a <= 0.1f; a += 0.15f) // path from the bridge up to the church
                     IslandTerrainGen.AddClearing(clearings, centre + LayoutOffset(a, 0f, f, sideDir, r2), 3.5f);
@@ -247,6 +247,7 @@ namespace Subject22.EditorTools
             var gapMarker = Island1BlockoutGenerator.CreatePlaceholder(bridge, "Missing Deck (Act IV: 6 Wood + 2 Tape)",
                 start + span.normalized * gapCentre - Vector3.up * 0.1f, new Vector3(width, 0.05f, BridgeGapLength), Kind.Story, along);
             Object.DestroyImmediate(gapMarker.GetComponentInChildren<Collider>());
+            ProvidedBridge.Apply(bridge);
         }
 
         /// <summary>

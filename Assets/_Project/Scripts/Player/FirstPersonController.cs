@@ -131,7 +131,11 @@ namespace Subject22.Player
         {
             _cc.enabled = false;
             transform.position = position;
-            if (yaw.HasValue) transform.rotation = Quaternion.Euler(0f, yaw.Value, 0f);
+            if (yaw.HasValue) {
+                transform.rotation = Quaternion.Euler(0f, yaw.Value, 0f);
+                _pitch = 0f;
+                if(cameraRoot) cameraRoot.localRotation = Quaternion.identity;
+            }
             _cc.enabled = true;
             _horizontalVelocity = Vector3.zero;
             _verticalVelocity = 0f;

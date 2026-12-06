@@ -408,7 +408,7 @@ Namespaces: `Subject22.Player`, `Subject22.Interaction`, `Subject22.Items`, `Sub
 ## 14. What's in the saved scene
 
 > **Since PR #2:** `SampleScene.unity` holds the **generated world** (built by **Subject 22 > Build Steps**; see [AGENT.md](AGENT.md)) and the playable Player standing in the starting bunker.
-> The scene described below (the blockout and Islands 2/3 from this branch) is kept unchanged as **`Assets/Scenes/Team_Blockout.unity`**.
+> The scene described below (the blockout and Islands 2/3 from this branch) now includes the gg bridge, island dressing and playable Act I (F5 to save, F9 to resume at the bunker). Open **`Assets/Scenes/Team_Blockout.unity`**.
 > The two layouts differ (church and lighthouse placement, bridge start; see [MAP_LAYOUT.md](MAP_LAYOUT.md)). The team still has to decide which one is canonical.
 
 `Team_Blockout.unity` contains:

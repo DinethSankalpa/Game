@@ -15,6 +15,8 @@ namespace Subject22.World
             if (r != null) _mat = r.material;   // per-instance copy at runtime, the asset stays untouched
         }
 
+        private void OnDestroy() { if (_mat) Destroy(_mat); }
+
         private void Update()
         {
             if (_mat == null) return;
@@ -23,3 +25,4 @@ namespace Subject22.World
         }
     }
 }
+

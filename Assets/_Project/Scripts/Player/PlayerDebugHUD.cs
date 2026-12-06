@@ -12,6 +12,7 @@ namespace Subject22.Player
         [SerializeField] FirstPersonController controller;
 
         Texture2D _pixel;
+        Survivor survivor;
 
         /// <summary>Hide the vitals until the story reveals them (Act I: after eating the first ration).</summary>
         public bool ShowVitals { get; set; } = true;
@@ -31,7 +32,13 @@ namespace Subject22.Player
                 DrawRect(new Rect(Screen.width * 0.5f - 2, Screen.height * 0.5f - 2, 4, 4), new Color(1f, 1f, 1f, 0.8f));
                 return;
             }
-            const float x = 20f, y = 20f, w = 220f, h = 14f;
+            if(!survivor)survivor=GetComponent<Survivor>();
+            const float x = 20f, y = 60f, w = 202f, h = 9f;
+            if(survivor){
+                DrawRect(new Rect(x-2,18,w+4,h+4),new Color(0,0,0,.72f));
+                DrawRect(new Rect(x,20,w*survivor.Health/survivor.Max,h),new Color(.88f,.32f,.23f));
+                GUI.Label(new Rect(x,30,280,24),$"HP  {survivor.Health:0}/{survivor.Max:0}      LV {survivor.Level}      TAB  Pack");
+            }
             DrawRect(new Rect(x - 2, y - 2, w + 4, h + 4), new Color(0f, 0f, 0f, 0.6f));
             DrawRect(new Rect(x, y, w * stamina.Normalized, h),
                      stamina.IsExhausted ? new Color(0.85f, 0.3f, 0.2f) : new Color(0.95f, 0.8f, 0.25f));
