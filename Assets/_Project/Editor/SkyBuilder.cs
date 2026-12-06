@@ -26,7 +26,7 @@ namespace Subject22.EditorTools
         public static void BuildFromMenu()
         {
             var root = GameObject.Find("Island1_Blockout");
-            if (!root) throw new System.InvalidOperationException("Open SampleScene first.");
+            if (!root) throw new System.InvalidOperationException("Open Team_Blockout first.");
             var atmosphere = GameObject.Find("Atmosphere") ?? new GameObject("Atmosphere");
             Build(atmosphere.transform);
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);

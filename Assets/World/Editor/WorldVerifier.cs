@@ -1,0 +1,609 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+namespace Subject22.World
+{
+    /// <summary>
+    /// Checks that a world build actually works, not just that objects exist:
+    /// ground is solid, cave tunnels are walkable with open mouths, bunker
+    /// hatches are open, the bridge reaches both islands, props are placed.
+    /// Runs after the full build and after step 5; also Subject 22 > Verify World.
+    /// </summary>
+    public static class WorldVerifier
+    {
+        private class Report
+        {
+            public readonly List<string> Fails = new List<string>();
+            public readonly List<string> Warns = new List<string>();
+            public int Passed;
+            public void Check(bool ok, string what) { if (ok) Passed++; else Fails.Add(what); }
+            public void Warn(bool ok, string what) { if (ok) Passed++; else Warns.Add(what); }
+        }
+
+        [MenuItem("Subject 22/Verify World", false, 200)]
+        public static void VerifyFromMenu()
+        {
+            var text = Run(out bool ok);
+            EditorUtility.DisplayDialog(ok ? "World OK" : "World has problems", text.Length > 1500 ? text.Substring(0, 1500) + "\n... (full report in Console)" : text, "OK");
+        }
+
+        /// <summary>Runs every check, logs the report, returns it. ok = no failures.</summary>
+        public static string Run(out bool ok)
+        {
+            Physics.SyncTransforms();
+            var r = new Report();
+
+            CheckTerrain(r);
+            CheckMountainAccess(r);
+            CheckMountainFeatures(r);
+            CheckCave(r);
+            CheckBunkers(r);
+            CheckIsland2AndBridge(r);
+            CheckLandmarks(r);
+            CheckProps(r);
+            CheckDressing(r);
+            CheckPopulation(r);
+            CheckPlayable(r);
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"Passed {r.Passed}, failed {r.Fails.Count}, warnings {r.Warns.Count}");
+            foreach (var f in r.Fails) sb.AppendLine("FAIL: " + f);
+            foreach (var w in r.Warns) sb.AppendLine("warn: " + w);
+            ok = r.Fails.Count == 0;
+            if (ok) Debug.Log("[World verify] " + sb); else Debug.LogError("[World verify] " + sb);
+            return sb.ToString();
+        }
+
+        // ------------------------------------------------------------------
+
+        private static bool Exists(string name) => GameObject.Find(name) != null;
+
+        private static bool RayDown(Vector3 xz, float fromY, out RaycastHit hit, float dist = 400f)
+            => Physics.Raycast(new Vector3(xz.x, fromY, xz.z), Vector3.down, out hit, dist, ~0, QueryTriggerInteraction.Ignore);
+
+        private static void CheckTerrain(Report r)
+        {
+            var t1go = GameObject.Find("Terrain_Island01");
+            r.Check(t1go != null, "Terrain_Island01 missing (run step 1)");
+            if (t1go == null) return;
+            var td = t1go.GetComponent<Terrain>().terrainData;
+
+            int res = td.holesResolution;
+            var holes = td.GetHoles(0, 0, res, res);
+            int solid = 0; foreach (var h in holes) if (h) solid++;
+            float ratio = solid / (float)(res * res);
+            r.Check(ratio > 0.6f && ratio < 0.99f, $"terrain solid ratio {ratio:P0} (expected ~75%: island minus rim cut)");
+
+            foreach (var p in new[] { WorldLayout.TownCenter + new Vector3(0f, 0f, 4f), WorldLayout.WoodsCenter, WorldLayout.HousingAreaCenter, WorldLayout.SummitCenter + new Vector3(0f, 0f, -20f) })
+            {
+                bool hit = RayDown(p, 300f, out var h);
+                r.Check(hit && h.collider.gameObject == t1go, $"ground not solid at {p} (hit {(hit ? h.collider.name : "nothing")})");
+            }
+            r.Check(Exists("Underside_FloatingRockMesh_01"), "island 1 rock underside missing");
+            r.Check(Exists("Water_GreatLake") && Exists("Water_RadioactivePond"), "lake / pond water missing");
+        }
+
+        // ------------------------------------------------------------------
+        // Mountain: only by boat; each stage linked only by its road or climb
+        // ------------------------------------------------------------------
+        private const float WalkStep = 0.9f;    // max rise per 1 m cell (~42 deg)
+
+        private class WalkGrid
+        {
+            public int n; public float x0, z0, cell; public float[] h; public bool[] ok;
+            public int Index(Vector3 p) => Mathf.Clamp(Mathf.RoundToInt((p.z - z0) / cell), 0, n - 1) * n + Mathf.Clamp(Mathf.RoundToInt((p.x - x0) / cell), 0, n - 1);
+        }
+
+        private static WalkGrid BuildWalkGrid(Terrain t)
+        {
+            var g = new WalkGrid { n = 600, x0 = -300f, z0 = -300f, cell = 1f };
+            g.h = new float[g.n * g.n]; g.ok = new bool[g.n * g.n];
+            float ty = t.transform.position.y;
+            for (int iz = 0; iz < g.n; iz++)
+                for (int ix = 0; ix < g.n; ix++)
+                {
+                    float x = g.x0 + ix * g.cell, z = g.z0 + iz * g.cell;
+                    float h = t.SampleHeight(new Vector3(x, 0f, z)) + ty;
+                    int i = iz * g.n + ix;
+                    g.h[i] = h;
+                    bool water = h < WorldLayout.GreatLakeWaterY + 0.3f && Island01Builder.WaterMask(x, z) > 0.3f;
+                    g.ok[i] = !water && WorldLayout.IslandEdgeDistance(x, z) > 1f;
+                }
+            return g;
+        }
+
+        /// <summary>Flood fill on foot (no climbing, no swimming) from a point.</summary>
+        private static bool[] Walk(WalkGrid g, Vector3 from)
+        {
+            var seen = new bool[g.n * g.n];
+            int s = g.Index(from);
+            // Snap to the nearest walkable cell within 3 m.
+            if (!g.ok[s])
+                for (int r = 1; r <= 3 && !g.ok[s]; r++)
+                    for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++)
+                    {
+                        int c = s + dz * g.n + dx;
+                        if (c >= 0 && c < g.ok.Length && g.ok[c]) { s = c; dz = r + 1; break; }
+                    }
+            if (!g.ok[s]) return seen;
+            var q = new Queue<int>();
+            q.Enqueue(s); seen[s] = true;
+            int[] off = { 1, -1, g.n, -g.n };
+            while (q.Count > 0)
+            {
+                int i = q.Dequeue();
+                int ix = i % g.n;
+                foreach (var o in off)
+                {
+                    int j = i + o;
+                    if (j < 0 || j >= seen.Length || seen[j] || !g.ok[j]) continue;
+                    if ((o == 1 && ix == g.n - 1) || (o == -1 && ix == 0)) continue;
+                    if (Mathf.Abs(g.h[j] - g.h[i]) > WalkStep) continue;
+                    seen[j] = true; q.Enqueue(j);
+                }
+            }
+            return seen;
+        }
+
+        private static Vector3 RampPoint(int i, bool end)
+        {
+            var c = WorldLayout.MountainCenter;
+            var r = WorldLayout.MountainRamps[i];
+            float ang = end ? r.w : r.y;
+            float rr = Island01Builder.RampRadius(i, ang);
+            float a = ang * Mathf.Deg2Rad;
+            return new Vector3(c.x + Mathf.Cos(a) * rr, 0f, c.z + Mathf.Sin(a) * rr);
+        }
+
+        private static void CheckMountainAccess(Report r)
+        {
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            var g = BuildWalkGrid(t);
+            var summit = WorldLayout.SummitCenter + new Vector3(-12f, 0f, 0f);
+
+            var fromDock = Walk(g, new Vector3(-2f, 0f, 104f));
+            r.Check(fromDock[g.Index(new Vector3(-2f, 0f, 104f))], "dock shore isn't walkable ground");
+            r.Check(fromDock[g.Index(WorldLayout.TownCenter)], "town not reachable on foot from the lake dock");
+            r.Check(!fromDock[g.Index(summit)], "mountain summit is reachable ON FOOT from the dock - the moat leaks (step 1)");
+            r.Check(!fromDock[g.Index(Island01Builder.BoatLandingPoint())], "mountain boat landing is reachable on foot - should need the boat (step 1)");
+            var fromHousing = Walk(g, WorldLayout.HousingAreaCenter);
+            r.Check(!fromHousing[g.Index(summit)], "mountain reachable on foot from the housing area (step 1)");
+
+            // Stage 1: landing -> road A -> bench 1, and no further without climbing.
+            var s1 = Walk(g, Island01Builder.BoatLandingPoint());
+            r.Check(s1[g.Index(RampPoint(0, true))], "road A doesn't connect the boat landing to bench 1 (step 1)");
+            r.Check(!s1[g.Index(RampPoint(1, false))], "bench 2 reachable without climb wall 1 (step 1)");
+            // Stage 2: bench 2 -> road B -> bench 3, not bench 4.
+            var s2 = Walk(g, RampPoint(1, false));
+            r.Check(s2[g.Index(RampPoint(1, true))], "road B doesn't connect bench 2 to bench 3 (step 1)");
+            r.Check(!s2[g.Index(RampPoint(2, false))], "bench 4 reachable without climb wall 2 (step 1)");
+            // Stage 3: bench 4 -> steps -> summit.
+            var s3 = Walk(g, RampPoint(2, false));
+            r.Check(s3[g.Index(summit)], "road C (rock steps) doesn't reach the summit (step 1)");
+            r.Check(!s3[g.Index(Island01Builder.BoatLandingPoint())], "summit connects to the shore on foot - there must be no walk-down path (step 1)");
+        }
+
+        private static void CheckMountainFeatures(Report r)
+        {
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            float G(Vector3 p) => t.SampleHeight(p) + t.transform.position.y;
+
+            // Summit pond and the waterfall it feeds.
+            var lp = WorldLayout.LedgePondCenter;
+            r.Check(G(lp) < WorldLayout.LedgePondWaterY - 0.5f, $"ledge pond hollow missing: ground {G(lp):0.0} at the pond (water {WorldLayout.LedgePondWaterY})");
+            var fall = GameObject.Find("Waterfall_Water");
+            r.Check(fall != null, "waterfall water missing (run step 4)");
+            if (fall != null)
+            {
+                var mesh = fall.GetComponent<MeshFilter>().sharedMesh;
+                int buried = 0;
+                foreach (var v in mesh.vertices) { var w = fall.transform.TransformPoint(v); if (G(w) > w.y + 0.5f) buried++; }
+                r.Check(buried <= mesh.vertexCount / 10, $"waterfall is inside the cliff ({buried}/{mesh.vertexCount} points buried)");
+                var fb = fall.GetComponent<Renderer>().bounds;
+                r.Check(fb.size.y > 90f, $"waterfall only {fb.size.y:0} m tall - should run from the ledge pond to the lower lake");
+            }
+
+            // Church stands on the summit, not sunk into it.
+            var church = GameObject.Find("Zone06_Church");
+            if (church != null)
+                foreach (Transform c in church.transform)
+                    if (c.name.StartsWith("Model_"))
+                        r.Check(PrefabDressing.Bounds(c.gameObject).min.y > WorldLayout.SummitY - 1.5f, $"church is sunk into the summit (base {PrefabDressing.Bounds(c.gameObject).min.y:0.0})");
+
+            // Climb walls: ledges one jump apart, each fixed to rock.
+            var mc = WorldLayout.MountainCenter;
+            foreach (var wallT in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (!wallT.name.StartsWith("ClimbWall_")) continue;
+                var holds = wallT.Find("Ledges");
+                r.Check(holds != null && holds.childCount >= 5, $"{wallT.name}: too few climb ledges");
+                if (holds == null) continue;
+                var ys = new List<float>();
+                int loose = 0;
+                float topY = float.MinValue;
+                foreach (Transform l in holds) topY = Mathf.Max(topY, l.position.y);
+                foreach (Transform l in holds)
+                {
+                    ys.Add(l.position.y);
+                    // Rock rises behind the ledge's back edge, and there's open air in front of it.
+                    var toRock = new Vector3(mc.x - l.position.x, 0f, mc.z - l.position.z).normalized;
+                    float top = l.position.y + 0.12f;
+                    bool wall = G(l.position + toRock * 0.9f) >= top + 0.4f;
+                    bool air = G(l.position - toRock * 0.5f) <= top - 0.05f;
+                    // The topmost ledge sits on the rounded rim (it's the step to mantle from): no drop needed in front.
+                    if (!wall || (!air && l.position.y < topY - 0.01f)) loose++;
+                }
+                ys.Sort();
+                float gap = 0f;
+                for (int i = 1; i < ys.Count; i++) gap = Mathf.Max(gap, ys[i] - ys[i - 1]);
+                r.Check(gap <= 2.1f, $"{wallT.name}: a {gap:0.0} m gap between ledges (max jump 2.1 m)");
+                r.Check(loose == 0, $"{wallT.name}: {loose} ledges either hang off nothing or are buried in the rock");
+            }
+        }
+
+        private static void CheckCave(Report r)
+        {
+            r.Check(Exists("Zone04_CavernSystem"), "cave missing (run step 2)");
+            if (!Exists("Zone04_CavernSystem")) return;
+
+            // Every tunnel node: floor underfoot and a rock ceiling overhead, both cave mesh.
+            void Tunnel(string label, CaveNode[] nodes)
+            {
+                for (int i = 0; i < nodes.Length; i++)
+                {
+                    var n = nodes[i];
+                    var eye = new Vector3(n.p.x, n.p.y + Mathf.Min(0.9f, n.CeilingY - n.p.y - 0.2f), n.p.z);
+                    bool floor = Physics.Raycast(eye, Vector3.down, out var fh, 3f, ~0, QueryTriggerInteraction.Ignore);
+                    r.Check(floor && Mathf.Abs(fh.point.y - n.p.y) < 1.2f, $"{label}[{i}] no floor under {n.p}");
+                    bool mouth = (label == "entry" && i == 0) || (label == "exit" && i == nodes.Length - 1);
+                    if (mouth) continue;
+                    bool roof = Physics.Raycast(eye, Vector3.up, out var ch, 12f, ~0, QueryTriggerInteraction.Ignore);
+                    r.Check(roof && ch.collider.name.StartsWith("Cave_"), $"{label}[{i}] ceiling is not cave rock at {n.p} (hit {(roof ? ch.collider.name : "sky")})");
+                    r.Check(!roof || ch.point.y - n.p.y > 0.95f, $"{label}[{i}] head room only {(roof ? ch.point.y - n.p.y : 0f):F2} m at {n.p}");
+                }
+            }
+            Tunnel("entry", WorldLayout.CaveEntry);
+            Tunnel("main", WorldLayout.CaveMainPath);
+            Tunnel("shortcut", WorldLayout.CaveShortcut);
+            Tunnel("exit", WorldLayout.CaveExit);
+
+            // Mouths: dropping in from above lands near the tunnel floor, not on a buried hill.
+            foreach (var (name, inner, m) in new[] {
+                ("entrance", WorldLayout.CaveEntry[1].p, WorldLayout.CaveEntry[0].p),
+                ("exit", WorldLayout.CaveExit[1].p, WorldLayout.CaveExit[2].p) })
+            {
+                Vector3 outward = m - inner; outward.y = 0f; outward.Normalize();
+                // 3 m outside the mouth: open ground at floor level, not a buried hill.
+                var outside = m + outward * 3f;
+                bool hit = RayDown(outside, m.y + 4f, out var h, 10f);
+                r.Check(hit && Mathf.Abs(h.point.y - m.y) < 1.5f, $"cave {name}: ground outside the mouth at {(hit ? h.point.y : -999f):F1}, floor {m.y:F1}");
+                // Just inside the mouth: walkable floor (no gap between terrain and tunnel).
+                var inside = m - outward * 1.0f;
+                bool f = Physics.Raycast(inside + Vector3.up * 1.2f, Vector3.down, out var fh, 3f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(f && Mathf.Abs(fh.point.y - m.y) < 1f, $"cave {name}: gap in the floor just inside the mouth");
+                // Headroom at the opening (nothing blocking the doorway).
+                bool block = Physics.Raycast(outside + Vector3.up * 1.6f, -outward, out var bh, 5f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(!block || bh.collider.name.StartsWith("Cave_"), $"cave {name}: doorway blocked by {(block ? bh.collider.name : "")}");
+            }
+
+            // Routes stay apart: no main-route node within 6 m of a shortcut node (except the shared chambers).
+            var M = WorldLayout.CaveMainPath; var S = WorldLayout.CaveShortcut;
+            float minSep = float.MaxValue;
+            for (int i = 1; i < M.Length - 1; i++)
+                for (int j = 1; j < S.Length - 1; j++)
+                    minSep = Mathf.Min(minSep, Vector2.Distance(new Vector2(M[i].p.x, M[i].p.z), new Vector2(S[j].p.x, S[j].p.z)));
+            r.Check(minSep > 8f, $"main route and shortcut only {minSep:F1} m apart (tunnels overlap)");
+
+            var blocker = GameObject.Find("Shortcut_RubbleBlocker_ActIII");
+            r.Check(blocker != null && blocker.activeSelf, "Act III shortcut rubble blocker missing/disabled");
+            var flood = GameObject.Find("Water_Bodies")?.transform.Find("FloodWater_Cave_ActV");
+            r.Check(flood != null && !flood.gameObject.activeSelf, "Act V cave flood plane missing or already enabled");
+            var stones = GameObject.Find("RadPond_SteppingStones");
+            r.Check(stones != null && stones.transform.childCount >= 6, "radioactive pond stepping stones missing");
+        }
+
+        private static void CheckBunkers(Report r)
+        {
+            r.Check(Exists("Zone01_StartingBunker"), "starting bunker missing (run step 2)");
+            r.Check(Exists("Prop_WarRadio"), "starting bunker war radio slot missing");
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            var td = t.terrainData;
+            foreach (var (name, hatch) in new[] { ("starting bunker", WorldLayout.BunkerHatchWorld), ("church bunker", WorldLayout.ChurchBunkerHatch) })
+            {
+                int res = td.holesResolution;
+                int hx = Mathf.FloorToInt((hatch.x - t.transform.position.x) / td.size.x * res);
+                int hz = Mathf.FloorToInt((hatch.z - t.transform.position.z) / td.size.z * res);
+                bool open = hx >= 0 && hz >= 0 && hx < res && hz < res && !td.GetHoles(hx, hz, 1, 1)[0, 0];
+                r.Check(open, $"{name} hatch is not cut through the terrain");
+            }
+            r.Check(Exists("Zone06_ChurchBunker_Campsite3"), "church bunker missing (run step 4)");
+            r.Check(Exists("Corridor_Lights_PoweredByCable"), "church bunker corridor lights missing");
+        }
+
+        private static void CheckIsland2AndBridge(Report r)
+        {
+            var t2 = GameObject.Find("Terrain_Island02");
+            r.Check(t2 != null, "Terrain_Island02 missing (run step 3)");
+            r.Check(Exists("Underside_FloatingRockMesh_02"), "your island 2 rock cone is missing (restore it from git)");
+            r.Check(Exists("Zone09_LighthouseCompound") && Exists("Zone08_AbandonedPort"), "lighthouse / port missing");
+            r.Check(Exists("Distant_Lighthouse_Beacon"), "island 3 beacon missing");
+            if (t2 != null)
+            {
+                bool hit = RayDown(WorldLayout.Island2Center, 300f, out var h);
+                r.Check(hit, "island 2 ground not solid at its centre");
+            }
+
+            var br = GameObject.Find("Bridge_OrganizerAsset_PLACEHOLDER");
+            r.Check(br != null, "bridge missing (run step 3)");
+            if (br == null) return;
+            var deck = br.transform.Find("Deck");
+            float len = deck.localScale.z;
+            r.Check(len > 8f && len < 40f, $"bridge deck is {len:F1} m (expected ~15-30 m: island 2 rim to island 1 rim)");
+            float pitch = Mathf.Abs(Mathf.DeltaAngle(0f, br.transform.eulerAngles.x));
+            r.Check(pitch < 12f, $"bridge slope {pitch:F1} deg is too steep");
+            // Both ends must land on ground: look for island terrain within 2 m below the deck end.
+            foreach (var sgn in new[] { -1f, 1f })
+            {
+                var end = br.transform.TransformPoint(new Vector3(0f, 0f, sgn * (len * 0.5f - 1.5f)));
+                bool onGround = false;
+                foreach (var h in Physics.RaycastAll(end + Vector3.up * 2f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+                    if (h.collider.GetComponent<TerrainCollider>() != null) onGround = true;
+                r.Check(onGround, $"bridge end at {end} does not rest on an island");
+            }
+        }
+
+        private static void CheckLandmarks(Report r)
+        {
+            string[] groups = {
+                "Zone02_Town_Buildings", "ClockBuilding_2Storey", "Zone03_AbandonedCamp", "Campsite2_RockShelter",
+                "Dock_Boat_Lantern", "Zone06_Church", "Church_Graveyard", "Waterfall_And_Descent", "Zone07_Housing_Buildings",
+                "OrganizerLootBoxes_CrowbarT2"
+            };
+            foreach (var g in groups) r.Check(Exists(g), $"{g} missing (run step 4)");
+
+            // Buildings sit on the ground (no floating, no buried doors).
+            foreach (var n in new[] { "ClockBuilding_2Storey", "Zone06_Church", "House_Large_GlassBox" })
+            {
+                var go = GameObject.Find(n);
+                if (go == null) continue;
+                bool hit = RayDown(go.transform.position, go.transform.position.y + 0.5f, out var h, 3f);
+                r.Warn(hit, $"{n} is not standing on anything");
+            }
+        }
+
+        private static void CheckDressing(Report r)
+        {
+            if (!PrefabDressing.PackPresent) { r.Warn(false, "Flooded Grounds not imported - buildings stay grey-box"); return; }
+            string[] slots = { "ClockBuilding_2Storey", "Ruin_A", "Ruin_B", "Ruin_C", "Ruin_D", "Ruin_E",
+                               "House_Large_GlassBox", "House_B", "House_C", "House_D", "Zone06_Church", "Zone09_LighthouseCompound" };
+            foreach (var n in slots)
+            {
+                var slot = GameObject.Find(n);
+                if (slot == null) continue;
+                Transform model = null;
+                foreach (Transform c in slot.transform) if (c.name.StartsWith("Model_")) model = c;
+                r.Check(model != null, $"{n} was not dressed with an asset-pack building");
+                if (model == null) continue;
+                var b = PrefabDressing.Bounds(model.gameObject);
+                // Not floating: something solid just under each footprint corner.
+                int grounded = 0;
+                foreach (var dx in new[] { -0.4f, 0.4f })
+                    foreach (var dz in new[] { -0.4f, 0.4f })
+                    {
+                        var p = new Vector3(b.center.x + b.size.x * dx, b.min.y + 1.5f, b.center.z + b.size.z * dz);
+                        if (Physics.Raycast(p, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore)) grounded++;
+                    }
+                r.Check(grounded >= 3, $"{n}: building looks like it is floating or hanging off a slope ({grounded}/4 corners grounded)");
+            }
+            // Buildings don't overlap each other, and nothing sits on the town street.
+            var boxes = new List<(string, Bounds)>();
+            foreach (var n in slots)
+            {
+                var slot = GameObject.Find(n);
+                if (slot == null) continue;
+                foreach (Transform c in slot.transform) if (c.name.StartsWith("Model_")) boxes.Add((n, PrefabDressing.Bounds(c.gameObject)));
+            }
+            for (int i = 0; i < boxes.Count; i++)
+                for (int j = i + 1; j < boxes.Count; j++)
+                {
+                    var a = boxes[i].Item2; var b2 = boxes[j].Item2;
+                    bool overlap = a.min.x < b2.max.x - 0.5f && b2.min.x < a.max.x - 0.5f && a.min.z < b2.max.z - 0.5f && b2.min.z < a.max.z - 0.5f;
+                    r.Check(!overlap, $"buildings overlap: {boxes[i].Item1} and {boxes[j].Item1}");
+                }
+            var tcz = WorldLayout.TownCenter.z;
+            foreach (var (n, bb) in boxes)
+                if (n.StartsWith("Ruin_") || n.StartsWith("Clock"))
+                    r.Check(bb.min.z > tcz + 4.5f || bb.max.z < tcz - 4.5f, $"{n} sits on the town street");
+
+            // Act I clock + metal box ended up on an upper floor inside the clock building.
+            var clock = GameObject.Find("ClockBuilding_2Storey");
+            var clockMarker = GameObject.Find("Prop_WallClock_2Batteries");
+            if (clock != null && clockMarker != null)
+            {
+                float up = clockMarker.transform.position.y - clock.transform.position.y;
+                r.Check(up > 2f, $"wall clock is {up:F1} m above the street (should be on the upper floor)");
+                bool roof = Physics.Raycast(clockMarker.transform.position + Vector3.up * 0.5f, Vector3.up, 20f);
+                r.Warn(roof, "wall clock spot has no roof/ceiling above it");
+            }
+            // No pink: every material on a dressed model uses a URP shader.
+            int bad = 0; string example = "";
+            foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!mr.enabled || !mr.gameObject.activeInHierarchy) continue;
+                foreach (var mat in mr.sharedMaterials)
+                    if (mat != null && mat.shader != null && !mat.shader.name.StartsWith("Universal Render Pipeline") && !mat.shader.name.StartsWith("Shader Graphs") && !mat.shader.name.Contains("Terrain"))
+                    { bad++; if (example == "") example = $"{mr.name} ({mat.name}: {mat.shader.name})"; }
+            }
+            r.Check(bad == 0, $"{bad} visible renderers use non-URP materials (pink), e.g. {example}");
+            r.Check(GameObject.Find("Antenna_ActII_Repair") != null, "Act II antenna missing next to the starting bunker");
+        }
+
+        private static void CheckPopulation(Report r)
+        {
+            if (PrefabDressing.PackPresent)
+            {
+                int furnished = 0, items = 0;
+                foreach (var n in new[] { "ClockBuilding_2Storey", "Ruin_A", "Ruin_B", "Ruin_C", "Ruin_D", "Ruin_E", "House_Large_GlassBox", "House_B", "House_C", "House_D" })
+                {
+                    var g = GameObject.Find(n)?.transform.Find("Populate_Interior");
+                    if (g == null) continue;
+                    if (g.childCount > 0) furnished++;
+                    items += g.childCount;
+                    // Every item is indoors: something solid above it.
+                    foreach (Transform it in g)
+                    {
+                        var b = PrefabDressing.Bounds(it.gameObject);
+                        bool roof = Physics.Raycast(new Vector3(b.center.x, b.max.y + 0.05f, b.center.z), Vector3.up, 15f, ~0, QueryTriggerInteraction.Ignore);
+                        r.Check(roof, $"{n}: {it.name} is outside / under open sky");
+                    }
+                }
+                r.Check(furnished >= 8, $"only {furnished}/10 buildings have furniture (run step 6)");
+                r.Warn(items >= 60, $"only {items} household items placed across the town and houses");
+            }
+            foreach (var c in new[] { "Creature_BearBoss", "Creature_MutatedDog", "Creature_MutatedDog_A", "Creature_MutatedDog_B",
+                                      "Creature_WhiteWolf", "Creature_AlphaWolf", "Creature_Wolf_A", "Creature_Wolf_B", "Creature_Wolf_C" })
+            {
+                var go = GameObject.Find(c);
+                r.Check(go != null, $"{c} missing (run step 6)");
+                if (go == null) continue;
+                // Body bounds only (not the fog particles).
+                Bounds b = default; bool any = false;
+                foreach (var rend in go.GetComponentsInChildren<Renderer>())
+                {
+                    if (rend is ParticleSystemRenderer) continue;
+                    if (!any) { b = rend.bounds; any = true; } else b.Encapsulate(rend.bounds);
+                }
+                r.Check(go.transform.Find("MutationFX") != null, $"{c} has no mutation fog / glow (run step 6)");
+                var bodyMat = go.GetComponentInChildren<Renderer>()?.sharedMaterial;
+                var tex = bodyMat != null && bodyMat.HasProperty("_BaseMap") ? bodyMat.GetTexture("_BaseMap") : null;
+                r.Check(tex != null && tex.name.EndsWith("_Mutated"), $"{c} isn't using its mutated (desaturated + blood) texture");
+                r.Check(b.size.y < 3f && Vector3.Angle(go.transform.up, Vector3.up) < 100f, $"{c} has an odd size or orientation ({b.size})");
+                bool grounded = Physics.Raycast(new Vector3(b.center.x, b.min.y + 0.3f, b.center.z), Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(grounded, $"{c} is floating");
+            }
+            r.Check(GameObject.Find("MakeshiftBow_Model") != null, "makeshift bow not placed at the shore corpse (run step 6)");
+            var croc = GameObject.Find("Creature_Crocodile_ActIV");
+            r.Check(croc != null, "Act IV crocodile missing at the boat-break point (run step 6)");
+            if (croc != null)
+            {
+                var cb = PrefabDressing.Bounds(croc);
+                r.Check(cb.max.y > WorldLayout.GreatLakeWaterY && cb.min.y < WorldLayout.GreatLakeWaterY, "crocodile isn't lurking at the lake surface");
+            }
+            // No imported model may bring its own scene lights (one downloaded model had two 100000-lux suns).
+            int dirLights = 0;
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && l.isActiveAndEnabled) dirLights++;
+            r.Check(dirLights <= 1, $"{dirLights} directional lights in the scene - an imported model brought its own sun");
+
+            // Abandoned look: rubble piles sit on the ground and nothing in the world renders pink.
+            var world = GameObject.Find("World_Root");
+            if (world == null) return;
+            int piles = 0, floating = 0;
+            foreach (var t in world.GetComponentsInChildren<Transform>())
+            {
+                if (t.name != "RubblePile") continue;
+                piles++;
+                if (!Physics.Raycast(t.position + Vector3.up * 0.3f, Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore)) floating++;
+            }
+            if (PrefabDressing.PackPresent)
+            {
+                r.Check(piles >= 25, $"only {piles} rubble piles (run step 6)");
+                r.Check(floating == 0, $"{floating} rubble piles have no ground under them");
+            }
+            var pink = new HashSet<string>();
+            foreach (var rend in world.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in rend.sharedMaterials)
+                    if (m != null && m.shader != null && (m.shader.name == "Hidden/InternalErrorShader" || m.shader.name == "Standard" || m.shader.name.StartsWith("Legacy Shaders/")))
+                        pink.Add(m.name + " (" + rend.name + ")");
+            r.Check(pink.Count == 0, $"{pink.Count} materials render pink in URP: {string.Join(", ", new List<string>(pink).GetRange(0, Mathf.Min(6, pink.Count)))}");
+        }
+
+        // Step 8: the scene can be played. One player standing in the bunker, one camera,
+        // ladders and hatches in both bunkers, swimmable water, pickups and crates.
+        private static void CheckPlayable(Report r)
+        {
+            var players = Object.FindObjectsByType<Subject22.Player.FirstPersonController>(FindObjectsSortMode.None);
+            r.Check(players.Length == 1, $"{players.Length} players in the scene, expected 1 (run step 8)");
+            if (players.Length == 0) return;
+            var p = players[0];
+            r.Check(p.GetComponent<Subject22.Player.PlayerTraversal>() != null, "player has no PlayerTraversal (vault, ledges, ladders, swimming)");
+            r.Check(p.GetComponent<Subject22.Interaction.PlayerInteractor>() != null, "player has no PlayerInteractor");
+            r.Check(RayDown(p.transform.position, p.transform.position.y + 0.5f, out var floor, 1.5f), "player spawn has no floor under it");
+
+            int cams = 0, listeners = 0;
+            foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (c.isActiveAndEnabled && c.targetTexture == null) cams++;
+            foreach (var l in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) if (l.isActiveAndEnabled) listeners++;
+            r.Check(cams == 1, $"{cams} active cameras, expected only the player's");
+            r.Check(listeners == 1, $"{listeners} audio listeners, expected 1");
+
+            var ladders = Object.FindObjectsByType<Ladder>(FindObjectsSortMode.None);
+            r.Check(ladders.Length >= 2, $"{ladders.Length} ladder volumes, expected one in each bunker shaft");
+            foreach (var l in ladders)
+            {
+                r.Check(RayDown(l.ClimbLine, l.BottomY + 0.5f, out _, 1.5f), $"{l.transform.parent.name}: no floor at the foot of the ladder");
+                // No crack to fall into around the hatch: solid ground on a ring around the shaft.
+                int cracks = 0;
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = k * Mathf.PI / 8f;
+                    foreach (float rad in new[] { 1.25f, 1.6f, 1.9f })
+                    {
+                        var q = l.ClimbLine + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rad;
+                        if (!RayDown(q, l.TopY + 1.5f, out var g, 2.5f) || Mathf.Abs(g.point.y - l.TopY) > 0.6f) cracks++;
+                    }
+                }
+                r.Check(cracks == 0, $"{l.transform.parent.name}: {cracks} open spots in the ground around the hatch");
+                var hatch = l.transform.parent.GetComponentsInChildren<Subject22.Interaction.Openable>();
+                r.Check(hatch.Length > 0, $"{l.transform.parent.name}: hatch lid can't be opened");
+            }
+
+            var water = Object.FindObjectsByType<WaterVolume>(FindObjectsSortMode.None);
+            r.Check(water.Length >= 2, $"{water.Length} swimmable water bodies (lake and ponds expected)");
+            var lakePoint = WorldLayout.LowerLakeCenter;
+            r.Check(WaterVolume.TryGetSurface(new Vector3(lakePoint.x, WorldLayout.LowerLakeWaterY - 3f, lakePoint.z), out _), "the lower lake isn't swimmable");
+            r.Check(!WaterVolume.TryGetSurface(p.transform.position, out _), "the bunker counts as water");
+
+            // The dock must stand clear of the bank (it was once buried 10 m deep in the rock-shelter slope).
+            var deck = GameObject.Find("Dock_Deck");
+            var island = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (deck != null && island != null)
+            {
+                var db = deck.GetComponent<Collider>().bounds;
+                float under = island.SampleHeight(db.center) + island.transform.position.y;
+                r.Check(under < db.min.y - 0.5f, $"the dock deck's middle is buried in the bank (ground {under:0.0} m, deck {db.min.y:0.0} m)");
+                // Nothing solid may stand on the deck, so the player can walk to its end.
+                var onDeck = Physics.OverlapBox(new Vector3(db.center.x, db.max.y + 1f, db.center.z), new Vector3(db.extents.x - 0.2f, 0.8f, db.extents.z - 0.3f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                var blockers = new List<string>();
+                foreach (var c in onDeck) if (!c.name.StartsWith("Dock_") && !(c is TerrainCollider)) blockers.Add(c.name);
+                r.Check(blockers.Count == 0, "the dock deck is blocked by " + string.Join(", ", blockers));
+            }
+
+            int pickups = Object.FindObjectsByType<Subject22.Items.Pickup>(FindObjectsSortMode.None).Length;
+            r.Check(pickups >= 15, $"only {pickups} pickups and searchable crates");
+            int ledges = 0;
+            foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
+            r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
+        }
+
+        private static void CheckProps(Report r)
+        {
+            var chain = GameObject.Find("OrganizerBridge_Model");
+            r.Check(chain != null, "organizer bridge model not placed (run step 5)");
+            if (chain != null) r.Check(chain.transform.childCount >= 1 && chain.transform.childCount <= 4, $"bridge uses {chain.transform.childCount} segments (expected 2-3)");
+
+            var slots = GameObject.Find("OrganizerLootBoxes_CrowbarT2");
+            if (slots != null)
+            {
+                int boxes = 0, crates = 0;
+                foreach (Transform c in slots.transform) { if (c.name.StartsWith("LootCrate")) crates++; else boxes++; }
+                r.Check(crates == boxes && boxes >= 12, $"loot crates {crates} for {boxes} slots (expected one each, 12-15 slots)");
+            }
+            r.Check(Exists("MilitaryRadio_Model"), "military radio model not placed (run step 5)");
+            r.Check(Exists("ConnectorCable_Model"), "connector cable model not placed (run step 5)");
+        }
+    }
+}

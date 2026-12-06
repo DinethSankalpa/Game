@@ -60,7 +60,7 @@ namespace Subject22.EditorTools
         [MenuItem("Subject 22/Rebuild Island Environment")]
         internal static void Build()
         {
-            if(!GameObject.Find("Island1_Blockout")||!GameObject.Find("Island2_Church"))throw new System.InvalidOperationException("Open SampleScene with both playable islands.");
+            if(!GameObject.Find("Island1_Blockout")||!GameObject.Find("Island2_Church"))throw new System.InvalidOperationException("Open Team_Blockout with both playable islands.");
             if(!GameObject.Find("Act1_Bunker"))EditorApplication.ExecuteMenuItem("Subject 22/Build Act I Bunker");
             if(!GameObject.Find("Act1_Bunker"))throw new System.Exception("Bunker required");
             var old=GameObject.Find(Root);

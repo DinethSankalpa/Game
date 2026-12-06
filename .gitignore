@@ -132,3 +132,12 @@ InitTestScene*.unity*
 /[Aa]ssets/Wizards Code.meta
 /[Aa]ssets/kawetofe_Assets/
 /[Aa]ssets/kawetofe_Assets.meta
+/[Aa]ssets/LowpolyStreetPack/
+/[Aa]ssets/LowpolyStreetPack.meta
+
+# Raw model downloads (the parts we use are extracted into Assets/Characters, Assets/Weapons).
+/3dmodels/
+# Local tooling (Unity MCP NuGet cache, agent tools)
+/[Aa]ssets/Plugins/NuGet/
+/[Aa]ssets/Plugins/NuGet.meta
+/.freebuff/
