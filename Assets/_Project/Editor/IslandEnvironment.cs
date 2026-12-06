@@ -67,7 +67,7 @@ namespace Subject22.EditorTools
             if(old)Object.DestroyImmediate(old);
             world=Node(null,Root,Vector3.zero);
             LoadPalette();
-            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); CampGenerator(); AddUnderstory(); DressCourtyard();
+            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); CampGenerator(); AddUnderstory(); DressCourtyard(); MarketDog();
             EditorSceneManager.MarkSceneDirty(world.gameObject.scene);
         }
         static void LoadPalette()
@@ -464,6 +464,41 @@ namespace Subject22.EditorTools
             Part(station,"Switch",V(.5f,.58f,-.63f),V(.23f,.11f,.08f),brass);
             Part(station,"Exhaust",V(-.68f,1.61f,.3f),V(.15f,.37f,.15f),iron,false,PrimitiveType.Cylinder);
             Part(station,"Rain cap",V(-.68f,1.99f,.3f),V(.24f,.06f,.24f),dark);
+        }
+
+        internal static void MarketDog()
+        {
+            world=GameObject.Find(Root).transform;
+            if(world.Find("ENEMY Mutated Dog (Act I)"))return;
+            LoadPalette();
+            var dog=Site("ENEMY Mutated Dog (Act I)");
+            dog.rotation=Quaternion.Euler(0,-121,0);
+            var body=Node(dog,"Stray hound",Vector3.zero);
+            void Fur(string name,Vector3 p,Vector3 size,Material mat,float tilt=0){
+                Part(body,name,p,size,mat,false,PrimitiveType.Sphere).transform.localRotation=Quaternion.Euler(tilt,0,0);
+            }
+            Fur("Rib cage",V(0,.71f,.12f),V(.43f,.5f,.82f),wood);
+            Fur("Flank",V(0,.71f,-.3f),V(.37f,.37f,.69f),wood);
+            Fur("Saddle",V(0,.84f,-.08f),V(.4f,.28f,.98f),iron);
+            Fur("Ruff",V(0,.88f,.43f),V(.47f,.63f,.46f),iron,26);
+            Fur("Chest",V(0,.72f,.48f),V(.29f,.44f,.26f),plaster,17);
+            Fur("Head",V(0,1.1f,.64f),V(.41f,.39f,.45f),wood);
+            Fur("Muzzle",V(0,1.03f,.86f),V(.245f,.183f,.36f),plaster);
+            Fur("Nose",V(0,1.075f,1.015f),V(.18f,.11f,.1f),dark);
+            foreach(int side in new[]{-1,1}){
+                float x=side*.155f;
+                Fur("Ear",V(x,1.29f,.55f),V(.145f,.33f,.15f),dark,-22);
+                Fur("Eye",V(side*.133f,1.14f,.793f),V(.06f,.05f,.052f),glass);
+                Fur("Shoulder",V(x,.62f,.295f),V(.19f,.46f,.23f),wood);
+                Fur("Haunch",V(x,.595f,-.428f),V(.245f,.5f,.33f),wood,15);
+                float z=.36f+side*.1f;
+                Beam(body,V(x,.56f,.32f),V(x,.09f,z),.105f,wood);
+                Beam(body,V(x,.47f,-.36f),V(x,.24f,-.615f),.12f,wood);
+                Beam(body,V(x,.24f,-.615f),V(x,.08f,-.56f),.09f,iron);
+                foreach(float foot in new[]{z,-.56f})Fur("Paw",V(x,.071f,foot+.05f),V(.147f,.14f,.215f),dark);
+            }
+            Beam(body,V(0,.76f,-.55f),V(0,.61f,-.87f),.125f,wood);
+            Beam(body,V(0,.61f,-.87f),V(.095f,.38f,-1.04f),.1f,iron);
         }
 
         static void Wilderness()
