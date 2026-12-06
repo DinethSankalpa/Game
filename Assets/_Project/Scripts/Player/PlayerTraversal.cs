@@ -33,7 +33,7 @@ namespace Subject22.Player
         [SerializeField] float maxMantleHeight = 2.1f;
         [Tooltip("How far in front of the capsule an obstacle can be.")]
         [SerializeField] float vaultReach = 0.9f;
-        [SerializeField] float vaultStaminaCost = 5f;
+        [SerializeField] float vaultStaminaCost = 3f;
 
         [Header("Ledges")]
         [SerializeField] string ledgePrefix = "ClimbLedge";
@@ -41,7 +41,7 @@ namespace Subject22.Player
         [SerializeField] float hangDrop = 1.95f;
         [SerializeField] float ledgeReachUp = 2.7f;
         [SerializeField] float ledgeReachSide = 2.6f;
-        [SerializeField] float ledgeJumpStaminaCost = 4f;
+        [SerializeField] float ledgeJumpStaminaCost = 2f;
 
         [Header("Ladders")]
         [SerializeField] float ladderSpeed = 2.2f;
@@ -49,7 +49,7 @@ namespace Subject22.Player
         [Header("Swimming")]
         [SerializeField] float swimSpeed = 2.4f;
         [SerializeField] float swimSprintSpeed = 3.6f;
-        [SerializeField] float swimSprintDrainPerSecond = 15f;
+        [SerializeField] float swimSprintDrainPerSecond = 8f;
         [Tooltip("Swimming starts when the feet are this far under the surface.")]
         [SerializeField] float swimStartDepth = 1.15f;
         [Tooltip("Feet under the surface while swimming (eyes just above the water).")]

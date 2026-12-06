@@ -143,8 +143,10 @@ yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
 | Jump height | 1.1 m |
 | Gravity | −20 |
 | Standing / crouching height | 1.8 m / 1.0 m |
-| Sprint stamina drain | 20 per second |
-| Jump stamina cost | 10 |
+| Sprint stamina drain | 8 per second (about 12 s of sprinting from full) |
+| Jump stamina cost | 5 |
+| Stamina regen | 20 per second, after 1 s without spending (full in 5 s) |
+| Vault / ledge jump / fast swim | 3 / 2 / 8 per second |
 | "Exhausted" below | 20 stamina (sprinting stops) |
 
 ### Behaviour

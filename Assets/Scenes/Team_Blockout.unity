@@ -37566,8 +37566,8 @@ MonoBehaviour:
   eyeHeightRatio: 0.9
   crouchTransitionSpeed: 10
   holdToCrouch: 0
-  sprintDrainPerSecond: 20
-  jumpCost: 10
+  sprintDrainPerSecond: 8
+  jumpCost: 5
   fallRecoveryDrop: 20
   stableGroundProbe: 0.6
   groundMask:
@@ -37589,7 +37589,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Subject22.Player.PlayerStamina
   maxStamina: 100
-  regenPerSecond: 15
+  regenPerSecond: 20
   regenDelay: 1
   exhaustedThreshold: 20
 --- !u!143 &1751711390

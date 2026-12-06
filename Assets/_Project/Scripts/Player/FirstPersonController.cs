@@ -43,8 +43,8 @@ namespace Subject22.Player
         [SerializeField] bool holdToCrouch;
 
         [Header("Stamina costs")]
-        [SerializeField] float sprintDrainPerSecond = 20f;
-        [SerializeField] float jumpCost = 10f;
+        [SerializeField] float sprintDrainPerSecond = 8f;
+        [SerializeField] float jumpCost = 5f;
 
         [Header("Fall recovery")]
         [Tooltip("Falling this far below the last stable ground puts the player back on it.")]
