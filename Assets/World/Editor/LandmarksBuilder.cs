@@ -1,0 +1,497 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace Subject22.World
+{
+    /// <summary>
+    /// Grey-box story buildings and set pieces for island 1, at true scale and
+    /// sitting on the terrain. Every piece is a named, plain GameObject group so
+    /// it can be swapped for the real asset-pack prefab later (keep the name,
+    /// drop the prefab under it, delete the boxes).
+    ///
+    /// Scale reference: player eye 1.7 m, doors 1.2 x 2.2 m, storey 3.5 m.
+    /// </summary>
+    public static class LandmarksBuilder
+    {
+        private static Terrain _t;
+        private static Material _concrete, _concreteDark, _brick, _wood, _metal, _stone, _rust, _glass, _fabric, _water;
+
+        private static float G(float x, float z) => _t.SampleHeight(new Vector3(x, 0f, z)) + _t.transform.position.y;
+
+        public static void Build(Transform zonesRoot, Terrain island1)
+        {
+            _t = island1;
+            _concrete = WorldAssets.Get("M_Concrete", new Color(0.40f, 0.39f, 0.36f), 0.1f);
+            _concreteDark = WorldAssets.Get("M_ConcreteDark", new Color(0.26f, 0.26f, 0.25f), 0.08f);
+            _brick = WorldAssets.Get("M_BrickRuined", new Color(0.45f, 0.30f, 0.24f), 0.05f);
+            _wood = WorldAssets.Get("M_WoodOld", new Color(0.35f, 0.25f, 0.16f), 0.1f);
+            _metal = WorldAssets.Get("M_MetalDark", new Color(0.20f, 0.22f, 0.22f), 0.45f, 0.7f);
+            _stone = WorldAssets.Get("M_ChurchStone", new Color(0.55f, 0.53f, 0.48f), 0.05f);
+            _rust = WorldAssets.Get("M_Rust", new Color(0.45f, 0.22f, 0.12f), 0.2f, 0.4f);
+            _glass = WorldAssets.GetTransparent("M_GlassBox", new Color(0.75f, 0.9f, 0.95f, 0.3f));
+            _fabric = WorldAssets.Get("M_Bedding", new Color(0.32f, 0.34f, 0.30f), 0.05f);
+            _water = WorldAssets.GetTransparent("M_Waterfall", new Color(0.75f, 0.85f, 0.9f, 0.55f));
+
+            var root = new GameObject("Landmarks_Greybox").transform;
+            root.SetParent(zonesRoot, false);
+
+            BuildTown(root);
+            BuildCamp(root);
+            BuildLakeSide(root);
+            BuildSummit(root);
+            BuildChurchBunker(root);
+            BuildWaterfall(root);
+            BuildHousing(root);
+            BuildLootBoxSlots(root);
+        }
+
+        /// <summary>
+        /// Organizer loot boxes (must-use prop): 12-15 slots across islands 1 and 2.
+        /// Each slot is a 0.9 x 0.6 x 0.6 m stand-in; drop the organizer box prefab
+        /// under "OrganizerLootBox_XX" and delete the stand-in. Opens with crowbar tier 2.
+        /// </summary>
+        private static void BuildLootBoxSlots(Transform root)
+        {
+            var slots = Group(root, "OrganizerLootBoxes_CrowbarT2", Vector3.zero);
+            var mat = WorldAssets.Get("M_OrganizerBox_Placeholder", new Color(0.15f, 0.35f, 0.18f), 0.2f, 0.3f);
+            var t = WorldLayout.TownCenter; var h = WorldLayout.HousingAreaCenter; var w = WorldLayout.WoodsCenter;
+            Vector2[] island1 = {
+                new Vector2(t.x - 22f, t.z + 6f), new Vector2(t.x + 24f, t.z - 6f), new Vector2(t.x + 6f, t.z + 22f),   // town
+                new Vector2(w.x - 30f, w.z - 10f), new Vector2(w.x + 20f, w.z + 18f), new Vector2(-90f, 60f),          // woods
+                new Vector2(115f, 60f), new Vector2(120f, 140f),                                                     // mountain shore
+                new Vector2(h.x - 4f, h.z - 2f), new Vector2(h.x + 22f, h.z + 2f), new Vector2(h.x - 24f, h.z + 24f),  // housing
+            };
+            int i = 0;
+            foreach (var p in island1)
+            {
+                var b = Box(slots, $"OrganizerLootBox_{i:00}", new Vector3(p.x, G(p.x, p.y) + 0.3f, p.y), new Vector3(0.9f, 0.6f, 0.6f), mat);
+                b.transform.rotation = Quaternion.Euler(0f, Random(i) * 360f, 0f);
+                i++;
+            }
+            // Island 2 (port, lighthouse road) - heights from that island's terrain.
+            var t2 = GameObject.Find("Terrain_Island02") != null ? GameObject.Find("Terrain_Island02").GetComponent<Terrain>() : null;
+            Vector2[] island2 = { new Vector2(360f, 162f), new Vector2(384f, 140f), new Vector2(402f, 205f), new Vector2(414f, 232f) };
+            foreach (var p in island2)
+            {
+                float y = t2 != null ? t2.SampleHeight(new Vector3(p.x, 0f, p.y)) + t2.transform.position.y : WorldLayout.Island2BaseY;
+                var b = Box(slots, $"OrganizerLootBox_{i:00}", new Vector3(p.x, y + 0.3f, p.y), new Vector3(0.9f, 0.6f, 0.6f), mat);
+                b.transform.rotation = Quaternion.Euler(0f, Random(i) * 360f, 0f);
+                i++;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Zone 2 - Abandoned town & playground (Act I)
+        // ------------------------------------------------------------------
+        private static void BuildTown(Transform root)
+        {
+            var town = Group(root, "Zone02_Town_Buildings", WorldLayout.TownCenter);
+            var c = WorldLayout.TownCenter;
+
+            // Street running east-west through the block.
+            Slab(town, "Street_Asphalt", new Vector3(c.x, G(c.x, c.z) + 0.02f, c.z), new Vector3(100f, 0.06f, 9f), _concreteDark, 0f);
+
+            // Clock building: 2 storeys, ground-floor rats, upper floor clock + metal box.
+            var clock = Building(town, "ClockBuilding_2Storey", new Vector3(c.x + 4f, 0f, c.z + 14f), new Vector2(10f, 8f), 2, _brick, 180f, 0.25f);
+            var up = clock.position.y + 3.5f;
+            Marker(clock, "Trigger_Rats_GroundFloor", new Vector3(0f, 1f, 0f), "Act I: rat squeak trigger.");
+            Marker(clock, "Prop_WallClock_2Batteries", new Vector3(-3f, 3.5f + 1.6f, 3.6f), "Act I: ticking clock (2 batteries).");
+            Marker(clock, "Prop_MetalBox_RustyKnifePry", new Vector3(3f, 3.5f + 0.4f, 2.5f), "Act I: pry -> knife breaks -> machete.");
+            _ = up;
+
+            // Other ruins along both sides of the street.
+            Building(town, "Ruin_A", new Vector3(c.x - 30f, 0f, c.z + 14f), new Vector2(12f, 9f), 2, _concrete, 180f, 0.55f);
+            Building(town, "Ruin_B", new Vector3(c.x + 30f, 0f, c.z + 15f), new Vector2(9f, 9f), 1, _brick, 180f, 0.4f);
+            Building(town, "Ruin_C", new Vector3(c.x - 18f, 0f, c.z - 15f), new Vector2(14f, 9f), 2, _concrete, 0f, 0.6f);
+            Building(town, "Ruin_D", new Vector3(c.x + 12f, 0f, c.z - 15f), new Vector2(10f, 10f), 1, _brick, 0f, 0.35f);
+            Building(town, "Ruin_E", new Vector3(c.x + 36f, 0f, c.z - 14f), new Vector2(8f, 8f), 1, _concrete, 0f, 0.7f);
+
+            // Rusted cars and fallen street lights.
+            Vector3[] cars = { new Vector3(-8f, 0f, 2f), new Vector3(15f, 0f, -2.5f), new Vector3(-26f, 0f, -1.5f) };
+            for (int i = 0; i < cars.Length; i++)
+            {
+                var p = new Vector3(c.x + cars[i].x, 0f, c.z + cars[i].z);
+                var car = Box(town, "RustedCar_" + i, new Vector3(p.x, G(p.x, p.z) + 0.75f, p.z), new Vector3(1.8f, 1.5f, 4.4f), _rust);
+                car.transform.rotation = Quaternion.Euler(0f, 80f + i * 17f, i == 1 ? 6f : 0f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var p = new Vector3(c.x - 40f + i * 26f, 0f, c.z + 5.5f);
+                var pole = Box(town, "StreetLight_" + i, new Vector3(p.x, G(p.x, p.z) + 3f, p.z), new Vector3(0.2f, 6f, 0.2f), _metal);
+                if (i % 2 == 1) pole.transform.rotation = Quaternion.Euler(0f, 0f, 70f);
+            }
+
+            // Playground on the west edge.
+            var pg = Group(town, "Playground_West", new Vector3(c.x - 48f, 0f, c.z + 2f));
+            float py = G(pg.position.x, pg.position.z);
+            Box(pg, "Swing_Frame_L", new Vector3(pg.position.x - 2f, py + 1.4f, pg.position.z), new Vector3(0.15f, 2.8f, 0.15f), _rust);
+            Box(pg, "Swing_Frame_R", new Vector3(pg.position.x + 2f, py + 1.4f, pg.position.z), new Vector3(0.15f, 2.8f, 0.15f), _rust);
+            Box(pg, "Swing_Bar", new Vector3(pg.position.x, py + 2.8f, pg.position.z), new Vector3(4.2f, 0.15f, 0.15f), _rust);
+            var slide = Box(pg, "Slide", new Vector3(pg.position.x + 6f, py + 1f, pg.position.z + 4f), new Vector3(0.8f, 0.1f, 4.5f), _metal);
+            slide.transform.rotation = Quaternion.Euler(28f, 0f, 0f);
+            Marker(town, "Spawn_MutatedDog_ActI", new Vector3(-10f, 1f, -4f), "Act I: mutated dog (120 HP).");
+        }
+
+        // ------------------------------------------------------------------
+        // Zone 3 - Abandoned camp (Act II)
+        // ------------------------------------------------------------------
+        private static void BuildCamp(Transform root)
+        {
+            var c = WorldLayout.CampCenter;
+            var camp = Group(root, "Zone03_AbandonedCamp", new Vector3(c.x, G(c.x, c.z), c.z));
+
+            var tentPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/kawetofe_Assets/medievalTentSmall/MedievalTentSmall.prefab");
+            Vector3[] tents = { new Vector3(-5f, 0f, 3f), new Vector3(4f, 0f, 5f) };
+            for (int i = 0; i < tents.Length; i++)
+            {
+                var p = camp.position + tents[i];
+                p.y = G(p.x, p.z);
+                if (tentPrefab != null)
+                {
+                    var t = (GameObject)PrefabUtility.InstantiatePrefab(tentPrefab, camp);
+                    t.name = "Tent_" + i;
+                    t.transform.position = p;
+                    t.transform.rotation = Quaternion.Euler(0f, 160f + i * 50f, 0f);
+                }
+                else Box(camp, "Tent_" + i, p + Vector3.up, new Vector3(2.5f, 2f, 3f), _fabric);
+            }
+            var fire = WorldAssets.Cylinder(camp, "Campfire_Extinguished", Vector3.zero, new Vector3(1.4f, 0.1f, 1.4f), _concreteDark);
+            fire.transform.position = camp.position + new Vector3(0f, 0.1f, 0f);
+            Box(camp, "Generator_Broken", camp.position + new Vector3(3f, 0.45f, -3f), new Vector3(1.2f, 0.9f, 0.8f), _rust);
+            Marker(camp, "Loot_Bag_5Scrap_15Wires", new Vector3(3.5f, 0.3f, -1.8f), "Act II: near generator.");
+            Marker(camp, "Pickup_RustySword", new Vector3(-2f, 0.3f, -2f), "Act II.");
+            Marker(camp, "Decal_BloodTrail_Start", new Vector3(1f, 0.05f, 6f), "Blood trail leads north-east toward the pond / cave.");
+            Marker(camp, "Spawn_WhiteWolf_ActII", new Vector3(0f, 1f, 9f), "Act II: white wolf (200 HP).");
+        }
+
+        // ------------------------------------------------------------------
+        // Zone 5 - Rock shelter campsite, dock & boat (Acts IV-V)
+        // ------------------------------------------------------------------
+        private static void BuildLakeSide(Transform root)
+        {
+            var rs = WorldLayout.RockShelter;
+            var shelter = Group(root, "Campsite2_RockShelter", new Vector3(rs.x, G(rs.x, rs.z), rs.z));
+            var rock = Island01Builder.RockMaterial();
+            var roof = Box(shelter, "Overhang_Rock", shelter.position + new Vector3(-2f, 4.2f, 0f), new Vector3(7f, 1.6f, 8f), rock);
+            roof.transform.rotation = Quaternion.Euler(0f, 0f, -8f);
+            Box(shelter, "Overhang_BackWall", shelter.position + new Vector3(-5f, 2f, 0f), new Vector3(1.5f, 4.5f, 8f), rock);
+            var fire = WorldAssets.Cylinder(shelter, "Campfire", Vector3.zero, new Vector3(1.2f, 0.1f, 1.2f), _concreteDark);
+            fire.transform.position = shelter.position + new Vector3(0f, 0.1f, 0f);
+            Box(shelter, "Bedroll", shelter.position + new Vector3(-3f, 0.1f, 1.5f), new Vector3(0.9f, 0.15f, 2f), _fabric);
+            Marker(shelter, "FastTravel_Campsite2", new Vector3(0f, 0.5f, 0f), "Campsite #2 (eat, craft, sleep, fast travel).");
+
+            // Dock on the lake's west shore with the boat + lantern (Act IV).
+            float waterY = WorldLayout.GreatLakeWaterY;
+            var dockStart = new Vector3(4f, 0f, 104f);
+            var dock = Group(root, "Dock_Boat_Lantern", new Vector3(dockStart.x, waterY, dockStart.z));
+            Box(dock, "Dock_Deck", new Vector3(dockStart.x + 6f, waterY + 0.6f, dockStart.z), new Vector3(14f, 0.25f, 2.6f), _wood);
+            for (int i = 0; i < 4; i++)
+                Box(dock, "Dock_Post_" + i, new Vector3(dockStart.x + 1f + i * 3.6f, waterY - 1f, dockStart.z + 1.4f), new Vector3(0.25f, 3.5f, 0.25f), _wood);
+            Box(dock, "Boat_Rowing", new Vector3(dockStart.x + 9f, waterY + 0.25f, dockStart.z - 2.6f), new Vector3(1.4f, 0.6f, 4.2f), _wood)
+                .transform.rotation = Quaternion.Euler(0f, 85f, 0f);
+            Marker(dock, "Pickup_Lantern", new Vector3(9f, 1f, -2.6f), "Act IV: boat lantern.");
+            Marker(dock, "Trigger_BoatBreak_9sFromEastShore", new Vector3(72f, 0f, 0f), "Act IV: ~31 m from the mountain shore.");
+
+            // Sunken boats with trinkets.
+            Box(root, "SunkenBoat_A_Ironhide", new Vector3(30f, WorldLayout.GreatLakeBedY + 0.4f, 95f), new Vector3(1.6f, 0.8f, 4.5f), _wood)
+                .transform.rotation = Quaternion.Euler(12f, 40f, 20f);
+            Box(root, "SunkenBoat_B_RadShield", new Vector3(68f, WorldLayout.GreatLakeBedY + 0.4f, 122f), new Vector3(1.6f, 0.8f, 4.5f), _wood)
+                .transform.rotation = Quaternion.Euler(-8f, 120f, -25f);
+        }
+
+        // ------------------------------------------------------------------
+        // Zone 6 - Summit: church + graveyard (Acts IV-V)
+        // ------------------------------------------------------------------
+        private static void BuildSummit(Transform root)
+        {
+            var cc = WorldLayout.ChurchCenter;
+            float gy = G(cc.x, cc.z);
+            var church = Group(root, "Zone06_Church", new Vector3(cc.x, gy, cc.z));
+
+            // Nave 20 x 10 m, 7 m walls, door on the west gable (facing the climb).
+            const float L = 20f, W = 10f, H = 7f, th = 0.6f;
+            Box(church, "Floor", church.position + new Vector3(0f, 0.15f, 0f), new Vector3(L, 0.3f, W), _stone);
+            Box(church, "Wall_North", church.position + new Vector3(0f, H * 0.5f, W * 0.5f), new Vector3(L, H, th), _stone);
+            Box(church, "Wall_South", church.position + new Vector3(0f, H * 0.5f, -W * 0.5f), new Vector3(L, H, th), _stone);
+            Box(church, "Wall_East_Apse", church.position + new Vector3(L * 0.5f, H * 0.5f, 0f), new Vector3(th, H, W), _stone);
+            // West gable with a 2 m x 3 m doorway.
+            Box(church, "Wall_West_L", church.position + new Vector3(-L * 0.5f, H * 0.5f, -3f), new Vector3(th, H, 4f), _stone);
+            Box(church, "Wall_West_R", church.position + new Vector3(-L * 0.5f, H * 0.5f, 3f), new Vector3(th, H, 4f), _stone);
+            Box(church, "Wall_West_Lintel", church.position + new Vector3(-L * 0.5f, 3f + (H - 3f) * 0.5f, 0f), new Vector3(th, H - 3f, 2f), _stone);
+            // Pitched roof (two slabs), part collapsed.
+            var r1 = Box(church, "Roof_N", church.position + new Vector3(0f, H + 1.8f, 2.6f), new Vector3(L + 1f, 0.35f, 6.4f), _wood);
+            r1.transform.rotation = Quaternion.Euler(-35f, 0f, 0f);
+            var r2 = Box(church, "Roof_S_Broken", church.position + new Vector3(3f, H + 1.8f, -2.6f), new Vector3(L - 7f, 0.35f, 6.4f), _wood);
+            r2.transform.rotation = Quaternion.Euler(35f, 0f, 0f);
+            // Bell tower over the west door.
+            Box(church, "BellTower", church.position + new Vector3(-L * 0.5f - 2f, 8f, 0f), new Vector3(4f, 16f, 4f), _stone);
+            // Pews.
+            for (int i = 0; i < 6; i++)
+                for (int s = -1; s <= 1; s += 2)
+                    Box(church, $"Pew_{i}_{(s < 0 ? "S" : "N")}", church.position + new Vector3(-6f + i * 2.4f, 0.5f, s * 2.4f), new Vector3(0.5f, 0.9f, 3.2f), _wood);
+            Marker(church, "Loot_ChurchCrates", new Vector3(8f, 0.5f, 3f), "Act IV church supplies.");
+
+            // Graveyard (Act V burial).
+            var gc = WorldLayout.GraveyardCenter;
+            var yard = Group(root, "Church_Graveyard", new Vector3(gc.x, G(gc.x, gc.z), gc.z));
+            for (int i = 0; i < 12; i++)
+            {
+                var p = yard.position + new Vector3(-7.5f + (i % 6) * 3f, 0f, (i / 6) * 3.5f - 1.75f);
+                Box(yard, "Grave_" + i, new Vector3(p.x, G(p.x, p.z) + 0.5f, p.z), new Vector3(0.6f, 1f, 0.15f), _stone)
+                    .transform.rotation = Quaternion.Euler(Random(i) * 10f - 5f, 0f, Random(i + 7) * 12f - 6f);
+            }
+            Marker(yard, "Burial_Spot_ActV", new Vector3(6f, 0.2f, 4f), "Act V: bury the woman.");
+
+            // Ledge pond bathing point + island 2 viewpoint (Act VI).
+            var lp = WorldLayout.LedgePondCenter;
+            Marker(root, "Viewpoint_LedgePond_Island2Reveal", new Vector3(lp.x + 4f, WorldLayout.LedgePondWaterY + 1.7f, lp.z), "Act VI: bathe here; first sight of island 2 + bridge.").position =
+                new Vector3(lp.x + 4f, WorldLayout.LedgePondWaterY + 1.7f, lp.z);
+        }
+
+        // ------------------------------------------------------------------
+        // Church bunker - campsite #3 (Act IV): dark until the solar cable is connected
+        // ------------------------------------------------------------------
+        private static void BuildChurchBunker(Transform root)
+        {
+            var hatch = WorldLayout.ChurchBunkerHatch;
+            float ground = G(hatch.x, hatch.z);
+            float floor = WorldLayout.ChurchBunkerFloorY;
+            var b = Group(root, "Zone06_ChurchBunker_Campsite3", new Vector3(hatch.x, ground, hatch.z));
+
+            const float shaft = 1.6f, wallT = 0.3f;
+            float depth = ground - floor;
+
+            // Hatch frame + lid (opens in Act IV).
+            Box(b, "Hatch_Frame", new Vector3(hatch.x, ground + 0.15f, hatch.z), new Vector3(shaft + 0.6f, 0.3f, shaft + 0.6f), _concreteDark, false);
+            var lid = Box(b, "Hatch_Lid", new Vector3(hatch.x, ground + 0.34f, hatch.z), new Vector3(shaft, 0.08f, shaft), _metal);
+            Marker(lid.transform, "Interact_OpenHatch", Vector3.up * 0.5f, "Act IV: 'Hello? Anyone inside?' -> foul stench.");
+
+            // Shaft walls (ground -> corridor ceiling) + ladder.
+            float ceil = floor + 2.6f;
+            float sh = ground - ceil;
+            Vector3 sc = new Vector3(hatch.x, ceil + sh * 0.5f, hatch.z);
+            Box(b, "Shaft_N", sc + new Vector3(0f, 0f, shaft * 0.5f + wallT * 0.5f), new Vector3(shaft + wallT * 2f, sh, wallT), _concrete);
+            Box(b, "Shaft_S", sc + new Vector3(0f, 0f, -shaft * 0.5f - wallT * 0.5f), new Vector3(shaft + wallT * 2f, sh, wallT), _concrete);
+            Box(b, "Shaft_E", sc + new Vector3(shaft * 0.5f + wallT * 0.5f, 0f, 0f), new Vector3(wallT, sh, shaft), _concrete);
+            Box(b, "Shaft_W", sc + new Vector3(-shaft * 0.5f - wallT * 0.5f, 0f, 0f), new Vector3(wallT, sh, shaft), _concrete);
+            var ladder = Group(b, "Ladder", hatch);
+            for (int i = 0; i < Mathf.CeilToInt(depth / 0.3f); i++)
+                Box(ladder, "Rung_" + i, new Vector3(hatch.x + 0.6f, floor + 0.3f + i * 0.3f, hatch.z), new Vector3(0.06f, 0.06f, 0.6f), _metal, false);
+            Marker(ladder, "Ladder_Climbable", new Vector3(0.6f, -depth * 0.5f, 0f), "Ladder volume: ground -> bunker floor.").position =
+                new Vector3(hatch.x + 0.6f, floor + depth * 0.5f, hatch.z);
+
+            // Corridor: 2.4 m wide, 2.6 m high, 14 m long, running west from the shaft.
+            const float cw = 2.4f, ch = 2.6f, cl = 14f;
+            float cx0 = hatch.x - shaft * 0.5f;           // corridor starts at the shaft's west side
+            Vector3 cmid = new Vector3(cx0 - cl * 0.5f, floor, hatch.z);
+            Box(b, "Corridor_Floor", cmid + new Vector3(1f, -0.15f, 0f), new Vector3(cl + 2f + shaft, 0.3f, cw + 0.6f), _concrete);
+            Box(b, "Corridor_Ceiling", cmid + new Vector3(0f, ch + 0.15f, 0f), new Vector3(cl, 0.3f, cw + 0.6f), _concrete);
+            Box(b, "Corridor_Wall_N", cmid + new Vector3(0f, ch * 0.5f, cw * 0.5f + 0.15f), new Vector3(cl, ch, 0.3f), _concrete);
+            Box(b, "Corridor_Wall_S", cmid + new Vector3(0f, ch * 0.5f, -cw * 0.5f - 0.15f), new Vector3(cl, ch, 0.3f), _concrete);
+            Box(b, "ShaftBase_Wall_E", new Vector3(hatch.x + shaft * 0.5f + 0.15f, floor + ch * 0.5f, hatch.z), new Vector3(0.3f, ch, cw + 0.6f), _concrete);
+
+            // Corridor lights: off until powered.
+            var lights = Group(b, "Corridor_Lights_PoweredByCable", cmid);
+            for (int i = 0; i < 4; i++)
+            {
+                var lgo = new GameObject("CorridorLight_" + i);
+                lgo.transform.SetParent(lights, false);
+                lgo.transform.position = cmid + new Vector3(-cl * 0.5f + 2f + i * 3.4f, ch - 0.2f, 0f);
+                var l = lgo.AddComponent<Light>();
+                l.type = LightType.Point; l.range = 6f; l.intensity = 2f; l.color = new Color(1f, 0.9f, 0.7f);
+                lgo.SetActive(false);
+            }
+
+            // End room 6 x 6 m.
+            const float rw = 6f;
+            Vector3 rc = new Vector3(cx0 - cl - rw * 0.5f, floor, hatch.z);
+            Box(b, "Room_Floor", rc + new Vector3(0f, -0.15f, 0f), new Vector3(rw, 0.3f, rw), _concrete);
+            Box(b, "Room_Ceiling", rc + new Vector3(0f, ch + 0.15f, 0f), new Vector3(rw, 0.3f, rw), _concrete);
+            Box(b, "Room_Wall_W", rc + new Vector3(-rw * 0.5f - 0.15f, ch * 0.5f, 0f), new Vector3(0.3f, ch, rw), _concrete);
+            Box(b, "Room_Wall_N", rc + new Vector3(0f, ch * 0.5f, rw * 0.5f + 0.15f), new Vector3(rw + 0.6f, ch, 0.3f), _concrete);
+            Box(b, "Room_Wall_S", rc + new Vector3(0f, ch * 0.5f, -rw * 0.5f - 0.15f), new Vector3(rw + 0.6f, ch, 0.3f), _concrete);
+            // East wall of the room with the corridor opening.
+            float side = (rw - cw) * 0.5f;
+            Box(b, "Room_Wall_E_N", rc + new Vector3(rw * 0.5f + 0.15f, ch * 0.5f, cw * 0.5f + side * 0.5f), new Vector3(0.3f, ch, side), _concrete);
+            Box(b, "Room_Wall_E_S", rc + new Vector3(rw * 0.5f + 0.15f, ch * 0.5f, -cw * 0.5f - side * 0.5f), new Vector3(0.3f, ch, side), _concrete);
+
+            Box(b, "Bed", rc + new Vector3(-2f, 0.3f, 1.8f), new Vector3(2f, 0.6f, 1f), _fabric);
+            Marker(b, "DeadWoman_Remains", rc + new Vector3(-1.6f, 0.4f, 1.8f) - b.position, "Act IV: the girl. 'Damn... too late.'");
+            Marker(b, "Loot_2Batteries_Tape_Wires", rc + new Vector3(2f, 0.9f, -2.2f) - b.position, "Act IV.");
+            Marker(b, "Pickup_Crowbar_T1", rc + new Vector3(2.5f, 0.5f, 2.2f) - b.position, "Act IV: crowbar tier 1.");
+            Marker(b, "FastTravel_Campsite3", rc + new Vector3(0f, 0.5f, 0f) - b.position, "Campsite #3 - unlocks fast travel.");
+
+            // Solar generator + cable connector on the surface next to the hatch.
+            var gen = Group(b, "SolarGenerator_CablePuzzle", new Vector3(hatch.x + 5f, ground, hatch.z + 3f));
+            var panel = Box(gen, "SolarPanel", gen.position + new Vector3(0f, 1.4f, 0f), new Vector3(2.4f, 0.08f, 1.4f), _metal);
+            panel.transform.rotation = Quaternion.Euler(30f, 0f, 0f);
+            Box(gen, "Panel_Stand", gen.position + new Vector3(0f, 0.6f, 0f), new Vector3(0.15f, 1.2f, 0.15f), _metal);
+            Box(gen, "Battery_Box", gen.position + new Vector3(1.6f, 0.4f, 0f), new Vector3(0.8f, 0.8f, 0.6f), _metal);
+            Marker(gen, "Interact_CableConnector", new Vector3(1.6f, 1f, -0.5f), "Act IV: connect cable -> enable Corridor_Lights_PoweredByCable.");
+        }
+
+        // ------------------------------------------------------------------
+        // Waterfall + stepping-stone descent (Acts IV, VI)
+        // ------------------------------------------------------------------
+        private static void BuildWaterfall(Transform root)
+        {
+            var top = WorldLayout.WaterfallTop;
+            var bottom = WorldLayout.WaterfallBase;
+            var wf = Group(root, "Waterfall_And_Descent", top);
+
+            // Place the sheet on the cliff face: find where the ground drops off.
+            Vector3 dir = bottom - top; dir.y = 0f; dir.Normalize();
+            Vector3 lip = top;
+            for (int i = 0; i < 60; i++) { var n = lip + dir * 0.5f; if (G(n.x, n.z) < top.y - 2f) break; lip = n; }
+            float h = top.y - WorldLayout.LowerLakeWaterY;
+            var sheet = Box(wf, "Waterfall_Sheet_PLACEHOLDER", Vector3.zero, new Vector3(5f, h, 0.3f), _water, false);
+            sheet.transform.position = new Vector3(lip.x + dir.x * 3f, WorldLayout.LowerLakeWaterY + h * 0.5f, lip.z + dir.z * 3f);
+            sheet.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+
+            // Stepping-stone ledges hugging the cliff south of the falls, every ~6 m of height.
+            var ledges = Group(wf, "Descent_Ledges", top);
+            var mc = WorldLayout.MountainCenter;
+            int idx = 0;
+            for (float y = top.y - 5f; y > WorldLayout.LowerLakeWaterY + 3f; y -= 6f, idx++)
+            {
+                // Spiral slowly south as we go down so it reads as a trail.
+                float ang = Mathf.Atan2(dir.z, dir.x) - 0.25f - idx * 0.045f;
+                Vector3 d = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                Vector3 p = new Vector3(mc.x, 0f, mc.z);
+                for (int s = 0; s < 400; s++) { var n = p + d * 0.5f; if (G(n.x, n.z) < y) break; p = n; }
+                var ledge = Box(ledges, "Ledge_" + idx, new Vector3(p.x + d.x * 0.8f, y - 0.2f, p.z + d.z * 0.8f), new Vector3(2.6f, 0.5f, 2.2f), _stone);
+                ledge.transform.rotation = Quaternion.LookRotation(d, Vector3.up);
+                if (Mathf.Abs(y - 65f) < 3.1f)
+                    Marker(ledge.transform, "Pickup_GrapplingHook_Y65", Vector3.up * 2f, "Act VI: grappling hook halfway down.");
+            }
+            Marker(wf, "RappelAnchor_1", new Vector3(dir.x * 6f, -50f, dir.z * 6f - 6f), "Act VI rappel anchor.");
+            Marker(wf, "RappelAnchor_2", new Vector3(dir.x * 8f, -80f, dir.z * 8f - 8f), "Act VI rappel anchor.");
+            Marker(wf, "Spawn_Eagle_Descent", new Vector3(dir.x * 15f, -40f, dir.z * 15f), "Act VI eagle.");
+        }
+
+        // ------------------------------------------------------------------
+        // Zone 7 - Unexplored housing area (Act VII)
+        // ------------------------------------------------------------------
+        private static void BuildHousing(Transform root)
+        {
+            var c = WorldLayout.HousingAreaCenter;
+            var area = Group(root, "Zone07_Housing_Buildings", c);
+            var big = Building(area, "House_Large_GlassBox", new Vector3(c.x - 12f, 0f, c.z + 10f), new Vector2(12f, 10f), 1, _brick, 180f, 0.2f);
+            Building(area, "House_B", new Vector3(c.x + 14f, 0f, c.z + 12f), new Vector2(9f, 8f), 2, _brick, 180f, 0.6f);
+            Building(area, "House_C", new Vector3(c.x - 14f, 0f, c.z - 14f), new Vector2(9f, 9f), 1, _concrete, 0f, 0.65f);
+            Building(area, "House_D", new Vector3(c.x + 13f, 0f, c.z - 13f), new Vector2(10f, 8f), 2, _brick, 0f, 0.5f);
+
+            // The glass box (2.5 x 2 x 1.2 m aquarium frame) in the large house.
+            var gb = Box(big, "GlassBox_2.5x2", big.position + new Vector3(0f, 1f, -1f), new Vector3(2.5f, 2f, 1.2f), _glass);
+            Box(big, "GlassBox_Frame_Base", big.position + new Vector3(0f, 0.05f, -1f), new Vector3(2.6f, 0.1f, 1.3f), _metal);
+            Marker(gb.transform, "Interact_DisassembleGlass", Vector3.up * 0.6f, "Act VII: 'If I fill this with water, it'll act like a lens.'");
+
+            for (int i = 0; i < 8; i++)
+            {
+                var p = new Vector3(c.x - 20f + Random(i) * 40f, 0f, c.z - 20f + Random(i + 3) * 40f);
+                WorldAssets.Cylinder(area, "Barrel_" + i, Vector3.zero, new Vector3(0.6f, 0.45f, 0.6f), _rust, true)
+                    .transform.position = new Vector3(p.x, G(p.x, p.z) + 0.45f, p.z);
+            }
+            Marker(area, "Spawn_Eagle_And_2Dogs_ActVII", new Vector3(0f, 1f, 0f), "Act VII: 1 eagle + 2 mutated dogs.");
+        }
+
+        // ------------------------------------------------------------------
+        // Helpers
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Hollow grey-box building: walls with a 1.2 x 2.2 m door on the front
+        /// (local -Z, rotated by yaw), floors per storey and an interior stair
+        /// ramp. `ruin` (0..1) knocks the top off some walls.
+        /// </summary>
+        private static Transform Building(Transform parent, string name, Vector3 centreXZ, Vector2 size, int storeys, Material mat, float yaw, float ruin)
+        {
+            float gy = Mathf.Min(G(centreXZ.x - size.x * 0.5f, centreXZ.z - size.y * 0.5f), G(centreXZ.x + size.x * 0.5f, centreXZ.z + size.y * 0.5f),
+                                 G(centreXZ.x, centreXZ.z));
+            var b = new GameObject(name).transform;
+            b.SetParent(parent, false);
+            b.position = new Vector3(centreXZ.x, gy, centreXZ.z);
+            b.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            const float storeyH = 3.5f, t = 0.3f, doorW = 1.2f, doorH = 2.2f;
+            float H = storeys * storeyH;
+            float sx = size.x, sz = size.y;
+
+            LocalBox(b, "Foundation", new Vector3(0f, -0.4f, 0f), new Vector3(sx, 1f, sz), _concreteDark);
+            // Back + sides, with ruined heights.
+            LocalBox(b, "Wall_Back", new Vector3(0f, H * (1f - ruin * 0.5f) * 0.5f, sz * 0.5f), new Vector3(sx, H * (1f - ruin * 0.5f), t), mat);
+            LocalBox(b, "Wall_Left", new Vector3(-sx * 0.5f, H * 0.5f, 0f), new Vector3(t, H, sz), mat);
+            LocalBox(b, "Wall_Right", new Vector3(sx * 0.5f, H * (1f - ruin) * 0.5f + 0.5f, 0f), new Vector3(t, H * (1f - ruin) + 1f, sz), mat);
+            // Front with door gap.
+            float sideW = (sx - doorW) * 0.5f;
+            LocalBox(b, "Wall_Front_L", new Vector3(-doorW * 0.5f - sideW * 0.5f, H * 0.5f, -sz * 0.5f), new Vector3(sideW, H, t), mat);
+            LocalBox(b, "Wall_Front_R", new Vector3(doorW * 0.5f + sideW * 0.5f, H * (1f - ruin * 0.7f) * 0.5f, -sz * 0.5f), new Vector3(sideW, H * (1f - ruin * 0.7f), t), mat);
+            LocalBox(b, "Wall_Front_Lintel", new Vector3(0f, doorH + (storeyH - doorH) * 0.5f, -sz * 0.5f), new Vector3(doorW, storeyH - doorH, t), mat);
+
+            for (int s = 1; s <= storeys; s++)
+            {
+                bool roof = s == storeys;
+                if (roof && ruin > 0.5f) continue;        // roof gone
+                float y = s * storeyH;
+                if (s < storeys)
+                {
+                    // Upper floor with a stair hole at the back-left.
+                    LocalBox(b, $"Floor_{s}_Front", new Vector3(0f, y, -sz * 0.25f + 0.5f), new Vector3(sx, 0.25f, sz * 0.5f + 1f), _concrete);
+                    LocalBox(b, $"Floor_{s}_BackRight", new Vector3(sx * 0.25f, y, sz * 0.25f + 0.5f), new Vector3(sx * 0.5f, 0.25f, sz * 0.5f - 1f), _concrete);
+                    // Stair ramp up into the hole (rubble ramp in the clock building).
+                    float run = sz * 0.5f - 1f;
+                    var ramp = LocalBox(b, $"Stair_Ramp_{s}", new Vector3(-sx * 0.25f, y - storeyH * 0.5f, sz * 0.25f + 0.5f),
+                        new Vector3(1.4f, 0.25f, Mathf.Sqrt(run * run + storeyH * storeyH)), _wood);
+                    ramp.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(storeyH, run) * Mathf.Rad2Deg, 0f, 0f);
+                }
+                else
+                {
+                    LocalBox(b, "Roof", new Vector3(0f, y, 0f), new Vector3(sx, 0.3f, sz), _concreteDark);
+                }
+            }
+            return b;
+        }
+
+        private static GameObject LocalBox(Transform parent, string name, Vector3 local, Vector3 size, Material mat)
+        {
+            var go = WorldAssets.Box(parent, name, local, size, mat, true);
+            go.transform.localRotation = Quaternion.identity;
+            return go;
+        }
+
+        private static Transform Group(Transform parent, string name, Vector3 pos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            return go.transform;
+        }
+
+        private static GameObject Box(Transform parent, string name, Vector3 worldPos, Vector3 size, Material mat, bool collider = true)
+        {
+            var go = WorldAssets.Box(parent, name, Vector3.zero, size, mat, collider);
+            go.transform.position = worldPos;
+            return go;
+        }
+
+        private static void Slab(Transform parent, string name, Vector3 worldPos, Vector3 size, Material mat, float yaw)
+        {
+            var go = Box(parent, name, worldPos, size, mat, false);
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+
+        private static Transform Marker(Transform parent, string name, Vector3 localPos, string notes)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var m = go.AddComponent<ZoneMarker>();
+            m.radius = 1.5f;
+            m.notes = notes;
+            m.color = new Color(1f, 0.3f, 0.8f, 0.9f);
+            return go.transform;
+        }
+
+        private static float Random(int i) => Mathf.Repeat(Mathf.Sin(i * 12.9898f) * 43758.5453f, 1f);
+    }
+}
