@@ -184015,16 +184015,16 @@ MonoBehaviour:
   maxVaultHeight: 1.35
   maxMantleHeight: 2.1
   vaultReach: 0.9
-  vaultStaminaCost: 5
+  vaultStaminaCost: 3
   ledgePrefix: ClimbLedge
   hangDrop: 1.95
   ledgeReachUp: 2.7
   ledgeReachSide: 2.6
-  ledgeJumpStaminaCost: 4
+  ledgeJumpStaminaCost: 2
   ladderSpeed: 2.2
   swimSpeed: 2.4
   swimSprintSpeed: 3.6
-  swimSprintDrainPerSecond: 15
+  swimSprintDrainPerSecond: 8
   swimStartDepth: 1.15
   swimFloatDepth: 1.45
   maxSwimSeconds: 30
@@ -184138,8 +184138,8 @@ MonoBehaviour:
   eyeHeightRatio: 0.9
   crouchTransitionSpeed: 10
   holdToCrouch: 0
-  sprintDrainPerSecond: 20
-  jumpCost: 10
+  sprintDrainPerSecond: 8
+  jumpCost: 5
   fallRecoveryDrop: 20
   stableGroundProbe: 0.6
   groundMask:
@@ -184161,7 +184161,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Subject22.Player.PlayerStamina
   maxStamina: 100
-  regenPerSecond: 15
+  regenPerSecond: 20
   regenDelay: 1
   exhaustedThreshold: 20
 --- !u!143 &1691795263

@@ -11,7 +11,7 @@ namespace Subject22.Player
     {
         [SerializeField] float maxStamina = 100f;
         [Tooltip("Stamina regained per second once the regen delay has passed.")]
-        [SerializeField] float regenPerSecond = 15f;
+        [SerializeField] float regenPerSecond = 20f;
         [Tooltip("Seconds after the last spend before stamina starts to come back.")]
         [SerializeField] float regenDelay = 1f;
         [Tooltip("Sprinting can't start again until stamina is back above this value after running dry.")]
