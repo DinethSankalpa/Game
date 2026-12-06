@@ -67,7 +67,7 @@ namespace Subject22.EditorTools
             if(old)Object.DestroyImmediate(old);
             world=Node(null,Root,Vector3.zero);
             LoadPalette();
-            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker();
+            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); DressCourtyard();
             EditorSceneManager.MarkSceneDirty(world.gameObject.scene);
         }
         static void LoadPalette()
@@ -356,6 +356,54 @@ namespace Subject22.EditorTools
             }
             Beam(play,V(-2.6f,3,0),V(2.6f,3,0),.17f,rust);
         }
+        internal static void DressCourtyard()
+        {
+            world=GameObject.Find(Root).transform;
+            var town=world.Find("Town Courtyard");
+            if(town.Find("Old market"))return;
+            LoadPalette();
+            var market=Node(town,"Old market",Vector3.zero);
+            foreach(var house in town.Cast<Transform>().Where(t=>t.name=="Terrace house").ToArray())
+            {
+                var front=Node(house,"Shopfront",V(0,0,-2.65f));
+                bool west=house.localPosition.x<0;
+                Part(front,"Enamel sign",V(0,3.05f,-.14f),V(3.4f,.56f,.15f),west?slate:rust);
+                Text(front,west?"POST   /   22":"PROVISIONS",V(0,3.06f,-.225f));
+                for(int i=0;i<9;i++)
+                    Part(front,"Weathered canvas",V((i-4)*.36f,2.68f,-.65f),V(.36f,.075f,1.15f),i%2==0?plaster:(west?fir:rust))
+                        .transform.localRotation=Quaternion.Euler(-12,0,0);
+                foreach(int side in new[]{-1,1}){
+                    Beam(front,V(side*1.52f,2.04f,0),V(side*1.52f,2.51f,-1.16f),.065f,iron);
+                    for(int i=0;i<2;i++)
+                        Part(front,"Boarded window",V(side*1.92f,1.34f+i*.46f,-.13f),V(1.5f,.17f,.08f),wood)
+                            .transform.localRotation=Quaternion.Euler(0,0,side*(i==0?14:-7));
+                }
+                var shelf=Node(house,"Empty shelving",V(0,0,2.02f));
+                for(int i=0;i<4;i++)Part(shelf,"Shelf",V(0,.42f+i*.5f,0),V(4,.09f,.54f),wood);
+                foreach(int side in new[]{-1,1})Part(shelf,"Support",V(side*1.93f,1,0),V(.1f,2,.56f),iron);
+                Part(house,"Counter",V(1.7f,.53f,.05f),V(2.1f,1,.65f),wood,true);
+                Part(house,"Countertop",V(1.7f,1.05f,.05f),V(2.22f,.085f,.8f),plaster);
+            }
+            foreach(var bench in town.Cast<Transform>().Where(t=>t.name=="Bench").ToArray()){
+                // Move the original solid seat out of the shop entrance.
+                var p=bench.localPosition;
+                p.z=p.z>0?-.35f:-5.8f;
+                bench.localPosition=V(Mathf.Sign(p.x)*5.7f,.29f,p.z);
+                bench.localScale=V(.52f,.44f,1.75f);
+                var back=Node(market,"Slatted bench",bench.localPosition,p.x<0?180:0);
+                foreach(int end in new[]{-1,1})Part(back,"Bracket",V(.24f,.28f,end*.68f),V(.07f,.97f,.08f),iron);
+                for(int i=0;i<2;i++)Part(back,"Backrest",V(.24f,.47f+i*.22f,0),V(.08f,.16f,1.8f),wood);
+            }
+            foreach(int side in new[]{-1,1}){
+                var pole=Node(market,"Street light",V(side*7.45f,.05f,-6.6f),side<0?180:0);
+                Part(pole,"Column",V(0,1.95f,0),V(.15f,3.9f,.15f),iron,true);
+                Beam(pole,V(0,3.85f,0),V(-1,3.85f,0),.12f,iron);
+                Beam(pole,V(0,3.15f,0),V(-.72f,3.85f,0),.075f,brass);
+                Part(pole,"Shade",V(-1,3.72f,0),V(.61f,.14f,.54f),slate);
+                Lamp(pole,V(-1,3.48f,0),new Color(1,.63f,.3f),3);
+            }
+        }
+
         static void Wilderness()
         {
             var forest=Site("Woods (dead conifers)");
