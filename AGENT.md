@@ -11,6 +11,29 @@ The layout coordinates in the PDFs are a guide, not a contract. `Docs/WORLD_LAYO
 - The scene is `Assets/Scenes/SampleScene.unity`.
 - The asset packs to import are listed in `REQUIREMENTS.txt`.
 
+## 0. How to play it now
+
+Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed in the bunker. Press **F1** in game for the controls and teleports.
+
+| Key | Action |
+|---|---|
+| WASD, mouse | Move, look. **Esc** frees the mouse; click to look again. |
+| Shift / Space / C | Sprint / jump / crouch (sprint and jump use stamina) |
+| E (or hold E) | Use, open, pick up, search (crates take a 1.2 s hold) |
+| W + Space at an obstacle | Vault over low, thin things (up to 1.35 m); climb onto anything up to 2.1 m. Terrain is never mantled, so routes stay honest. |
+| Space at a stone ledge | Grab a `ClimbLedge_*`. While hanging: Space climbs up, A/D + Space jumps sideways, S + Space drops down, A/D shimmies, C lets go. Space on the top ledge climbs over the rim. |
+| W into a ladder | Climb with W/S, Space jumps off. Both bunker shafts have one; open the hatch with E first. |
+| Deep water | You swim (Shift faster). After 30 s you tire and are put back on the last solid ground. Space climbs onto a bank or dock up to 1.9 m above the water. |
+| F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
+| V | Fly mode (Space up, C down, Shift fast) |
+
+Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory` and `Pickup` under `Assets/_Project`, copied in from main. On top of them:
+- `PlayerTraversal`: vault, mantle, ledges, ladders and swimming. It pauses the controller through the new `MovementSuspended` flag.
+- `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
+- `Ladder` and `WaterVolume`: small world components the build places.
+
+Not done yet: there's no boat, combat, health, saving, or creature AI. Use F9 to reach the mountain.
+
 ---
 
 ## 1. How the world is made
@@ -31,6 +54,7 @@ Menu **Subject 22 > Build Steps** runs the steps one at a time. On a slow PC, ru
 | 5 | The 4 organizer must-use props: bridge, crates, cable, radio | `MustUsePropsPlacer.cs` |
 | 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs` |
 | 7 | Sky only: rebuilds the clouds, skybox and peaks | `SkyBuilder.cs` |
+| 8 | Makes it playable: the Player in the starting bunker, ladders, opening hatches, swimmable water, pickups, searchable crates, the radio and story interactions, teleports. Step 6 runs it too. | `PlayableBuilder.cs` |
 
 **Subject 22 > Build Main Island World (all steps)** runs everything, which takes about 25 s.
 
@@ -109,7 +133,10 @@ Static models at their spawn markers; there's no AI yet. All share the mutated l
 
 ## 3. Future implementation plan (suggested order)
 
-1. **Player controller:** walk, run, jump, crouch (for the 1.07 m cave gap), and **ledge climbing**. Allow climbing only inside `ClimbZone` triggers, grabbing `ClimbLedge_*` objects; mantle onto the top. Add swimming with the 30 s limit in the moat and lake, and the boat (row, lantern, `Trigger_BoatBreak_9sFromEastShore`, and the crocodile ambush).
+1. **Player:** walking, crouching, vaulting, ledge climbing, ladders, swimming and interaction are done (section 0). Still to do:
+   - the **boat**: row it, the lantern, `Trigger_BoatBreak_9sFromEastShore` and the crocodile ambush
+   - climbing and hanging animations, and footstep audio
+   - health and fall damage
 2. **Story and act flow:** an act state machine driven by the `ZoneMarker` objects. Each one carries its act and notes; markers are named `Pickup_*`, `Spawn_*`, `Trigger_*`, `Interact_*` and `FastTravel_*`. Covers the hatch, ladder, radio, rat scare, cable puzzle, burial, fast travel, and the Act V flood (`FloodWater_Cave_ActV` on, `Shortcut_RubbleBlocker_ActIII` off).
 3. **Creature AI and animation:**
    - The bear, wolf and alligator are skinned or static meshes with no animation clips. Get animated versions, or use Mixamo or a generic quadruped rig.

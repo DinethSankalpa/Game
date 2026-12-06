@@ -173,6 +173,7 @@ namespace Subject22.World
         public static void Step6_Populate()
         {
             PopulateBuilder.Build();
+            PlayableBuilder.Build();   // step 8: player, ladders, hatches, water, pickups
         }
 
         // ---- helpers ------------------------------------------------------

@@ -45,6 +45,7 @@ namespace Subject22.World
             CheckProps(r);
             CheckDressing(r);
             CheckPopulation(r);
+            CheckPlayable(r);
 
             var sb = new StringBuilder();
             sb.AppendLine($"Passed {r.Passed}, failed {r.Fails.Count}, warnings {r.Warns.Count}");
@@ -519,6 +520,73 @@ namespace Subject22.World
                     if (m != null && m.shader != null && (m.shader.name == "Hidden/InternalErrorShader" || m.shader.name == "Standard" || m.shader.name.StartsWith("Legacy Shaders/")))
                         pink.Add(m.name + " (" + rend.name + ")");
             r.Check(pink.Count == 0, $"{pink.Count} materials render pink in URP: {string.Join(", ", new List<string>(pink).GetRange(0, Mathf.Min(6, pink.Count)))}");
+        }
+
+        // Step 8: the scene can be played. One player standing in the bunker, one camera,
+        // ladders and hatches in both bunkers, swimmable water, pickups and crates.
+        private static void CheckPlayable(Report r)
+        {
+            var players = Object.FindObjectsByType<Subject22.Player.FirstPersonController>(FindObjectsSortMode.None);
+            r.Check(players.Length == 1, $"{players.Length} players in the scene, expected 1 (run step 8)");
+            if (players.Length == 0) return;
+            var p = players[0];
+            r.Check(p.GetComponent<Subject22.Player.PlayerTraversal>() != null, "player has no PlayerTraversal (vault, ledges, ladders, swimming)");
+            r.Check(p.GetComponent<Subject22.Interaction.PlayerInteractor>() != null, "player has no PlayerInteractor");
+            r.Check(RayDown(p.transform.position, p.transform.position.y + 0.5f, out var floor, 1.5f), "player spawn has no floor under it");
+
+            int cams = 0, listeners = 0;
+            foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (c.isActiveAndEnabled && c.targetTexture == null) cams++;
+            foreach (var l in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) if (l.isActiveAndEnabled) listeners++;
+            r.Check(cams == 1, $"{cams} active cameras, expected only the player's");
+            r.Check(listeners == 1, $"{listeners} audio listeners, expected 1");
+
+            var ladders = Object.FindObjectsByType<Ladder>(FindObjectsSortMode.None);
+            r.Check(ladders.Length >= 2, $"{ladders.Length} ladder volumes, expected one in each bunker shaft");
+            foreach (var l in ladders)
+            {
+                r.Check(RayDown(l.ClimbLine, l.BottomY + 0.5f, out _, 1.5f), $"{l.transform.parent.name}: no floor at the foot of the ladder");
+                // No crack to fall into around the hatch: solid ground on a ring around the shaft.
+                int cracks = 0;
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = k * Mathf.PI / 8f;
+                    foreach (float rad in new[] { 1.25f, 1.6f, 1.9f })
+                    {
+                        var q = l.ClimbLine + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rad;
+                        if (!RayDown(q, l.TopY + 1.5f, out var g, 2.5f) || Mathf.Abs(g.point.y - l.TopY) > 0.6f) cracks++;
+                    }
+                }
+                r.Check(cracks == 0, $"{l.transform.parent.name}: {cracks} open spots in the ground around the hatch");
+                var hatch = l.transform.parent.GetComponentsInChildren<Subject22.Interaction.Openable>();
+                r.Check(hatch.Length > 0, $"{l.transform.parent.name}: hatch lid can't be opened");
+            }
+
+            var water = Object.FindObjectsByType<WaterVolume>(FindObjectsSortMode.None);
+            r.Check(water.Length >= 2, $"{water.Length} swimmable water bodies (lake and ponds expected)");
+            var lakePoint = WorldLayout.LowerLakeCenter;
+            r.Check(WaterVolume.TryGetSurface(new Vector3(lakePoint.x, WorldLayout.LowerLakeWaterY - 3f, lakePoint.z), out _), "the lower lake isn't swimmable");
+            r.Check(!WaterVolume.TryGetSurface(p.transform.position, out _), "the bunker counts as water");
+
+            // The dock must stand clear of the bank (it was once buried 10 m deep in the rock-shelter slope).
+            var deck = GameObject.Find("Dock_Deck");
+            var island = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (deck != null && island != null)
+            {
+                var db = deck.GetComponent<Collider>().bounds;
+                float under = island.SampleHeight(db.center) + island.transform.position.y;
+                r.Check(under < db.min.y - 0.5f, $"the dock deck's middle is buried in the bank (ground {under:0.0} m, deck {db.min.y:0.0} m)");
+                // Nothing solid may stand on the deck, so the player can walk to its end.
+                var onDeck = Physics.OverlapBox(new Vector3(db.center.x, db.max.y + 1f, db.center.z), new Vector3(db.extents.x - 0.2f, 0.8f, db.extents.z - 0.3f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                var blockers = new List<string>();
+                foreach (var c in onDeck) if (!c.name.StartsWith("Dock_") && !(c is TerrainCollider)) blockers.Add(c.name);
+                r.Check(blockers.Count == 0, "the dock deck is blocked by " + string.Join(", ", blockers));
+            }
+
+            int pickups = Object.FindObjectsByType<Subject22.Items.Pickup>(FindObjectsSortMode.None).Length;
+            r.Check(pickups >= 15, $"only {pickups} pickups and searchable crates");
+            int ledges = 0;
+            foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
+            r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
         }
 
         private static void CheckProps(Report r)

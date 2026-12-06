@@ -1,0 +1,528 @@
+using System.Collections.Generic;
+using Subject22.Interaction;
+using Subject22.Items;
+using Subject22.Player;
+using Subject22.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Subject22.World
+{
+    /// <summary>
+    /// Step 8: makes the generated world playable. It adds:
+    /// - the first-person Player (the team's controller, interaction and inventory, plus PlayerTraversal
+    ///   and PlayerDevTools), standing by the bed in the starting bunker
+    /// - Ladder volumes in both bunker shafts and an opening hatch lid on both bunkers
+    /// - WaterVolumes on the lakes and ponds so the player swims instead of walking on the lake bed
+    /// - Pickups on the story items and searchable loot on the organizer crates
+    /// - Interactables on the radio and the Interact_* story points (they show the marker notes as subtitles)
+    /// - the F2-F12 teleport list for play-testing
+    /// Runs at the end of step 6 too, so every rebuild stays playable. Safe to run again.
+    /// </summary>
+    public static class PlayableBuilder
+    {
+        const string ItemFolder = "Assets/_Project/Data/Items/";
+
+        [MenuItem("Subject 22/Build Steps/8 - Player and interactions", false, 8)]
+        public static void MenuBuild()
+        {
+            Build();
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+            Debug.Log("Step 8 done: press Play. F1 in game shows the controls.");
+        }
+
+        public static void Build()
+        {
+            var report = new List<string>();
+            var player = BuildPlayer(report);
+            AddWater(report);
+            AddLadderAndHatch(report, "Zone01_StartingBunker", "Bunker_Ladder", "Bunker_LadderShaft");
+            AddLadderAndHatch(report, "Zone06_ChurchBunker_Campsite3", "Ladder", "Zone06_ChurchBunker_Campsite3");
+            AddPickups(report);
+            AddLootCrates(report);
+            AddStoryInteractions(report);
+            AddTeleports(player, report);
+            Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
+        }
+
+        // ------------------------------------------------------------------ player
+
+        static GameObject BuildPlayer(List<string> report)
+        {
+            foreach (var old in Object.FindObjectsByType<FirstPersonController>(FindObjectsInactive.Include))
+                Object.DestroyImmediate(old.gameObject);
+
+            var spawn = Find("Marker_Spawn_Bed");
+            Vector3 pos = spawn != null ? Ground(spawn.position, 0.5f, 3f) : WorldLayout.BunkerCenter;
+
+            var player = new GameObject("Player") { tag = "Player" };
+            player.transform.position = pos + Vector3.up * 0.05f;
+            var radio = Find("Prop_WarRadio");
+            if (radio != null)
+            {
+                var d = radio.position - pos; d.y = 0f;
+                if (d.sqrMagnitude > 0.01f) player.transform.rotation = Quaternion.LookRotation(d);
+            }
+
+            var cc = player.AddComponent<CharacterController>();
+            cc.height = 1.8f;
+            cc.radius = 0.35f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.slopeLimit = 50f;
+            cc.stepOffset = 0.4f;
+
+            // Take over the scene's camera settings (far clip for the distant peaks, URP data), then turn it off.
+            Camera sceneCam = null;
+            foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
+                if (c.name == "Main Camera" || c.CompareTag("MainCamera")) { sceneCam = c; break; }
+
+            var camGo = new GameObject("PlayerCamera") { tag = "MainCamera" };
+            camGo.transform.SetParent(player.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+            var cam = camGo.AddComponent<Camera>();
+            if (sceneCam != null) cam.CopyFrom(sceneCam);
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = Mathf.Max(cam.farClipPlane, 6000f); // the distant peaks stand 2-4.5 km out
+            cam.fieldOfView = 70f;
+            camGo.AddComponent<AudioListener>();
+            if (sceneCam != null) sceneCam.gameObject.SetActive(false);
+
+            player.AddComponent<PlayerStamina>();
+            player.AddComponent<FirstPersonController>();
+            var inv = player.AddComponent<Inventory>();
+            var knife = Item("RustyKnife");
+            if (knife != null)
+            {
+                var so = new SerializedObject(inv);
+                var list = so.FindProperty("startingItems");
+                list.arraySize = 1;
+                list.GetArrayElementAtIndex(0).FindPropertyRelative("item").objectReferenceValue = knife;
+                list.GetArrayElementAtIndex(0).FindPropertyRelative("amount").intValue = 1;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            player.AddComponent<PlayerInteractor>();
+            player.AddComponent<InteractionPromptUI>();
+            player.AddComponent<PickupFeedUI>();
+            player.AddComponent<PlayerDebugHUD>();
+            player.AddComponent<PlayerTraversal>();
+            player.AddComponent<PlayerDevTools>();
+
+            report.Add($"Player at {player.transform.position:F1} (scene camera '{(sceneCam ? sceneCam.name : "none")}' turned off)");
+            return player;
+        }
+
+        // ------------------------------------------------------------------ water
+
+        static void AddWater(List<string> report)
+        {
+            int n = 0;
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
+            {
+                if (!r.name.StartsWith("Water_") || r.GetComponentInParent<FirstPersonController>() != null) continue;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                var w = GetOrAdd<WaterVolume>(r.gameObject);
+                w.surfaceY = r.bounds.max.y;
+                w.footprintFromMesh = mf.sharedMesh.vertexCount > 200 && mf.sharedMesh.isReadable;
+                w.cellSize = 2f;
+                n++;
+            }
+            report.Add($"{n} water volumes");
+        }
+
+        // ------------------------------------------------------------------ ladders and hatches
+
+        static void AddLadderAndHatch(List<string> report, string rootName, string ladderName, string lidParentName)
+        {
+            var root = Find(rootName);
+            if (root == null) { report.Add($"skipped {rootName}: not found"); return; }
+            var ladder = FindUnder(root, ladderName);
+            var lidParent = lidParentName == rootName ? root : FindUnder(root, lidParentName);
+            var lid = lidParent != null ? FindUnder(lidParent, "Hatch_Lid") : null;
+            if (ladder == null || lid == null) { report.Add($"skipped {rootName}: ladder or hatch lid missing"); return; }
+
+            var rungs = Bounds(ladder);
+            var lidCol = lid.GetComponent<Collider>();
+            var lidB = lidCol != null ? lidCol.bounds : Bounds(lid);
+
+            // Ladder faces from the hole's centre towards the rungs, snapped to the main axis.
+            Vector3 d = rungs.center - lidB.center; d.y = 0f;
+            Vector3 facing = Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+
+            var old = FindUnder(root, "Ladder_ClimbVolume");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var vol = new GameObject("Ladder_ClimbVolume");
+            vol.transform.SetParent(root, true);
+            float bottom = rungs.min.y - 0.15f;
+            float top = lidB.min.y + 0.05f; // floor level at the hatch
+            vol.transform.position = new Vector3(lidB.center.x, (bottom + top + 0.3f) * 0.5f, lidB.center.z);
+            vol.transform.rotation = Quaternion.LookRotation(facing);
+            var box = vol.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            float w = Mathf.Max(0.8f, Mathf.Min(lidB.size.x, lidB.size.z) - 0.2f);
+            box.size = new Vector3(w, top + 0.3f - bottom, w);
+            vol.AddComponent<Ladder>();
+
+            // Hinge the lid on the side away from the ladder, so it swings up out of the way of the exit.
+            Transform hinge = lid.parent != null && lid.parent.name == "Hatch_Hinge" ? lid.parent : null;
+            if (hinge == null)
+            {
+                var hg = new GameObject("Hatch_Hinge");
+                hinge = hg.transform;
+                hinge.SetParent(lid.parent, true);
+                float half = Mathf.Abs(Vector3.Dot(lidB.extents, new Vector3(Mathf.Abs(facing.x), 0f, Mathf.Abs(facing.z))));
+                hinge.position = new Vector3(lidB.center.x, lidB.max.y, lidB.center.z) - facing * half;
+                hinge.rotation = Quaternion.LookRotation(facing);
+                lid.SetParent(hinge, true);
+            }
+            var open = GetOrAdd<Openable>(hinge.gameObject);
+            var so = new SerializedObject(open);
+            so.FindProperty("movingPart").objectReferenceValue = hinge;
+            so.FindProperty("motion").enumValueIndex = 0; // swing
+            so.FindProperty("swingAngle").floatValue = -115f;
+            so.FindProperty("swingAxis").vector3Value = Vector3.right;
+            so.FindProperty("openSeconds").floatValue = 0.9f;
+            so.FindProperty("openPrompt").stringValue = "Open hatch";
+            so.FindProperty("closePrompt").stringValue = "Close hatch";
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var wallT = FindUnder(root, "Shaft_W");
+            AddHatchCollar(root, lidB, top - 0.05f, wallT);
+            report.Add($"{rootName}: ladder {bottom:0.0}-{top:0.0} m facing {facing}, hatch opens");
+        }
+
+        /// <summary>
+        /// The terrain hole for a hatch is cut on the heightmap grid, so it reaches up to ~0.5 m past
+        /// the shaft walls and leaves a crack to fall into. A concrete collar at ground level covers it.
+        /// </summary>
+        static void AddHatchCollar(Transform root, Bounds lid, float groundY, Transform wallForMaterial)
+        {
+            // Ground height from the terrain just outside the hole (SampleHeight ignores holes).
+            var terrain = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (terrain != null)
+            {
+                float sum = 0f;
+                for (int k = 0; k < 4; k++)
+                {
+                    var q = lid.center + Quaternion.Euler(0f, k * 90f, 0f) * new Vector3(2.2f, 0f, 0f);
+                    sum += terrain.SampleHeight(q) + terrain.transform.position.y;
+                }
+                groundY = sum / 4f;
+            }
+            var old = FindUnder(root, "Hatch_Collar");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var collar = new GameObject("Hatch_Collar").transform;
+            collar.SetParent(root, true);
+            var mat = wallForMaterial != null ? wallForMaterial.GetComponent<Renderer>()?.sharedMaterial : null;
+            if (mat == null) mat = WorldAssets.Get("M_HatchCollar", new Color(0.45f, 0.44f, 0.42f), 0.1f);
+
+            const float inner = 1.1f, outer = 2.0f, thick = 0.3f;   // shaft walls end 1.1 m out
+            Vector3 c = new Vector3(lid.center.x, groundY + 0.02f - thick * 0.5f, lid.center.z);
+            float w = outer - inner, mid = (outer + inner) * 0.5f;
+            WorldAssets.Box(collar, "Collar_N", c + new Vector3(0f, 0f, mid) - collar.position, new Vector3(outer * 2f, thick, w), mat);
+            WorldAssets.Box(collar, "Collar_S", c + new Vector3(0f, 0f, -mid) - collar.position, new Vector3(outer * 2f, thick, w), mat);
+            WorldAssets.Box(collar, "Collar_E", c + new Vector3(mid, 0f, 0f) - collar.position, new Vector3(w, thick, inner * 2f), mat);
+            WorldAssets.Box(collar, "Collar_W", c + new Vector3(-mid, 0f, 0f) - collar.position, new Vector3(w, thick, inner * 2f), mat);
+        }
+
+        // ------------------------------------------------------------------ pickups
+
+        struct Loot
+        {
+            public string marker, prompt; public float hold; public (string item, int n)[] items;
+            public Loot(string marker, string prompt, float hold, params (string, int)[] items)
+            { this.marker = marker; this.prompt = prompt; this.hold = hold; this.items = items; }
+        }
+
+        static readonly Loot[] StoryLoot =
+        {
+            new Loot("Pickup_RustySword", "", 0f, ("RustySword", 1)),
+            new Loot("Pickup_Crowbar_T1", "", 0f, ("Crowbar", 1)),
+            new Loot("Pickup_GrapplingHook_Y65", "", 0f, ("GrapplingHook", 1)),
+            new Loot("Pickup_Binoculars", "", 0f, ("Binoculars", 1)),
+            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", 0f, ("MakeshiftBow", 1), ("Arrow", 5)),
+            new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", 1f, ("ScrapMetal", 5), ("Wire", 15)),
+            new Loot("Loot_2Batteries_Tape_Wires", "Search the shelf", 1f, ("Battery", 2), ("Tape", 1), ("Wire", 5)),
+            new Loot("Crate_10_Batteries", "Open the battery crate", 1f, ("Battery", 10)),
+            new Loot("Prop_WallClock_2Batteries", "Take the clock's batteries", 1f, ("Battery", 2)),
+        };
+
+        static void AddPickups(List<string> report)
+        {
+            int n = 0;
+            var missing = new List<string>();
+            foreach (var l in StoryLoot)
+            {
+                var m = Find(l.marker);
+                if (m == null) { missing.Add(l.marker); continue; }
+                // A collider to aim at: the marker's own model if it has one, else a small stand-in.
+                var target = ColliderTarget(m, l.marker.StartsWith("Pickup_") ? Placeholder.Tool : Placeholder.Box);
+                MakePickup(target, l.items, l.prompt, l.hold);
+                n++;
+            }
+            report.Add($"{n} story pickups" + (missing.Count > 0 ? " (missing: " + string.Join(", ", missing) + ")" : ""));
+        }
+
+        static readonly (string, int)[][] CrateMixes =
+        {
+            new[] { ("Wood", 2), ("ScrapMetal", 1) },
+            new[] { ("Wire", 3), ("Tape", 1) },
+            new[] { ("Battery", 1), ("CanOfFood", 1) },
+            new[] { ("Bandage", 1), ("Arrow", 3) },
+            new[] { ("ScrapMetal", 2), ("Cardboard", 2) },
+        };
+
+        static void AddLootCrates(List<string> report)
+        {
+            var group = Find("OrganizerLootBoxes_CrowbarT2");
+            if (group == null) { report.Add("no organizer loot boxes"); return; }
+            int i = 0;
+            foreach (Transform box in group)
+            {
+                if (!box.name.StartsWith("OrganizerLootBox")) continue;
+                var target = LootChild(box);
+                if (target == null) continue;
+                MakePickup(target, CrateMixes[i % CrateMixes.Length], "Search crate", 1.2f);
+                i++;
+            }
+            report.Add($"{i} searchable crates");
+        }
+
+        /// <summary>
+        /// A child collider slightly bigger than the crate carries the Pickup, so the crate stays
+        /// in the world (and can't be looted again) after the loot child hides itself.
+        /// </summary>
+        static GameObject LootChild(Transform box)
+        {
+            var old = box.Find("Loot");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var b = Bounds(box);
+            if (b.size == Vector3.zero) return null;
+            var go = new GameObject("Loot");
+            go.transform.SetParent(box, false);
+            go.transform.position = b.center;
+            go.transform.rotation = Quaternion.identity;
+            var lossy = box.lossyScale;
+            go.transform.localScale = new Vector3(1f / Mathf.Max(0.001f, lossy.x), 1f / Mathf.Max(0.001f, lossy.y), 1f / Mathf.Max(0.001f, lossy.z));
+            go.transform.rotation = Quaternion.identity;
+            var col = go.AddComponent<BoxCollider>();
+            col.size = b.size + Vector3.one * 0.06f;
+            return go;
+        }
+
+        static void MakePickup(GameObject go, (string item, int n)[] items, string prompt, float hold)
+        {
+            var p = GetOrAdd<Pickup>(go);
+            var so = new SerializedObject(p);
+            var list = so.FindProperty("items");
+            list.arraySize = 0;
+            foreach (var (name, n) in items)
+            {
+                var def = Item(name);
+                if (def == null) continue;
+                list.arraySize++;
+                var e = list.GetArrayElementAtIndex(list.arraySize - 1);
+                e.FindPropertyRelative("item").objectReferenceValue = def;
+                e.FindPropertyRelative("amount").intValue = n;
+            }
+            so.FindProperty("customPrompt").stringValue = prompt ?? "";
+            so.FindProperty("holdDuration").floatValue = hold;
+            so.FindProperty("afterPickup").enumValueIndex = 0; // hide
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // ------------------------------------------------------------------ story interactions
+
+        static void AddStoryInteractions(List<string> report)
+        {
+            int n = 0;
+            var radio = Find("Prop_WarRadio");
+            if (radio != null)
+            {
+                MakeInteractable(radio.gameObject, "Use radio", 0f,
+                    new[] { "Static... nothing but static.", "Maybe there's an antenna up top I can fix." }, "act1_radio_tested");
+                n++;
+            }
+
+            var prompts = new Dictionary<string, string>
+            {
+                { "Interact_AntennaJunction", "Repair antenna junction" },
+                { "Interact_DisassembleGlass", "Take apart the glass box" },
+                { "Interact_CableConnector", "Connect cable" },
+            };
+            foreach (var kv in prompts)
+            {
+                var m = Find(kv.Key);
+                if (m == null) continue;
+                var zm = m.GetComponent<ZoneMarker>();
+                var sc = GetOrAdd<SphereCollider>(m.gameObject);
+                sc.radius = 0.45f;
+                string note = zm != null && !string.IsNullOrEmpty(zm.notes) ? zm.notes : kv.Value;
+                MakeInteractable(m.gameObject, kv.Value, 1f, new[] { note }, kv.Key.Replace("Interact_", "").ToLowerInvariant() + "_done");
+                n++;
+            }
+            report.Add($"{n} story interactions");
+        }
+
+        static void MakeInteractable(GameObject go, string prompt, float hold, string[] lines, string flag)
+        {
+            var it = GetOrAdd<Interactable>(go);
+            var so = new SerializedObject(it);
+            so.FindProperty("prompt").stringValue = prompt;
+            so.FindProperty("holdDuration").floatValue = hold;
+            so.FindProperty("oneShot").boolValue = true;
+            var say = so.FindProperty("sayLines");
+            say.arraySize = lines.Length;
+            for (int i = 0; i < lines.Length; i++) say.GetArrayElementAtIndex(i).stringValue = lines[i];
+            so.FindProperty("setsFlag").stringValue = flag;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // ------------------------------------------------------------------ teleports
+
+        static void AddTeleports(GameObject player, List<string> report)
+        {
+            var tools = player.GetComponent<PlayerDevTools>();
+            var list = new List<PlayerDevTools.Destination>();
+            void Add(string label, Vector3? at, float yaw = 0f)
+            {
+                if (at.HasValue) list.Add(new PlayerDevTools.Destination { label = label, position = at.Value, yaw = yaw });
+            }
+            Vector3? Marker(string name, float from = 60f)
+            {
+                var t = Find(name);
+                return t == null ? (Vector3?)null : Ground(t.position, from, from + 80f);
+            }
+
+            Add("Starting bunker", player.transform.position, player.transform.eulerAngles.y);
+            Add("Cliff edge (Act I reveal)", Marker("Zone_CliffEdge_ActI_Reveal"), 270f);
+            Add("Abandoned town", Marker("Zone02_AbandonedTown"));
+            Add("Woods camp", Marker("Camp_ActII"));
+            var cave = Find("Zone04_CavernSystem");
+            Add("Cave", cave != null ? Ground(cave.position, 2f, 12f) : (Vector3?)null);
+            Add("Rock shelter and dock", Marker("FastTravel_Campsite2", 3f));
+            var landing = Find("BoatLanding_MountainShore");
+            if (landing != null)
+            {
+                var toPeak = new Vector3(175f - landing.position.x, 0f, 95f - landing.position.z);
+                Add("Mountain boat landing", Ground(landing.position, 3f, 10f), Quaternion.LookRotation(toPeak).eulerAngles.y);
+            }
+            Add("Climb wall (front face)", ClimbWallFoot("ClimbWall_West_1", out float wallYaw), wallYaw);
+            Add("Summit: church and bunker", Marker("FastTravel_Campsite3", 3f));
+            Add("Housing area", Marker("Zone07_UnexploredHousing"));
+            var port = Find("Zone08_AbandonedPort");
+            Add("Island 2: port", port != null ? Ground(port.position, 60f, 140f) : Marker("Spawn_AlphaWolf_Pack"));
+
+            var so = new SerializedObject(tools);
+            var prop = so.FindProperty("destinations");
+            prop.arraySize = list.Count;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var e = prop.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("label").stringValue = list[i].label;
+                e.FindPropertyRelative("position").vector3Value = list[i].position;
+                e.FindPropertyRelative("yaw").floatValue = list[i].yaw;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            report.Add($"{list.Count} teleports");
+        }
+
+        /// <summary>Ground at the foot of a climb wall, facing its first ledge.</summary>
+        static Vector3? ClimbWallFoot(string wallName, out float yaw)
+        {
+            yaw = 0f;
+            var wall = Find(wallName);
+            var ledges = wall != null ? FindUnder(wall, "Ledges") : null;
+            if (ledges == null || ledges.childCount == 0) return null;
+            var first = ledges.GetChild(0);
+            var f = first.forward; f.y = 0f; f.Normalize();
+            yaw = Quaternion.LookRotation(-f).eulerAngles.y;
+            return Ground(first.position + f * 1.3f, 0.5f, 6f);
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        enum Placeholder { Tool, Box }
+
+        static GameObject ColliderTarget(Transform marker, Placeholder kind)
+        {
+            if (marker.GetComponentInChildren<Collider>() is Collider existing && existing != null && !existing.isTrigger)
+                return marker.gameObject;
+
+            var r = marker.GetComponentInChildren<Renderer>();
+            if (r != null)
+            {
+                // The marker holds a model (the bow): give it a collider around the model.
+                var b = r.bounds;
+                var holder = new GameObject("PickupCollider");
+                holder.transform.SetParent(marker, false);
+                holder.transform.position = b.center;
+                var bc = holder.AddComponent<BoxCollider>();
+                bc.size = Vector3.Max(b.size, Vector3.one * 0.25f);
+                return marker.gameObject;
+            }
+
+            // No model yet: a grey-box stand-in on the ground so it can be seen and picked up.
+            var old = marker.Find("Placeholder");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "Placeholder";
+            go.transform.SetParent(marker, false);
+            Vector3 size = kind == Placeholder.Tool ? new Vector3(0.9f, 0.08f, 0.15f) : new Vector3(0.5f, 0.35f, 0.4f);
+            go.transform.localScale = size;
+            go.transform.rotation = Quaternion.Euler(0f, marker.name.Length * 37f % 180f, 0f);
+            Vector3 ground = Ground(marker.position, 1.0f, 4f);
+            go.transform.position = ground + Vector3.up * (size.y * 0.5f);
+            go.GetComponent<Renderer>().sharedMaterial = kind == Placeholder.Tool
+                ? WorldAssets.Get("M_Placeholder_Tool", new Color(0.55f, 0.5f, 0.42f), 0.35f, 0.6f)
+                : WorldAssets.Get("M_Placeholder_Box", new Color(0.42f, 0.36f, 0.26f), 0.1f);
+            return marker.gameObject;
+        }
+
+        static Vector3 Ground(Vector3 p, float above, float depth)
+        {
+            var hits = Physics.RaycastAll(p + Vector3.up * above, Vector3.down, above + depth, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            Vector3 point = p;
+            foreach (var h in hits)
+            {
+                if (h.collider.name == "Placeholder" || h.collider.name == "PickupCollider" || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (h.distance < best) { best = h.distance; point = h.point; }
+            }
+            return point;
+        }
+
+        static Bounds Bounds(Transform t)
+        {
+            var rs = t.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return new Bounds(t.position, Vector3.zero);
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        // Unity's fake-null components don't work with ??, so look up and add explicitly.
+        static T GetOrAdd<T>(GameObject go) where T : Component
+        {
+            var c = go.GetComponent<T>();
+            return c != null ? c : go.AddComponent<T>();
+        }
+
+        static ItemDefinition Item(string name) => AssetDatabase.LoadAssetAtPath<ItemDefinition>(ItemFolder + name + ".asset");
+
+        static Transform Find(string name)
+        {
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
+                if (t.name == name) return t;
+            return null;
+        }
+
+        static Transform FindUnder(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+    }
+}

@@ -105,8 +105,22 @@ namespace Subject22.World
             if (boatBox != null)
             {
                 var boat = PrefabDressing.Place(boatBox.transform.parent, PrefabDressing.FgProp("Prop_Boat_A"),
-                    new Vector3(boatBox.transform.position.x, WorldLayout.GreatLakeWaterY - 0.35f, boatBox.transform.position.z), boatBox.transform.eulerAngles.y, null);
-                if (boat != null) { boat.name = "Model_Boat"; boatBox.SetActive(false); }
+                    new Vector3(boatBox.transform.position.x + 5f, WorldLayout.GreatLakeWaterY - 0.35f, boatBox.transform.position.z), 0f, null);
+                if (boat != null)
+                {
+                    boat.name = "Model_Boat";
+                    boatBox.SetActive(false);
+                    // The 11 m pack boat must lie alongside the dock, not across it (it blocked the deck):
+                    // turn its long side parallel to the deck and moor it just off the deck's south edge.
+                    var bb = PrefabDressing.Bounds(boat);
+                    if (bb.size.z > bb.size.x) { boat.transform.Rotate(0f, 90f, 0f, Space.World); bb = PrefabDressing.Bounds(boat); }
+                    var deck = GameObject.Find("Dock_Deck");
+                    if (deck != null)
+                    {
+                        var db = deck.GetComponent<Collider>().bounds;
+                        boat.transform.position += new Vector3(0f, 0f, db.min.z - 0.3f - bb.max.z);
+                    }
+                }
             }
 
             // Antenna for the Act II repair, next to the starting bunker hatch.
@@ -390,6 +404,10 @@ namespace Subject22.World
             // Dock on the lake's west shore with the boat + lantern (Act IV).
             float waterY = WorldLayout.GreatLakeWaterY;
             var dockStart = new Vector3(4f, 0f, 104f);
+            // Start the deck where the ~40 degree bank comes down to deck height, so the dock isn't
+            // buried in the rock-shelter slope and the player can walk down onto it.
+            for (int s = 0; s < 80 && G(dockStart.x, dockStart.z) > waterY + 0.6f; s++) dockStart.x += 0.5f;
+            dockStart.x -= 1f;
             var dock = Group(root, "Dock_Boat_Lantern", new Vector3(dockStart.x, waterY, dockStart.z));
             Box(dock, "Dock_Deck", new Vector3(dockStart.x + 6f, waterY + 0.6f, dockStart.z), new Vector3(14f, 0.25f, 2.6f), _wood);
             for (int i = 0; i < 4; i++)

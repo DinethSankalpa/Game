@@ -1,0 +1,236 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Subject22.Player
+{
+    /// <summary>
+    /// First-person movement for Subject 22 (GDD 3.1): WASD move, mouse look, Left Shift sprint,
+    /// Space jump, C crouch. Sprinting and jumping cost stamina. Falling off an edge puts the
+    /// player back on the last stable ground (GDD 3.2 "Falls").
+    /// Reads Keyboard/Mouse directly because the project uses the Input System only.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(PlayerStamina))]
+    public class FirstPersonController : MonoBehaviour
+    {
+        [Header("References")]
+        [Tooltip("The camera transform, a child of this object. Found automatically if left empty.")]
+        [SerializeField] Transform cameraRoot;
+
+        [Header("Look")]
+        [Tooltip("Degrees of rotation per pixel of mouse movement.")]
+        [SerializeField] float mouseSensitivity = 0.1f;
+        [SerializeField] float maxPitch = 85f;
+
+        [Header("Speeds (m/s)")]
+        [SerializeField] float walkSpeed = 4f;
+        [SerializeField] float sprintSpeed = 7f;
+        [SerializeField] float crouchSpeed = 2f;
+        [Tooltip("How fast the player reaches the target speed. Higher feels snappier.")]
+        [SerializeField] float acceleration = 12f;
+
+        [Header("Jump & gravity")]
+        [SerializeField] float jumpHeight = 1.1f;
+        [SerializeField] float gravity = -20f;
+
+        [Header("Crouch")]
+        [SerializeField] float standingHeight = 1.8f;
+        [SerializeField] float crouchHeight = 1.0f;
+        [Tooltip("Camera height above the feet, as a fraction of the capsule height.")]
+        [SerializeField] float eyeHeightRatio = 0.9f;
+        [SerializeField] float crouchTransitionSpeed = 10f;
+        [Tooltip("Off: tap C to toggle crouch. On: hold C to stay crouched.")]
+        [SerializeField] bool holdToCrouch;
+
+        [Header("Stamina costs")]
+        [SerializeField] float sprintDrainPerSecond = 20f;
+        [SerializeField] float jumpCost = 10f;
+
+        [Header("Fall recovery")]
+        [Tooltip("Falling this far below the last stable ground puts the player back on it.")]
+        [SerializeField] float fallRecoveryDrop = 20f;
+        [Tooltip("Ground counts as stable only if the ground is also found this far out in four directions.")]
+        [SerializeField] float stableGroundProbe = 0.6f;
+        [SerializeField] LayerMask groundMask = ~0;
+
+        [Header("Keys (GDD 3.1)")]
+        [SerializeField] Key sprintKey = Key.LeftShift;
+        [SerializeField] Key jumpKey = Key.Space;
+        [SerializeField] Key crouchKey = Key.C;
+
+        CharacterController _cc;
+        PlayerStamina _stamina;
+        Vector3 _horizontalVelocity;
+        float _verticalVelocity;
+        float _pitch;
+        bool _crouching;
+        Vector3 _lastStablePosition;
+        float _nextStableCheck;
+
+        /// <summary>Set false to block sprinting, e.g. while carrying the spare lens (GDD 3.1).</summary>
+        public bool SprintAllowed { get; set; } = true;
+        /// <summary>Set false during cutscenes, menus and the Morse minigame.</summary>
+        public bool InputEnabled { get; set; } = true;
+        public bool IsSprinting { get; private set; }
+        public bool IsCrouching => _crouching;
+        public bool IsGrounded => _cc.isGrounded;
+        /// <summary>
+        /// Set true while another component moves the player (vault, ledge climb, ladder, swim).
+        /// Mouse look keeps working; walking, gravity, crouch and fall recovery pause.
+        /// </summary>
+        public bool MovementSuspended { get; set; }
+        /// <summary>The last spot with solid ground all around, used to put the player back after a fall.</summary>
+        public Vector3 LastStablePosition => _lastStablePosition;
+        public Vector3 Velocity => _horizontalVelocity + Vector3.up * _verticalVelocity;
+        public float StandingHeight => standingHeight;
+
+        /// <summary>Stop all momentum, e.g. when handing back control after a climb.</summary>
+        public void ClearVelocity()
+        {
+            _horizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+        }
+
+        void Awake()
+        {
+            _cc = GetComponent<CharacterController>();
+            _stamina = GetComponent<PlayerStamina>();
+            if (cameraRoot == null)
+            {
+                var cam = GetComponentInChildren<Camera>();
+                if (cam != null) cameraRoot = cam.transform;
+            }
+            _cc.height = standingHeight;
+            _cc.center = new Vector3(0f, standingHeight * 0.5f, 0f);
+            _lastStablePosition = transform.position;
+        }
+
+        void OnEnable() => LockCursor(true);
+        void OnDisable() => LockCursor(false);
+
+        void Update()
+        {
+            var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
+            bool canRead = InputEnabled && keyboard != null && mouse != null;
+
+            if (canRead) HandleCursor(keyboard, mouse);
+            bool lookActive = canRead && Cursor.lockState == CursorLockMode.Locked;
+
+            if (lookActive) Look(mouse.delta.ReadValue());
+            if (MovementSuspended) return;
+            UpdateCrouch(canRead && keyboard[crouchKey].wasPressedThisFrame, canRead && keyboard[crouchKey].isPressed);
+            Move(canRead ? ReadMoveInput(keyboard) : Vector2.zero,
+                 canRead && keyboard[sprintKey].isPressed,
+                 canRead && keyboard[jumpKey].wasPressedThisFrame);
+            TrackStableGround();
+        }
+
+        /// <summary>Move the player instantly, e.g. for fast travel or cutscene hand-off.</summary>
+        public void Teleport(Vector3 position, float? yaw = null)
+        {
+            _cc.enabled = false;
+            transform.position = position;
+            if (yaw.HasValue) transform.rotation = Quaternion.Euler(0f, yaw.Value, 0f);
+            _cc.enabled = true;
+            _horizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+            _lastStablePosition = position;
+        }
+
+        static Vector2 ReadMoveInput(Keyboard k)
+        {
+            var v = new Vector2(
+                (k[Key.D].isPressed ? 1f : 0f) - (k[Key.A].isPressed ? 1f : 0f),
+                (k[Key.W].isPressed ? 1f : 0f) - (k[Key.S].isPressed ? 1f : 0f));
+            return v.sqrMagnitude > 1f ? v.normalized : v;
+        }
+
+        void HandleCursor(Keyboard keyboard, Mouse mouse)
+        {
+            if (keyboard[Key.Escape].wasPressedThisFrame) LockCursor(false);
+            else if (Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame) LockCursor(true);
+        }
+
+        static void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        void Look(Vector2 mouseDelta)
+        {
+            transform.Rotate(0f, mouseDelta.x * mouseSensitivity, 0f, Space.Self);
+            _pitch = Mathf.Clamp(_pitch - mouseDelta.y * mouseSensitivity, -maxPitch, maxPitch);
+            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        void Move(Vector2 input, bool sprintHeld, bool jumpPressed)
+        {
+            bool grounded = _cc.isGrounded;
+            bool moving = input.sqrMagnitude > 0.01f;
+
+            IsSprinting = sprintHeld && moving && input.y > 0f && grounded && !_crouching
+                          && SprintAllowed && !_stamina.IsExhausted && _stamina.Current > 0f;
+            if (IsSprinting) _stamina.Drain(sprintDrainPerSecond * Time.deltaTime);
+
+            float targetSpeed = _crouching ? crouchSpeed : IsSprinting ? sprintSpeed : walkSpeed;
+            Vector3 wish = (transform.right * input.x + transform.forward * input.y) * targetSpeed;
+            // Less control in the air so jumps keep their arc.
+            float accel = grounded ? acceleration : acceleration * 0.3f;
+            _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, wish, accel * targetSpeed * Time.deltaTime);
+
+            if (grounded && _verticalVelocity < 0f) _verticalVelocity = -2f; // keeps the controller snapped to slopes
+            if (jumpPressed && grounded && !_crouching && _stamina.TrySpend(jumpCost))
+                _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            _verticalVelocity += gravity * Time.deltaTime;
+
+            _cc.Move((_horizontalVelocity + Vector3.up * _verticalVelocity) * Time.deltaTime);
+        }
+
+        void UpdateCrouch(bool pressedThisFrame, bool held)
+        {
+            bool wantCrouch = holdToCrouch ? held : (pressedThisFrame ? !_crouching : _crouching);
+            if (!wantCrouch && _crouching && !HasHeadroom()) wantCrouch = true; // can't stand up under a low ceiling
+            _crouching = wantCrouch;
+
+            float targetHeight = _crouching ? crouchHeight : standingHeight;
+            float h = Mathf.MoveTowards(_cc.height, targetHeight, crouchTransitionSpeed * Time.deltaTime);
+            _cc.height = h;
+            _cc.center = new Vector3(0f, h * 0.5f, 0f);
+            if (cameraRoot != null)
+            {
+                var p = cameraRoot.localPosition;
+                p.y = Mathf.Lerp(p.y, h * eyeHeightRatio, crouchTransitionSpeed * Time.deltaTime);
+                cameraRoot.localPosition = p;
+            }
+        }
+
+        bool HasHeadroom()
+        {
+            // Cast up from the current head. A cast that starts inside the player's own capsule ignores it.
+            float r = _cc.radius * 0.9f;
+            Vector3 head = transform.position + Vector3.up * (_cc.height - r);
+            float distance = standingHeight - _cc.height + 0.05f;
+            return distance <= 0f || !Physics.SphereCast(head, r, Vector3.up, out _, distance, groundMask, QueryTriggerInteraction.Ignore);
+        }
+
+        void TrackStableGround()
+        {
+            if (transform.position.y < _lastStablePosition.y - fallRecoveryDrop)
+            {
+                Teleport(_lastStablePosition);
+                return;
+            }
+            if (!_cc.isGrounded || Time.time < _nextStableCheck) return;
+            _nextStableCheck = Time.time + 0.25f;
+
+            Vector3 origin = transform.position + Vector3.up * 0.5f;
+            Vector3[] offsets = { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+            foreach (var o in offsets)
+                if (!Physics.Raycast(origin + o * stableGroundProbe, Vector3.down, 1.5f, groundMask, QueryTriggerInteraction.Ignore))
+                    return; // near an edge: don't save this spot
+            _lastStablePosition = transform.position;
+        }
+    }
+}
