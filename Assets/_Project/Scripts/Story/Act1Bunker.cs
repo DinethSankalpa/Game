@@ -49,6 +49,8 @@ namespace Subject22.Story
             _player = FindAnyObjectByType<FirstPersonController>();
             if (_player == null) { Debug.LogWarning("Act I: no Player in the scene.", this); enabled = false; return; }
             _hud = _player.GetComponent<PlayerDebugHUD>();
+            if (!_player.TryGetComponent<Survivor>(out var survivor)) survivor = _player.gameObject.AddComponent<Survivor>();
+            survivor.Respawn = bedSpawn;
 
             if (food != null) food.OnPickedUp.AddListener(OnAteFood);
             if (ladder != null) ladder.OnInteract.AddListener(ClimbLadder);

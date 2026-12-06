@@ -1,0 +1,89 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Subject22.Items;
+using Subject22.UI;
+
+namespace Subject22.Player
+{
+    [RequireComponent(typeof(Inventory),typeof(PlayerStamina),typeof(FirstPersonController))]
+    public sealed class Survivor : MonoBehaviour
+    {
+        public int Level { get; private set; } = 1;
+        public float Max => 80 + 20 * Level;
+        public float Health { get; private set; } = 100;
+        public bool Recovering { get; private set; }
+        public Transform Respawn { get; set; }
+        public event System.Action Recovered;
+        Inventory bag;
+        FirstPersonController motor;
+        PlayerStamina stamina;
+        float hitUntil;
+
+        void Awake()
+        {
+            bag=GetComponent<Inventory>();
+            motor=GetComponent<FirstPersonController>();
+            stamina=GetComponent<PlayerStamina>();
+            bag.Consumed+=Heal;
+        }
+        void OnDestroy(){ if(bag)bag.Consumed-=Heal; }
+        void Heal(ItemDefinition item) => Health=Mathf.Min(Max,Health+item.HealthRestore);
+        public void SetLevel(int level,float hp=float.PositiveInfinity)
+        {
+            Level=Mathf.Clamp(level,1,3);
+            Health=Mathf.Clamp(hp,1,Max);
+            stamina.SetMax(Max,true);
+        }
+        public void Damage(float loss)
+        {
+            if(loss<=0 || Recovering || !motor.InputEnabled)return;
+            Health=Mathf.Max(0,Health-loss);
+            hitUntil=Time.time+.3f;
+            if(Health>0)return;
+            Recovering=true;
+            motor.InputEnabled=false;
+            ScreenUI.FadeThrough(Color.black,.35f,()=>{
+                if(Respawn)motor.Teleport(Respawn.position,Respawn.eulerAngles.y);
+                SetLevel(Level);
+                motor.InputEnabled=true;
+                Recovering=false;
+                Recovered?.Invoke();
+                ScreenUI.Hint("You woke up in the shelter. Your supplies are safe.");
+            },.5f,.65f);
+        }
+        void Update()
+        {
+            var kb=Keyboard.current;
+            if(!motor.InputEnabled || kb==null || Cursor.lockState!=CursorLockMode.Locked)return;
+            if(kb.hKey.wasPressedThisFrame)Use(ItemCategory.Medical);
+            if(kb.fKey.wasPressedThisFrame)Use(ItemCategory.Food);
+        }
+        void Use(ItemCategory category)
+        {
+            if(Health>=Max && (category==ItemCategory.Medical || stamina.Current>=stamina.Max)){
+                ScreenUI.Hint("Already at full strength.",2);return;
+            }
+            ItemDefinition chosen=null;
+            foreach(var pair in bag.Items)if(pair.Key.Category==category){chosen=pair.Key;break;}
+            if(!chosen || !bag.TryConsume(chosen))ScreenUI.Hint(category==ItemCategory.Medical?"No bandages left.":"No rations left.",2);
+        }
+        void OnGUI()
+        {
+            if(Time.time<hitUntil){
+                var color=GUI.color;
+                GUI.color=new Color(.85f,.12f,.07f,.2f);
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+                GUI.color=color;
+            }
+            if(Keyboard.current==null || !Keyboard.current.tabKey.isPressed)return;
+            var rect=new Rect(16,112,246,Mathf.Min(76+bag.Items.Count*23,Screen.height-120));
+            GUI.Box(rect,"FIELD PACK     /     LEVEL "+Level);
+            float y=rect.y+28;
+            foreach(var pair in bag.Items){
+                GUI.Label(new Rect(30,y,212,23),pair.Key.DisplayName+"   × "+pair.Value);
+                y+=23;
+            }
+            GUI.Label(new Rect(30,y+5,220,24),"H  Bandage      F  Eat");
+        }
+    }
+}
