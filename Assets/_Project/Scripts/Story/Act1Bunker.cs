@@ -51,6 +51,8 @@ namespace Subject22.Story
             _hud = _player.GetComponent<PlayerDebugHUD>();
             if (!_player.TryGetComponent<Survivor>(out var survivor)) survivor = _player.gameObject.AddComponent<Survivor>();
             survivor.Respawn = bedSpawn;
+            if (startPlayerInBunker && food && ladder && hatch && exteriorHatch)
+                _player.gameObject.AddComponent<ActJourney>().Init(food, ladder.transform, hatch.transform, exteriorHatch.transform);
 
             if (food != null) food.OnPickedUp.AddListener(OnAteFood);
             if (ladder != null) ladder.OnInteract.AddListener(ClimbLadder);
@@ -111,6 +113,7 @@ namespace Subject22.Story
             ScreenUI.FadeThrough(colour, outSeconds, () =>
             {
                 _player.Teleport(target.position, target.eulerAngles.y);
+                if (_player.TryGetComponent<ActJourney>(out var journey)) journey.Inside = target != surfaceExit;
                 _player.InputEnabled = true;
             }, hold, inSeconds);
         }
