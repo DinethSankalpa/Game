@@ -68,7 +68,7 @@ All commits are on `feature/player-and-blockout`, oldest first.
 | 12-06 | `6990e93` → `d8541a7` | Islands 2 and 3: builders, hilly terrains dressed like Island 1, the bridge, pools, and the paint-saving fix |
 | 12-06 | `8781db7` | [AGENTS.md](AGENTS.md) team rules and the pull request template |
 | 12-06 | `world-cave-bunkers-props` (PR #2) | Generated world from the PDFs: terrain, moated mountain, cave, bunkers, landmarks, creatures, sky. Playable player with vault, ledge climbing, ladders and swimming. See [AGENT.md](AGENT.md) and [BUGS_AND_TODO.md](BUGS_AND_TODO.md) |
-| 12-06 | `fix/climb-camera-clip` | B8: the camera no longer goes inside the rock while hanging or climbing over the top of a climb wall. B22: shadows were pure black because the scene's sky-light file was missing; added Generate Sky Lighting and committed the result. B11: the F6 cave teleport now stands you outside the cave entrance. B7 can't be reproduced any more |
+| 12-06 | `fix/climb-camera-clip` | B8: the camera no longer goes inside the rock while hanging or climbing over the top of a climb wall. B22: shadows were pure black because the scene's sky-light file was missing; added Generate Sky Lighting and committed the result. B11: the F6 cave teleport now stands you outside the cave entrance. B7 can't be reproduced any more. B9: prone (Z) to crawl through the low cave gap |
 
 ## 3. Getting the project to open and run
 
@@ -132,7 +132,8 @@ yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
 | Mouse | Look |
 | Left Shift | Sprint (uses stamina) |
 | Space | Jump (costs stamina) |
-| C | Crouch on/off |
+| C | Crouch on/off (while prone: get up into a crouch) |
+| Z | Lie down (prone) / get up. Crawl with WASD |
 | E / hold E | Interact (see section 6) |
 | Esc | Unlock the mouse cursor |
 | Left click | Lock the cursor again |
@@ -141,10 +142,10 @@ yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
 
 | Setting | Value |
 |---|---|
-| Walk / sprint / crouch speed | 4 / 7 / 2 m/s |
+| Walk / sprint / crouch / crawl speed | 4 / 7 / 2 / 1 m/s |
 | Jump height | 1.1 m |
 | Gravity | −20 |
-| Standing / crouching height | 1.8 m / 1.0 m |
+| Standing / crouching / prone height | 1.8 m / 1.0 m / 0.6 m (prone radius 0.28 m) |
 | Sprint stamina drain | 8 per second (about 12 s of sprinting from full) |
 | Jump stamina cost | 5 |
 | Stamina regen | 20 per second, after 1 s without spending (full in 5 s) |
@@ -154,6 +155,8 @@ yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
 ### Behaviour
 - Uses a **CharacterController**.
 - **Crouch** checks for headroom before standing up, so you can't stand inside a low tunnel.
+- **Prone** (B9): getting up checks headroom too: stand if it fits, else crouch, else stay down.
+  No sprint, jump, ladders, ledges or vaults while prone; deep water stands you up to swim.
 - **Fall recovery:** if the player falls more than **20 m** (off a cliff or the bridge), they
   return to the last stable ground. "Stable" is checked with four probe rays around the feet.
 - Public API used by other systems: `InputEnabled`, `SprintAllowed`, `IsSprinting`,

@@ -169,12 +169,17 @@ namespace Subject22.Player
 
             if (WaterVolume.TryGetSurface(feet + Vector3.up * 0.1f, out float surface) && feet.y < surface - swimStartDepth)
             {
+                _fpc.StandUpNow();   // swimming always uses the full-size body
                 BeginSwim();
                 return;
             }
 
+            // Lying down (B9): no ladders, ledges or vaults until the player gets up (Z).
+            if (_fpc.IsProne) return;
+
             if ((mv.y > 0.1f || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder))
             {
+                _fpc.StandUpNow();
                 BeginLadder(ladder);
                 return;
             }
@@ -303,6 +308,7 @@ namespace Subject22.Player
 
         void BeginHang(Collider ledge, float lateral, float moveSeconds)
         {
+            _fpc.StandUpNow();   // a crouched grab hangs at full height
             _ledge = ledge;
             _lateral = lateral;
             LastAction = "grab " + ledge.name;

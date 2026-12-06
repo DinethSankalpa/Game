@@ -44,7 +44,7 @@ namespace Subject22.Player
                      stamina.IsExhausted ? new Color(0.85f, 0.3f, 0.2f) : new Color(0.95f, 0.8f, 0.25f));
             GUI.Label(new Rect(x, y + h + 4, 400, 20),
                       $"Stamina {stamina.Current:0}/{stamina.Max:0}" +
-                      (controller != null && controller.IsCrouching ? "   [crouched]" : "") +
+                      (controller != null && controller.IsCrouching ? "   [crouched]" : controller != null && controller.IsProne ? "   [prone]" : "") +
                       (Cursor.lockState != CursorLockMode.Locked ? "   (click to look around)" : ""));
 
             // Small centre dot so the player can aim at things.

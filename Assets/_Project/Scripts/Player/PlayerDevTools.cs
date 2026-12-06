@@ -97,7 +97,7 @@ namespace Subject22.Player
             var lines = new List<string>
             {
                 "CONTROLS",
-                "WASD move    Mouse look    Shift sprint    Space jump    C crouch",
+                "WASD move    Mouse look    Shift sprint    Space jump    C crouch    Z lie down / crawl",
                 "E interact (hold E for some things)    Esc free the mouse, click to look again",
                 "W + Space at a crate, car or low wall: vault over or climb onto it",
                 "Jump at a stone ledge on the mountain to grab it, then Space to climb ledge to ledge",
