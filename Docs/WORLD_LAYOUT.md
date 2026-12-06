@@ -6,7 +6,11 @@ Don't hand-move the generated objects; the next rebuild replaces them.
 
 ## Rebuilding
 
-Menu **Subject 22 > Build Main Island World**. This replaces `World_Root` (terrain, cave, bunkers,
+On a slow PC, use **Subject 22 > Build Steps** and run **1, 2, 3, 4, 5** in order, one at a time. Each step saves the scene.
+Step 1 clears `World_Root`, so always follow it with steps 2–5. Steps 2–5 can be re-run on their own
+(for example, only step 2 after editing the cave nodes).
+
+**Subject 22 > Build Main Island World (all steps)** does everything in one go. It replaces `World_Root` (terrain, cave, bunkers,
 grey-box buildings, islands 2 and 3, and the must-use props) and saves the scene.
 It keeps the sun, the Global Volume and the hand-made island 2 rock cone (`Underside_FloatingRockMesh_02`).
 
