@@ -68,6 +68,7 @@ All commits are on `feature/player-and-blockout`, oldest first.
 | 12-06 | `6990e93` → `d8541a7` | Islands 2 and 3: builders, hilly terrains dressed like Island 1, the bridge, pools, and the paint-saving fix |
 | 12-06 | `8781db7` | [AGENTS.md](AGENTS.md) team rules and the pull request template |
 | 12-06 | `world-cave-bunkers-props` (PR #2) | Generated world from the PDFs: terrain, moated mountain, cave, bunkers, landmarks, creatures, sky. Playable player with vault, ledge climbing, ladders and swimming. See [AGENT.md](AGENT.md) and [BUGS_AND_TODO.md](BUGS_AND_TODO.md) |
+| 12-06 | `fix/climb-camera-clip` | B8: the camera no longer goes inside the rock while hanging or climbing over the top of a climb wall. B22: shadows were pure black because the scene's sky-light file was missing; added Generate Sky Lighting and committed the result |
 
 ## 3. Getting the project to open and run
 
@@ -78,6 +79,7 @@ causes and fixes:
 |---|---|---|---|
 | Pink water | The **Simple Water Shader URP** (IgniteCoders) folder was missing even though Package Manager said "In Project" | Re-imported the pack from Package Manager | n/a (pack is gitignored) |
 | `Readme.asset` parse error | An apostrophe in the IgniteCoders readme broke the YAML | In `Assets/IgniteCoders/Simple Water Shader/Info/Readme.asset`, changed `There's` → `There''s` and `doesn't` → `doesn''t` | **No**: pack is gitignored, so every teammate must do this |
+| Surfaces in shadow are pure black (e.g. the F9 climb wall) | `SampleScene`'s generated sky-light file (`LightingData.asset`) was never committed, so the ambient light was zero | **Subject 22 → Generate Sky Lighting (fixes black shadows)**, then commit `Assets/Scenes/SampleScene/` | Yes |
 | CS0619 `GetInstanceID` errors in the WebGPU water package | Unity 6.6 made `GetInstanceID()` an error | Added `WaterHeightQuery.NewOwnerId()` (a simple counter). `WaterBuoyancy` and `WaterSprayPump` now use their own owner id instead | Yes (the package is in `Packages/`) |
 | Flooded Grounds: CS0104 `MinAttribute` is ambiguous | Unity now has its own `MinAttribute` | Added `using MinAttribute = UnityEngine.PostProcessing.MinAttribute;` to `PostProcessing/Editor/PropertyDrawers/MinDrawer.cs` | **No**: pack is gitignored |
 | Flooded Grounds: CS0619 `EndNameEditAction` | Removed in Unity 6.6 | In `PostProcessing/Editor/PostProcessingFactory.cs`, the "create profile" menu now makes the asset directly with `GenerateUniqueAssetPath` and `ProjectWindowUtil.ShowCreatedAsset` | **No**: pack is gitignored |
@@ -156,6 +158,11 @@ yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
   return to the last stable ground. "Stable" is checked with four probe rays around the feet.
 - Public API used by other systems: `InputEnabled`, `SprintAllowed`, `IsSprinting`,
   `IsCrouching`, `Teleport(position, yaw)`.
+- **Climbing camera (`PlayerTraversal`):** while hanging on a ledge, and while climbing over the
+  top, the camera is kept at least **0.25 m** from rock (`headClearance`). Where the rock leans
+  out, the hang point moves up to 0.6 m from the wall (`maxHangPushOut`), and the climb over
+  the top swings out and up past the rim before moving in (up to 1.2 m, `maxClimbOverPushOut`).
+  This fixes B8, where the camera passed through the rock lip at the top of the climb walls.
 
 ### Stamina (`PlayerStamina`)
 `Max`, `Current`, `Normalized`, `IsExhausted`, `TrySpend`, `Drain`, `Restore`, `SetMax`, and a
@@ -376,6 +383,7 @@ Both islands are generated terrains, built to look like Island 1:
 | Build Island 3 (Far Lighthouse) | Generates Island 3, the lighthouse, the ruins and trees |
 | Build Act I Bunker | Builds the bunker room and the Act I opening |
 | Add Interaction Test Objects | Places a test door, gate, crate and pickups |
+| Generate Sky Lighting (fixes black shadows) | Generates only the sky (ambient) light and default reflections for the open scene, with baked and real-time GI off (`Assets/_Project/Lighting/SkyOnly.lighting`). Takes seconds. Saves the scene; commit the scene and its lighting folder (e.g. `Assets/Scenes/SampleScene/`). Run again after changing the skybox |
 
 **After running any builder, save the scene (Ctrl+S)** before committing.
 
