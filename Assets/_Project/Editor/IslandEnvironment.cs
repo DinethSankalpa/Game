@@ -67,7 +67,7 @@ namespace Subject22.EditorTools
             if(old)Object.DestroyImmediate(old);
             world=Node(null,Root,Vector3.zero);
             LoadPalette();
-            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); AddUnderstory(); DressCourtyard();
+            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); CampGenerator(); AddUnderstory(); DressCourtyard();
             EditorSceneManager.MarkSceneDirty(world.gameObject.scene);
         }
         static void LoadPalette()
@@ -441,6 +441,29 @@ namespace Subject22.EditorTools
                 Tuft(p,.72f);
                 Part(cover,"Lichen stone",p+Vector3.left*.42f,V(.86f,.36f,.58f),rock,false,PrimitiveType.Sphere);
             }
+        }
+
+        internal static void CampGenerator()
+        {
+            world=GameObject.Find(Root).transform;
+            const string name="Generator (wire + Rusty Sword)";
+            if(world.Find(name))return;
+            LoadPalette();
+            var station=Site(name);
+            Part(station,"Raised plinth",V(0,-.24f,0),V(2.35f,.68f,1.65f),rock,true);
+            Part(station,"Engine housing",V(0,.68f,0),V(1.8f,1.08f,1.03f),rust,true);
+            Part(station,"Weather hood",V(0,1.27f,0),V(2.03f,.13f,1.24f),brass,true);
+            foreach(int side in new[]{-1,1}){
+                foreach(int end in new[]{-1,1})Part(station,"Frame",V(side*.93f,.7f,end*.54f),V(.09f,1.28f,.09f),iron);
+                Part(station,"Skid",V(0,.16f,side*.55f),V(2.2f,.14f,.14f),iron);
+            }
+            Part(station,"Radiator",V(-.37f,.7f,-.536f),V(.87f,.75f,.06f),dark);
+            for(int i=0;i<8;i++)Part(station,"Vent",V(-.37f,.39f+i*.089f,-.59f),V(.87f,.035f,.095f),slate);
+            Part(station,"Instrument panel",V(.47f,.71f,-.55f),V(.67f,.68f,.08f),iron);
+            for(int i=0;i<3;i++)Part(station,"Dial",V(.28f+i*.18f,.87f,-.61f),V(.14f,.035f,.14f),plaster,false,PrimitiveType.Cylinder).transform.localRotation=Quaternion.Euler(90,0,0);
+            Part(station,"Switch",V(.5f,.58f,-.63f),V(.23f,.11f,.08f),brass);
+            Part(station,"Exhaust",V(-.68f,1.61f,.3f),V(.15f,.37f,.15f),iron,false,PrimitiveType.Cylinder);
+            Part(station,"Rain cap",V(-.68f,1.99f,.3f),V(.24f,.06f,.24f),dark);
         }
 
         static void Wilderness()
