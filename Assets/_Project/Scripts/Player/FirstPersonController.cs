@@ -74,6 +74,22 @@ namespace Subject22.Player
         public bool IsSprinting { get; private set; }
         public bool IsCrouching => _crouching;
         public bool IsGrounded => _cc.isGrounded;
+        /// <summary>
+        /// Set true while another component moves the player (vault, ledge climb, ladder, swim).
+        /// Mouse look keeps working; walking, gravity, crouch and fall recovery pause.
+        /// </summary>
+        public bool MovementSuspended { get; set; }
+        /// <summary>The last spot with solid ground all around, used to put the player back after a fall.</summary>
+        public Vector3 LastStablePosition => _lastStablePosition;
+        public Vector3 Velocity => _horizontalVelocity + Vector3.up * _verticalVelocity;
+        public float StandingHeight => standingHeight;
+
+        /// <summary>Stop all momentum, e.g. when handing back control after a climb.</summary>
+        public void ClearVelocity()
+        {
+            _horizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+        }
 
         void Awake()
         {
@@ -102,6 +118,7 @@ namespace Subject22.Player
             bool lookActive = canRead && Cursor.lockState == CursorLockMode.Locked;
 
             if (lookActive) Look(mouse.delta.ReadValue());
+            if (MovementSuspended) return;
             UpdateCrouch(canRead && keyboard[crouchKey].wasPressedThisFrame, canRead && keyboard[crouchKey].isPressed);
             Move(canRead ? ReadMoveInput(keyboard) : Vector2.zero,
                  canRead && keyboard[sprintKey].isPressed,
