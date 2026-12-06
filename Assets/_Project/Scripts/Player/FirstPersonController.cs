@@ -147,12 +147,34 @@ namespace Subject22.Player
         {
             _stance = Stance.Standing;
             ApplySize(standingHeight, _standingRadius);
-            if (cameraRoot != null)
-            {
-                var p = cameraRoot.localPosition;
-                p.y = standingHeight * eyeHeightRatio;
-                cameraRoot.localPosition = p;
-            }
+            SetEyeHeight(standingHeight * eyeHeightRatio);
+        }
+
+        /// <summary>
+        /// Lie down at once, without the usual animation. Fly mode uses this so the flying body fits
+        /// through the same low gaps as crawling.
+        /// </summary>
+        public void LieDownNow()
+        {
+            _stance = Stance.Prone;
+            ApplySize(proneHeight, Mathf.Min(proneRadius, proneHeight * 0.5f));
+            SetEyeHeight(_cc.height * eyeHeightRatio);
+        }
+
+        /// <summary>Get up as far as there is room (stand, else crouch, else stay down), e.g. after landing from fly mode.</summary>
+        public void GetUpIfRoom()
+        {
+            if (_stance == Stance.Standing) return;
+            if (Fits(standingHeight, _standingRadius)) _stance = Stance.Standing;
+            else if (_stance == Stance.Prone && Fits(crouchHeight, _standingRadius)) _stance = Stance.Crouching;
+        }
+
+        void SetEyeHeight(float y)
+        {
+            if (cameraRoot == null) return;
+            var p = cameraRoot.localPosition;
+            p.y = y;
+            cameraRoot.localPosition = p;
         }
 
         /// <summary>Move the player instantly, e.g. for fast travel or cutscene hand-off.</summary>
