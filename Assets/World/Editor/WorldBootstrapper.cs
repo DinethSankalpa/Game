@@ -12,33 +12,78 @@ namespace Subject22.World
     /// </summary>
     public static class WorldBootstrapper
     {
-        private const string MenuPath = "Subject 22/Build Main Island World";
+        private const string MenuPath = "Subject 22/Build Main Island World (all steps)";
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 100)]
         public static void BuildFromMenu()
         {
             bool ok = EditorUtility.DisplayDialog(
-                "Rebuild Main Island",
-                "This replaces the current main-island terrain (Cube (1) and its children),\n" +
-                "the World_Root hierarchy, the bunker and the cave system.\n\n" +
-                "Island 2 and any assets outside those objects are left alone.",
+                "Rebuild whole world",
+                "Runs steps 1-5 in one go. On a slow PC use the Build Steps menu instead\n" +
+                "and run 1, 2, 3, 4, 5 one at a time (each saves the scene).",
                 "Rebuild", "Cancel");
             if (!ok) return;
             BuildMainIsland();
         }
 
+        [MenuItem("Subject 22/Build Steps/1 - Island terrain, underside, water, lighting", false, 1)]
+        public static void MenuStep1()
+        {
+            if (!EditorUtility.DisplayDialog("Step 1",
+                "Rebuilds island 1 terrain + rock underside + water.\n" +
+                "This clears World_Root, so run steps 2-5 afterwards.", "Run", "Cancel")) return;
+            Step1_Island(); Save("Step 1 done");
+        }
+
+        [MenuItem("Subject 22/Build Steps/2 - Starting bunker + cave", false, 2)]
+        public static void MenuStep2() { Step2_BunkerCave(); Save("Step 2 done"); }
+
+        [MenuItem("Subject 22/Build Steps/3 - Island 2, bridge, island 3", false, 3)]
+        public static void MenuStep3() { Step3_OuterIslands(); Save("Step 3 done"); }
+
+        [MenuItem("Subject 22/Build Steps/4 - Buildings (grey-box landmarks)", false, 4)]
+        public static void MenuStep4() { Step4_Landmarks(); Save("Step 4 done"); }
+
+        [MenuItem("Subject 22/Build Steps/5 - Must-use props", false, 5)]
+        public static void MenuStep5() { Step5_Props(); Save("Step 5 done"); }
+
         public static void BuildMainIsland()
         {
-            var scene = SceneManager.GetActiveScene();
+            Step1_Island();
+            Step2_BunkerCave();
+            Step3_OuterIslands();
+            Step4_Landmarks();
+            Step5_Props();
+            Save("Main island rebuilt");
+        }
 
-            // ---- remove the previous island ------------------------------
+        private static void Save(string msg)
+        {
+            var scene = SceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[World] " + msg + " - scene saved.");
+        }
+
+        private static Transform Island1 => GameObject.Find("World_Root/ISLAND_01_MAIN")?.transform;
+        private static Transform Zones => GameObject.Find("World_Root/ISLAND_01_MAIN/Zones")?.transform;
+        private static Terrain Terrain1 => GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+
+        private static bool Require(Object o, string what)
+        {
+            if (o != null) return true;
+            EditorUtility.DisplayDialog("Subject 22", what + " not found - run step 1 first.", "OK");
+            return false;
+        }
+
+        // ---- step 1 -------------------------------------------------------
+        public static void Step1_Island()
+        {
             var oldIsland = GameObject.Find("Cube (1)");
             if (oldIsland != null) Object.DestroyImmediate(oldIsland);
 
-            // Keep the user's hand-made island 2 rock chunk out of the rebuild.
-            var userCone = GameObject.Find("Underside_FloatingRockMesh_02");
-            if (userCone == null) userCone = GameObject.Find("Cube (2)");
-            if (userCone != null) userCone.transform.SetParent(null, true);
+            // Keep the user's island 2 rock cone and the lighting out of the wipe.
+            DetachUserCone();
             foreach (var keep in new[] { "Directional Light", "DirectionalLight_Sun", "Global Volume" })
             {
                 var k = GameObject.Find(keep);
@@ -48,58 +93,93 @@ namespace Subject22.World
             var oldRoot = GameObject.Find("World_Root");
             if (oldRoot != null) Object.DestroyImmediate(oldRoot);
 
-            // ---- hierarchy ------------------------------------------------
             var worldRoot = new GameObject("World_Root");
+            var atmosphere = Child(worldRoot.transform, "LIGHTING_AND_ATMOSPHERE");
+            var island1 = Child(worldRoot.transform, "ISLAND_01_MAIN");
+            Child(worldRoot.transform, "ISLAND_02_LIGHTHOUSE");
+            Child(worldRoot.transform, "ISLAND_03_DISTANT");
+            Child(worldRoot.transform, "GLOBAL_TRIGGERS_AND_HAZARDS");
 
-            var atmosphere = new GameObject("LIGHTING_AND_ATMOSPHERE").transform;
-            atmosphere.SetParent(worldRoot.transform, false);
-
-            var island1 = new GameObject("ISLAND_01_MAIN").transform;
-            island1.SetParent(worldRoot.transform, false);
-
-            var island2 = new GameObject("ISLAND_02_LIGHTHOUSE").transform;
-            island2.SetParent(worldRoot.transform, false);
-
-            var island3 = new GameObject("ISLAND_03_DISTANT").transform;
-            island3.SetParent(worldRoot.transform, false);
-
-            var triggers = new GameObject("GLOBAL_TRIGGERS_AND_HAZARDS").transform;
-            triggers.SetParent(worldRoot.transform, false);
-
-            // Adopt the lighting objects that already exist in the scene.
             Adopt(atmosphere, "Directional Light");
             Adopt(atmosphere, "DirectionalLight_Sun");
             Adopt(atmosphere, "Global Volume");
 
-            // Island 2 is not rebuilt here; park the existing one under its root so
-            // the hierarchy stays readable.
-
-            // ---- build ----------------------------------------------------
-            var zones = new GameObject("Zones").transform;
-            zones.SetParent(island1, false);
-
+            var zones = Child(island1, "Zones");
             Island01Builder.Build(island1);
             Island01Builder.BuildWater(island1);
-            BunkerBuilder.Build(zones);
-            CaveBuilder.Build(zones);
-
             BuildZoneMarkers(zones);
-
             BuildCloudSea(atmosphere);
             PlacePlayerCapsule();
+            ApplyNoonLighting();
+        }
+
+        // ---- step 2 -------------------------------------------------------
+        public static void Step2_BunkerCave()
+        {
+            var zones = Zones;
+            if (!Require(zones, "World_Root/ISLAND_01_MAIN/Zones")) return;
+            foreach (var n in new[] { "Zone01_StartingBunker", "Zone04_CavernSystem" })
+            {
+                var old = zones.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            BunkerBuilder.Build(zones);
+            CaveBuilder.Build(zones);
+        }
+
+        // ---- step 3 -------------------------------------------------------
+        public static void Step3_OuterIslands()
+        {
+            var island2 = GameObject.Find("World_Root/ISLAND_02_LIGHTHOUSE")?.transform;
+            var island3 = GameObject.Find("World_Root/ISLAND_03_DISTANT")?.transform;
+            var t1 = Terrain1;
+            if (!Require(island2, "ISLAND_02_LIGHTHOUSE") || !Require(t1, "Terrain_Island01")) return;
+
+            DetachUserCone();
+            ClearChildren(island2);
+            ClearChildren(island3);
 
             OuterIslandsBuilder.BuildIsland2(island2);
-            OuterIslandsBuilder.BuildBridge(island2,
-                island1.Find("Terrain_Island01").GetComponent<Terrain>(),
-                island2.Find("Terrain_Island02").GetComponent<Terrain>());
+            OuterIslandsBuilder.BuildBridge(island2, t1, island2.Find("Terrain_Island02").GetComponent<Terrain>());
             OuterIslandsBuilder.BuildIsland3(island3);
-            LandmarksBuilder.Build(zones, island1.Find("Terrain_Island01").GetComponent<Terrain>());
-            MustUsePropsPlacer.PlaceAll();
-            ApplyNoonLighting();
+        }
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            Debug.Log("[World] Main island rebuilt. Terrain 600x600 m, bunker at (-180,12,-180), cave at (-30,14,110).");
+        // ---- step 4 -------------------------------------------------------
+        public static void Step4_Landmarks()
+        {
+            var zones = Zones;
+            var t1 = Terrain1;
+            if (!Require(zones, "Zones") || !Require(t1, "Terrain_Island01")) return;
+            var old = zones.Find("Landmarks_Greybox");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            LandmarksBuilder.Build(zones, t1);
+        }
+
+        // ---- step 5 -------------------------------------------------------
+        public static void Step5_Props()
+        {
+            MustUsePropsPlacer.PlaceAll();
+        }
+
+        // ---- helpers ------------------------------------------------------
+        private static void DetachUserCone()
+        {
+            var cone = GameObject.Find("Underside_FloatingRockMesh_02");
+            if (cone == null) cone = GameObject.Find("Cube (2)");
+            if (cone != null) cone.transform.SetParent(null, true);
+        }
+
+        private static void ClearChildren(Transform t)
+        {
+            if (t == null) return;
+            for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject);
+        }
+
+        private static Transform Child(Transform parent, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            return go.transform;
         }
 
         private static void ApplyNoonLighting()

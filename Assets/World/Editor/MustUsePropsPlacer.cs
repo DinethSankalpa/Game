@@ -33,6 +33,8 @@ namespace Subject22.World
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/Bridge/Bridge.fbx");
             if (slot == null || prefab == null) return;
 
+            var oldChain = slot.transform.Find("OrganizerBridge_Model");
+            if (oldChain != null) Object.DestroyImmediate(oldChain.gameObject);
             var deck = slot.transform.Find("Deck");
             float len = deck != null ? deck.localScale.z : 55f;
             const float seg = 10.8f;
@@ -66,7 +68,13 @@ namespace Subject22.World
             var slots = GameObject.Find("OrganizerLootBoxes_CrowbarT2");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/Crate/Crate.fbx");
             if (slots == null || prefab == null) return;
-            foreach (Transform box in slots.transform)
+            // Snapshot the slots first: the crates are added under the same parent,
+            // so iterating the live child list would never end.
+            for (int i = slots.transform.childCount - 1; i >= 0; i--)
+                if (slots.transform.GetChild(i).name.StartsWith("LootCrate")) Object.DestroyImmediate(slots.transform.GetChild(i).gameObject);
+            var boxes = new System.Collections.Generic.List<Transform>();
+            foreach (Transform child in slots.transform) boxes.Add(child);
+            foreach (var box in boxes)
             {
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, box.parent);
                 inst.name = box.name.Replace("OrganizerLootBox", "LootCrate");
@@ -84,6 +92,8 @@ namespace Subject22.World
             var slot = GameObject.Find("Interact_CableConnector");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/PowerCable/PowerCable.fbx");
             if (slot == null || prefab == null) return;
+            var oldCable = slot.transform.Find("ConnectorCable_Model");
+            if (oldCable != null) Object.DestroyImmediate(oldCable.gameObject);
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, slot.transform);
             inst.name = "ConnectorCable_Model";
             inst.transform.localPosition = new Vector3(0f, -0.55f, 0f);
@@ -97,6 +107,8 @@ namespace Subject22.World
             var body = GameObject.Find("WarRadio_Body");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/WarRadio/SM_Radio.fbx");
             if (body == null || prefab == null) return;
+            var oldRadio = body.transform.parent.Find("MilitaryRadio_Model");
+            if (oldRadio != null) Object.DestroyImmediate(oldRadio.gameObject);
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, body.transform.parent);
             inst.name = "MilitaryRadio_Model";
             inst.transform.localPosition = body.transform.localPosition - new Vector3(0f, body.transform.localScale.y * 0.5f, 0f);
@@ -114,11 +126,8 @@ namespace Subject22.World
             if (normal != null)
             {
                 var imp = AssetImporter.GetAtPath(normal) as TextureImporter;
-                if (imp != null && imp.textureType != TextureImporterType.NormalMap)
-                {
-                    imp.textureType = TextureImporterType.NormalMap;
-                    imp.SaveAndReimport();
-                }
+                // Normal-map import type is stored in the .meta (set once); never reimport here.
+                _ = imp;
                 var n = AssetDatabase.LoadAssetAtPath<Texture2D>(normal);
                 if (n != null) { mat.SetTexture("_BumpMap", n); mat.EnableKeyword("_NORMALMAP"); }
             }
