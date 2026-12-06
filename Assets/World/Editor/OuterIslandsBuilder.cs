@@ -113,7 +113,7 @@ namespace Subject22.World
             td.terrainLayers = Island01Builder.LoadTerrainLayers();
             int ares = 256;
             td.alphamapResolution = ares;
-            var map = new float[ares, ares, 5];
+            var map = new float[ares, ares, td.terrainLayers.Length];
             float astep = size / ares;
             for (int z = 0; z < ares; z++)
                 for (int x = 0; x < ares; x++)

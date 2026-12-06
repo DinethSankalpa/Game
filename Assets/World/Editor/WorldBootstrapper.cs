@@ -31,21 +31,24 @@ namespace Subject22.World
         {
             if (!EditorUtility.DisplayDialog("Step 1",
                 "Rebuilds island 1 terrain + rock underside + water.\n" +
-                "This clears World_Root, so run steps 2-5 afterwards.", "Run", "Cancel")) return;
+                "This clears World_Root, so run steps 2-6 afterwards.", "Run", "Cancel")) return;
             Step1_Island(); Save("Step 1 done");
         }
 
         [MenuItem("Subject 22/Build Steps/2 - Starting bunker + cave", false, 2)]
-        public static void MenuStep2() { Step2_BunkerCave(); Step5_Props(); Save("Step 2 done (props re-placed)"); }
+        public static void MenuStep2() { Step2_BunkerCave(); Step5_Props(); Step6_Populate(); Save("Step 2 done (props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/3 - Island 2, bridge, island 3", false, 3)]
-        public static void MenuStep3() { Step3_OuterIslands(); Step4_Landmarks(); Step5_Props(); Save("Step 3 done (buildings + props re-placed)"); }
+        public static void MenuStep3() { Step3_OuterIslands(); Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 3 done (buildings + props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/4 - Buildings (grey-box landmarks)", false, 4)]
-        public static void MenuStep4() { Step4_Landmarks(); Step5_Props(); Save("Step 4 done (props re-placed)"); }
+        public static void MenuStep4() { Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 4 done (props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/5 - Must-use props", false, 5)]
-        public static void MenuStep5() { Step5_Props(); Save("Step 5 done"); WorldVerifier.VerifyFromMenu(); }
+        public static void MenuStep5() { Step5_Props(); Save("Step 5 done"); }
+
+        [MenuItem("Subject 22/Build Steps/6 - Interiors, street clutter, creatures, bow", false, 6)]
+        public static void MenuStep6() { Step6_Populate(); Save("Step 6 done"); WorldVerifier.VerifyFromMenu(); }
 
         public static void BuildMainIsland()
         {
@@ -54,6 +57,7 @@ namespace Subject22.World
             Step3_OuterIslands();
             Step4_Landmarks();
             Step5_Props();
+            Step6_Populate();
             Save("Main island rebuilt");
             WorldVerifier.Run(out _);
         }
@@ -109,9 +113,12 @@ namespace Subject22.World
             Island01Builder.Build(island1);
             Island01Builder.BuildWater(island1);
             BuildZoneMarkers(zones);
-            BuildCloudSea(atmosphere);
             PlacePlayerCapsule();
             ApplyNoonLighting();
+            SkyBuilder.Build(atmosphere);   // skybox, haze, cloud sea, clouds, distant peaks
+            // Write the terrain data to disk now: an asset refresh would otherwise reload the
+            // empty heightmap the asset was created with.
+            AssetDatabase.SaveAssets();
         }
 
         // ---- step 2 -------------------------------------------------------
@@ -162,6 +169,12 @@ namespace Subject22.World
             MustUsePropsPlacer.PlaceAll();
         }
 
+        // ---- step 6 -------------------------------------------------------
+        public static void Step6_Populate()
+        {
+            PopulateBuilder.Build();
+        }
+
         // ---- helpers ------------------------------------------------------
         private static void DetachUserCone()
         {
@@ -193,10 +206,7 @@ namespace Subject22.World
                 var l = sun.GetComponent<Light>();
                 if (l != null) { l.color = new Color(1f, 0.96f, 0.86f); l.intensity = 2.2f; l.shadows = LightShadows.Soft; }
             }
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0022f;
-            RenderSettings.fogColor = new Color(0.78f, 0.82f, 0.83f);
+            // Fog / sky: see SkyBuilder.
         }
 
         private static void Adopt(Transform parent, string objectName)
@@ -252,18 +262,6 @@ namespace Subject22.World
             marker.radius = radius;
             marker.notes = notes;
             marker.color = new Color(0.35f, 0.85f, 1f, 0.9f);
-        }
-
-        private static void BuildCloudSea(Transform parent)
-        {
-            var existing = GameObject.Find("CloudSea_Plane");
-            if (existing != null) Object.DestroyImmediate(existing);
-
-            var mat = WorldAssets.GetTransparent("M_CloudSea", new Color(0.86f, 0.89f, 0.92f, 0.55f), 0.2f);
-            var go = WorldAssets.Box(parent, "CloudSea_Plane",
-                new Vector3(300f, WorldLayout.CloudSeaY, 100f),
-                new Vector3(4000f, 1f, 4000f), mat, false);
-            go.transform.position = new Vector3(300f, WorldLayout.CloudSeaY, 100f);
         }
 
         private static void PlacePlayerCapsule()

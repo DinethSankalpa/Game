@@ -6,9 +6,10 @@ Don't hand-move the generated objects; the next rebuild replaces them.
 
 ## Rebuilding
 
-On a slow PC, use **Subject 22 > Build Steps** and run **1, 2, 3, 4, 5** in order, one at a time. Each step saves the scene.
-Step 1 clears `World_Root`, so always follow it with steps 2–5. Steps 2–5 can be re-run on their own
-(for example, only step 2 after editing the cave nodes).
+On a slow PC, use **Subject 22 > Build Steps** and run **1 to 6** in order, one at a time. Each step saves the scene.
+Step 1 clears `World_Root` (and builds the sky), so always follow it with steps 2–6. Steps 2–7 can be re-run on their own
+(for example, only step 2 after editing the cave nodes). Step 6 = furniture, street props, rubble / abandoned look,
+creatures with their mutation FX, the bow. Step 7 = sky, clouds and distant peaks only. See also `AGENT.md`.
 
 **Subject 22 > Build Main Island World (all steps)** does everything in one go. It replaces `World_Root` (terrain, cave, bunkers,
 grey-box buildings, islands 2 and 3, and the must-use props) and saves the scene.
@@ -19,7 +20,7 @@ grass **after** the layout is final, or stop rebuilding once you start painting.
 
 ## Verifying a build
 
-**Subject 22 > Verify World** runs ~230 physics checks and lists anything broken. It also runs by itself after step 5 and after the full build:
+**Subject 22 > Verify World** runs ~460 checks and lists anything broken. It also runs by itself after step 5 and after the full build:
 ground is solid; every cave tunnel node has a floor, a rock ceiling and head room; both cave mouths are open with no floor gap;
 the two routes stay apart; both bunker hatches are cut through the terrain; the bridge reaches both islands at a walkable slope;
 asset-pack buildings stand on the ground, don't overlap, and keep off the street; nothing renders pink; all 4 must-use props are placed.
@@ -47,17 +48,34 @@ Without the pack, the grey boxes stay and the build still works.
 | Cave exit mouth + bear ledge | (-5, 11, 127) | III |
 | Rock shelter campsite #2 (just outside the exit) | (0.5, 11, 123.5) | IV–V |
 | Great Lake (water y 8, ~100 m across) + dock/boat | (50, 8, 108) | IV–V |
-| Mountain summit plateau (r 28 m) | (175, 120, 95) | IV–VI |
+| Mountain summit plateau (r 28 m), in its moat | (175, 120, 95) | IV–VI |
+| Boat landing on the mountain (foot of road A) | (~88, 9, ~70) | IV |
 | Church (door faces west), graveyard | (167, 120, 92), (172, 120, 111) | IV–V |
 | Church bunker hatch, campsite #3 (corridor + room at y 112.5) | (182, 120, 78) | IV–V |
 | Ledge pond (island 2 reveal) / waterfall top | (194, 118, 99) / (203, 118, 99) | VI |
-| Lower lake (stamina trinket) | (245, 5.5, 95) | VI |
+| Lower lake = east end of the moat (stamina trinket on the bottom) | (245, 8, 95) | VI |
 | Housing area + glass box | (160, 16, -90) | VII |
 | Bridge start on the east rim | (~282, 13, 205) | VI–VII |
 
 The island has a broken, irregular rim with a generated rock underside that hangs down into the clouds (y -90).
-The mountain's west, north and south flanks are terraced for the climb. The east face is a sheer cliff (the waterfall side).
+## The mountain: only by boat, one route up
+
+The massif stands in a **moat** that opens into the Great Lake (one water surface, y 8), so there is no walkable way onto it:
+the boat (Act IV) lands at `BoatLanding_MountainShore`. Every side is sheer cliff except the stepped **west face**:
+
+```
+landing -> road A (ramp cut in the shore cliff) -> bench 1 (y 30) -> CLIMB WALL 1 -> bench 2 (y 50)
+        -> road B -> bench 3 (y 68) -> CLIMB WALL 2 -> bench 4 (y 105) -> road C (rock-cut steps) -> summit (y 120)
+```
+
+The **east face** is the waterfall cliff: climbable only in the two strips either side of the falls (Act VI descent,
+grappling hook at y 65). Climb walls have `ClimbZone_*` triggers (climbing allowed only inside them) and `ClimbLedge_*`
+hand-holds ~1.9 m apart, zig-zagging, for ledge-to-ledge climbing. All numbers: `MountainBenches`, `MountainRamps`,
+`MountainClimbWalls` in `WorldLayout.cs`. The verifier flood-fills the terrain on foot to prove each stage needs its road or climb.
+On the summit the ledge pond feeds a stream to the lip and the waterfall ribbon runs down the cliff to the lower lake.
 A rock spire on the north-west of the summit blocks the view of island 2 from the town and woods.
+
+Dirt footpaths (`WorldLayout.Paths`) are painted on the terrain between the places the story connects.
 
 ## The cave (Zone04_CavernSystem): two routes, same start, same end
 
@@ -110,12 +128,14 @@ Low-poly chunk at (1180, 35, 520) with a ruined-city silhouette. It has no colli
 The radio FBX has no textures (an olive material is applied). The original `.blend` with its materials is kept in
 `WarRadio/Source~` (Unity ignores `~` folders). Export textures from Blender if you want them.
 
+## Sky
+
+`SkyBuilder.cs`: procedural skybox (cloud-white below the horizon), light exponential haze, a scrolling cloud-sea floor
+at y -90 with billowing banks, drifting cumulus, and 16 snow-capped peaks 2–4.5 km out. No colliders, no shadows.
+
 ## Known issues / next steps
 
-- Every building is grey-box. Swap in Flooded Grounds, Stone Graves, Street Lights Pack 01 and Old Sheds
-  by keeping the group names and putting prefabs under them.
-- The Medieval Tent prefab in the camp renders pink: its pack material is not URP. Convert it with
-  *Edit > Rendering > Materials > Convert Selected Built-in Materials to URP*.
+See `AGENT.md` section 3 for the full plan. Short list:
 - Ledges in the cave are ramps in the tunnel mesh. Add climb triggers at `Marker_LedgeClimb_1/2`.
-- The editor crashed twice with "D3D12 device removed" (GPU timeout) during heavy rebuilds and renders.
-  If it keeps happening, switch the editor to DirectX 11 (*Project Settings > Player > Other Settings > Graphics APIs for Windows*).
+- Creatures have no AI or animation yet; eagles have no model.
+- The editor crashed with "D3D12 device removed" during heavy rebuilds; the project now runs on DirectX 11.

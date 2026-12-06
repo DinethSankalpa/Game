@@ -42,6 +42,7 @@ namespace Subject22.World
             BuildSummit(root);
             BuildChurchBunker(root);
             BuildWaterfall(root);
+            BuildMountainRoutes(root);
             BuildHousing(root);
             BuildLootBoxSlots(root);
             DressWithAssetPacks();
@@ -351,8 +352,12 @@ namespace Subject22.World
                 {
                     var t = (GameObject)PrefabUtility.InstantiatePrefab(tentPrefab, camp);
                     t.name = "Tent_" + i;
+                    // The tent mesh is modelled Z-up and the pack prefab tilts it only -64.5 deg,
+                    // so stand it upright (-90 on X), turn it, then sit it on the ground.
+                    t.transform.rotation = Quaternion.Euler(0f, 160f + i * 50f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
                     t.transform.position = p;
-                    t.transform.rotation = Quaternion.Euler(0f, 160f + i * 50f, 0f);
+                    var tb = PrefabDressing.Bounds(t);
+                    t.transform.position += new Vector3(p.x - tb.center.x, p.y - 0.05f - tb.min.y, p.z - tb.center.z);
                 }
                 else Box(camp, "Tent_" + i, p + Vector3.up, new Vector3(2.5f, 2f, 3f), _fabric);
             }
@@ -392,7 +397,11 @@ namespace Subject22.World
             Box(dock, "Boat_Rowing", new Vector3(dockStart.x + 9f, waterY + 0.25f, dockStart.z - 2.6f), new Vector3(1.4f, 0.6f, 4.2f), _wood)
                 .transform.rotation = Quaternion.Euler(0f, 85f, 0f);
             Marker(dock, "Pickup_Lantern", new Vector3(9f, 1f, -2.6f), "Act IV: boat lantern.");
-            Marker(dock, "Trigger_BoatBreak_9sFromEastShore", new Vector3(72f, 0f, 0f), "Act IV: ~31 m from the mountain shore.");
+            // On the line from the dock to the mountain's boat landing, 31 m short of it.
+            var landing = Island01Builder.BoatLandingPoint();
+            var toDock = (new Vector3(dockStart.x + 9f, 0f, dockStart.z) - new Vector3(landing.x, 0f, landing.z)).normalized;
+            var brk = new Vector3(landing.x, waterY, landing.z) + toDock * 31f;
+            Marker(dock, "Trigger_BoatBreak_9sFromEastShore", brk - dock.position, "Act IV: ~31 m (9 s rowing) from the mountain boat landing.");
 
             // Sunken boats with trinkets.
             Box(root, "SunkenBoat_A_Ironhide", new Vector3(30f, WorldLayout.GreatLakeBedY + 0.4f, 95f), new Vector3(1.6f, 0.8f, 4.5f), _wood)
@@ -541,15 +550,11 @@ namespace Subject22.World
             var bottom = WorldLayout.WaterfallBase;
             var wf = Group(root, "Waterfall_And_Descent", top);
 
-            // Place the sheet on the cliff face: find where the ground drops off.
+            // Find the lip: where the ground drops off the plateau toward the lower lake.
             Vector3 dir = bottom - top; dir.y = 0f; dir.Normalize();
             Vector3 lip = top;
             for (int i = 0; i < 60; i++) { var n = lip + dir * 0.5f; if (G(n.x, n.z) < top.y - 2f) break; lip = n; }
-            float h = top.y - WorldLayout.LowerLakeWaterY;
-            var sheet = Box(wf, "Waterfall_Sheet_PLACEHOLDER", Vector3.zero, new Vector3(5f, h, 0.3f), _water, false);
-            sheet.transform.position = new Vector3(lip.x + dir.x * 3f, WorldLayout.LowerLakeWaterY + h * 0.5f, lip.z + dir.z * 3f);
-            sheet.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
-
+            BuildFallingWater(wf, top, lip, dir);
             // Stepping-stone ledges hugging the cliff south of the falls, every ~6 m of height.
             var ledges = Group(wf, "Descent_Ledges", top);
             var mc = WorldLayout.MountainCenter;
@@ -569,6 +574,195 @@ namespace Subject22.World
             Marker(wf, "RappelAnchor_1", new Vector3(dir.x * 6f, -50f, dir.z * 6f - 6f), "Act VI rappel anchor.");
             Marker(wf, "RappelAnchor_2", new Vector3(dir.x * 8f, -80f, dir.z * 8f - 8f), "Act VI rappel anchor.");
             Marker(wf, "Spawn_Eagle_Descent", new Vector3(dir.x * 15f, -40f, dir.z * 15f), "Act VI eagle.");
+        }
+
+        /// <summary>
+        /// The waterfall: a ribbon of scrolling water that follows the cliff face from the
+        /// lip to the lower lake (widening as it falls), the stream feeding it from the
+        /// ledge pond, and mist where it lands.
+        /// </summary>
+        private static void BuildFallingWater(Transform wf, Vector3 top, Vector3 lip, Vector3 dir)
+        {
+            var mc = WorldLayout.MountainCenter;
+            var side = Vector3.Cross(Vector3.up, dir).normalized;
+            float waterY = WorldLayout.LowerLakeWaterY;
+
+            // Points down the face: for each height, where the rock surface is, pushed 1.2 m out.
+            var pts = new List<Vector3>();
+            pts.Add(new Vector3(lip.x, WorldLayout.LedgePondWaterY - 0.2f, lip.z));
+            for (float y = WorldLayout.LedgePondWaterY - 1.5f; y > waterY - 1f; y -= 2f)
+            {
+                var p = new Vector3(lip.x, 0f, lip.z);
+                for (int s = 0; s < 300; s++) { var n = p + dir * 0.3f; if (G(n.x, n.z) < y) break; p = n; }
+                pts.Add(new Vector3(p.x, y, p.z) + dir * 1.2f);
+            }
+            pts.Add(new Vector3(pts[pts.Count - 1].x, waterY - 1f, pts[pts.Count - 1].z) + dir * 1.5f);
+
+            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            float along = 0f;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (i > 0) along += Vector3.Distance(pts[i], pts[i - 1]);
+                float f = i / (float)(pts.Count - 1);
+                float half = Mathf.Lerp(2f, 4.5f, f) * (1f + 0.15f * Mathf.Sin(i * 1.7f));
+                verts.Add(pts[i] - side * half); verts.Add(pts[i] + side * half);
+                uvs.Add(new Vector2(0f, along / 9f)); uvs.Add(new Vector2(1f, along / 9f));
+                if (i > 0)
+                {
+                    int a = (i - 1) * 2;
+                    tris.Add(a); tris.Add(a + 2); tris.Add(a + 1);
+                    tris.Add(a + 1); tris.Add(a + 2); tris.Add(a + 3);
+                }
+            }
+            var mesh = new Mesh { name = "Waterfall_Ribbon" };
+            mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            WorldAssets.EnsureFolder("Assets/World/Generated");
+            string meshPath = "Assets/World/Generated/Waterfall_Ribbon.asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(meshPath) != null) AssetDatabase.DeleteAsset(meshPath);
+            AssetDatabase.CreateAsset(mesh, meshPath);
+
+            var tex = CreatureLook.MakeTexture("T_FX_WaterStreaks", 128, (u, v) =>
+            {
+                float streak = Mathf.PerlinNoise(u * 18f, v * 1.5f) * 0.7f + Mathf.PerlinNoise(u * 45f, v * 4f) * 0.3f;
+                float a = Mathf.Clamp01(0.35f + streak * 0.75f);
+                float edge = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 6f);
+                return new Color(0.82f + 0.18f * streak, 0.9f + 0.1f * streak, 1f, a * edge);
+            });
+            var mat = CreatureLook.ParticleMaterial("M_FX_Waterfall", tex, false);
+            mat.SetColor("_BaseColor", new Color(0.85f, 0.93f, 1f, 0.85f));
+            mat.SetFloat("_Cull", 0f);
+            mat.DisableKeyword("_FADING_ON"); mat.SetFloat("_CameraFadingEnabled", 0f);
+            EditorUtility.SetDirty(mat);
+
+            var go = new GameObject("Waterfall_Water");
+            go.transform.SetParent(wf, true);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<CloudScroll>().speed = new Vector2(0f, 0.9f);   // water pours down
+
+            // Stream from the ledge pond to the lip.
+            var lp = WorldLayout.LedgePondCenter;
+            var from = new Vector3(lp.x, WorldLayout.LedgePondWaterY - 0.1f, lp.z);
+            var to = new Vector3(lip.x, WorldLayout.LedgePondWaterY - 0.1f, lip.z);
+            var stream = Box(wf, "Stream_PondToFalls", (from + to) * 0.5f, new Vector3(2.6f, 0.2f, Vector3.Distance(from, to) + 1f),
+                WorldAssets.GetTransparent("M_Water_LedgePond", new Color(0.35f, 0.55f, 0.55f, 0.75f)), false);
+            stream.transform.position = (from + to) * 0.5f;
+            stream.transform.rotation = Quaternion.LookRotation(to - from, Vector3.up);
+
+            // Mist and spray where it hits the lower lake.
+            var mist = new GameObject("Waterfall_Mist");
+            mist.transform.SetParent(wf, true);
+            mist.transform.position = pts[pts.Count - 1] + Vector3.up * 1.5f;
+            var ps = mist.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main;
+            m.duration = 6f; m.loop = true; m.prewarm = true;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(3f, 6f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 2f);
+            m.startSize = new ParticleSystem.MinMaxCurve(3f, 8f);
+            m.startColor = new Color(1f, 1f, 1f, 0.22f);
+            m.maxParticles = 60;
+            m.gravityModifier = -0.02f;
+            var em = ps.emission; em.rateOverTime = 10f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Hemisphere; sh.radius = 4f;
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            var pr = mist.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = CreatureLook.ParticleMaterial("M_FX_Mist", CreatureLook.FogTexture(), false);
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        // ------------------------------------------------------------------
+        // Mountain routes: the only ways up the massif (it stands in a moat)
+        // ------------------------------------------------------------------
+        private static void BuildMountainRoutes(Transform root)
+        {
+            var c = WorldLayout.MountainCenter;
+            var g = Group(root, "Zone06_Mountain_Routes", new Vector3(c.x, 0f, c.z));
+            var landing = Island01Builder.BoatLandingPoint();
+            Marker(g, "BoatLanding_MountainShore", new Vector3(landing.x, G(landing.x, landing.z) + 0.3f, landing.z) - g.position,
+                "The only shore of the massif: boat lands here (Act IV). Swim limit applies on the moat.");
+
+            // Road ramps (start / end markers so story code can hang eagles, ropes, rubble on them).
+            for (int i = 0; i < WorldLayout.MountainRamps.Length; i++)
+            {
+                var r = WorldLayout.MountainRamps[i];
+                foreach (var (ang, tag) in new[] { (r.y, "Start"), (r.w, "End") })
+                {
+                    float a = ang * Mathf.Deg2Rad;
+                    float rr = Island01Builder.RampRadius(i, ang);
+                    var p = new Vector3(c.x + Mathf.Cos(a) * rr, 0f, c.z + Mathf.Sin(a) * rr);
+                    p.y = G(p.x, p.z) + 0.3f;
+                    Marker(g, $"Route_Road{(char)('A' + i)}_{tag}", p - g.position, i == 2 ? "Rock-cut steps onto the summit." : "Mountain road ramp.");
+                }
+            }
+
+            // Climb walls: stacked trigger volumes on the rock face. The climbing
+            // controller should only allow climbing inside a ClimbZone.
+            for (int w = 0; w < WorldLayout.MountainClimbWalls.Length; w++)
+            {
+                var cw = WorldLayout.MountainClimbWalls[w];
+                bool east = Mathf.Abs(Mathf.DeltaAngle(cw.x, 0f)) < 60f;
+                string label = east ? (cw.x < 8f ? "East_SouthOfFalls" : "East_NorthOfFalls") : $"West_{(w + 1)}";
+                var wall = Group(g, "ClimbWall_" + label, new Vector3(c.x, cw.z, c.z));
+                float a = cw.x * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                int k = 0;
+                for (float y = cw.z; y < cw.w - 0.5f; y += 8f, k++)
+                {
+                    float top = Mathf.Min(y + 8f, cw.w);
+                    float mid = (y + top) * 0.5f;
+                    // The face is where the ground drops below this height, marching out from the summit.
+                    var p = new Vector3(c.x, 0f, c.z) + dir * (Island01Builder.MountainShoreRadius(cw.x) + 4f);
+                    for (int s = 0; s < 400; s++) { var n = p - dir * 0.4f; if (G(n.x, n.z) >= mid) break; p = n; }
+                    float rad = Vector3.Distance(new Vector3(p.x, 0f, p.z), new Vector3(c.x, 0f, c.z));
+                    float width = 2f * cw.y * Mathf.Deg2Rad * rad;
+                    var zone = new GameObject($"ClimbZone_{k}");
+                    zone.transform.SetParent(wall, false);
+                    zone.transform.position = new Vector3(p.x, mid, p.z);
+                    zone.transform.rotation = Quaternion.LookRotation(-dir, Vector3.up);   // faces the rock
+                    var bc = zone.AddComponent<BoxCollider>();
+                    bc.isTrigger = true;
+                    bc.size = new Vector3(width, top - y + 1f, 4f);
+                    var zm = zone.AddComponent<ZoneMarker>();
+                    zm.act = east ? "Act VI" : "Act IV"; zm.radius = 1.5f; zm.color = new Color(1f, 0.85f, 0.1f, 0.9f);
+                    zm.notes = $"Climbable rock {y:0}-{top:0} m. Climbing is allowed only inside ClimbZones.";
+                }
+
+                // Hand-hold ledges up the wall, one jump apart (~1.9 m), zig-zagging left and right,
+                // so the player climbs ledge to ledge. The last one sits just under the top edge.
+                var holds = Group(wall, "Ledges", wall.position);
+                int li = 0;
+                float lateral = 0f;
+                for (float y = cw.z + 1.7f; y < cw.w + 0.1f; y += 1.9f, li++)
+                {
+                    float ly = Mathf.Min(y, cw.w - 1.7f);   // top ledge 1.7 m under the rounded rim (one jump): mantle up from it
+                    lateral = li == 0 ? 0f : Mathf.Clamp(lateral + ((li % 3 == 1) ? 1.6f : (li % 3 == 2 ? -1.1f : -0.6f)), -cw.y * 0.6f, cw.y * 0.6f);
+                    float la = (cw.x + lateral) * Mathf.Deg2Rad;
+                    var ld = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la));
+                    // March in from outside the cliff to the first rock at this height (the outer face;
+                    // marching out from the summit would stop in hollows like the ledge pond).
+                    // (start just off the massif's own shore, inside the moat, not on the far bank)
+                    var p = new Vector3(c.x, 0f, c.z) + ld * (Island01Builder.MountainShoreRadius(cw.x + lateral) + 4f);
+                    // First point where the face reaches ledge height AND a real wall rises behind it
+                    // (not a lump with air behind). The ledge's back goes into the rock, its front sticks out.
+                    for (int s = 0; s < 800; s++)
+                    {
+                        var n = p - ld * 0.15f;
+                        p = n;
+                        if (G(n.x, n.z) >= ly - 0.1f && G(n.x - ld.x * 0.6f, n.z - ld.z * 0.6f) >= ly + 0.6f) break;
+                    }
+                    var ledge = Box(holds, $"ClimbLedge_{li:00}", new Vector3(p.x, ly - 0.12f, p.z) + ld * 0.15f, new Vector3(1.5f, 0.24f, 0.8f), _stone);
+                    ledge.transform.rotation = Quaternion.LookRotation(ld, Vector3.up);
+                    if (ly >= cw.w - 1.7f) break;
+                }
+            }
         }
 
         // ------------------------------------------------------------------

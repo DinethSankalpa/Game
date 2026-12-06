@@ -11,7 +11,7 @@ namespace Subject22.World
     /// </summary>
     public static class PackMaterialUpgrader
     {
-        public static readonly string[] PackFolders = { "Assets/Flooded_Grounds", "Assets/kawetofe_Assets" };
+        public static readonly string[] PackFolders = { "Assets/Flooded_Grounds", "Assets/kawetofe_Assets", "Assets/LowpolyStreetPack" };
 
         [MenuItem("Subject 22/Build Steps/Convert pack materials to URP", false, 20)]
         public static void ConvertFromMenu()
@@ -43,9 +43,9 @@ namespace Subject22.World
         {
             string s = m.shader.name;
             if (s.StartsWith("Universal Render Pipeline")) return false;
-            bool leaves = s.Contains("Leaves");
+            bool leaves = s.Contains("Leaves") || s.Contains("Cutout");
             bool supported = s == "Standard" || s == "Standard (Specular setup)" || s.Contains("PBR_TopBlend") ||
-                             s.Contains("Triplanar") || s.StartsWith("Legacy Shaders/Bumped") || s.StartsWith("Legacy Shaders/Diffuse") ||
+                             s.Contains("Triplanar") || s.StartsWith("Legacy Shaders/") ||
                              s.Contains("Tree Creator") || s.StartsWith("Nature/");
             if (!supported) return false;   // particles, skybox, water, debug: leave alone
 
@@ -65,7 +65,7 @@ namespace Subject22.World
             Color emisColor = m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor") : Color.black;
             bool cutout = leaves || (m.HasProperty("_Mode") && Mathf.RoundToInt(m.GetFloat("_Mode")) == 1) || m.IsKeywordEnabled("_ALPHATEST_ON");
             float cutoff = m.HasProperty("_Cutoff") ? m.GetFloat("_Cutoff") : 0.5f;
-            bool transparent = m.HasProperty("_Mode") && Mathf.RoundToInt(m.GetFloat("_Mode")) >= 2;
+            bool transparent = (m.HasProperty("_Mode") && Mathf.RoundToInt(m.GetFloat("_Mode")) >= 2) || (s.Contains("Transparent/") && !s.Contains("Cutout"));
 
             m.shader = lit;
             if (main != null) { m.SetTexture("_BaseMap", main); m.SetTextureScale("_BaseMap", tiling); m.SetTextureOffset("_BaseMap", offset); }

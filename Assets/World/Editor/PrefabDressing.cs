@@ -98,6 +98,8 @@ namespace Subject22.World
 
             Vector3 target = slot.position;
             float baseY = target.y;
+            float centreY = target.y;
+            if (ground != null) centreY = ground.SampleHeight(new Vector3(target.x, 0f, target.z)) + ground.transform.position.y;
             if (ground != null)
             {
                 baseY = float.MaxValue;
@@ -108,6 +110,9 @@ namespace Subject22.World
                         baseY = Mathf.Min(baseY, ground.SampleHeight(p) + ground.transform.position.y);
                     }
             }
+            // Lowest ground under the footprint, but never more than 0.8 m below the centre: a
+            // building whose corner overhangs a slope or cliff edge must not sink into the ground.
+            baseY = Mathf.Max(baseY, centreY - 0.8f);
             inst.transform.position += new Vector3(target.x - b.center.x, baseY - sink - b.min.y, target.z - b.center.z);
 
             HideGreybox(slot, inst.transform, hide);

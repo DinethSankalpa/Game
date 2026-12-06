@@ -54,7 +54,7 @@ namespace Subject22.World
         public const float GreatLakeBedY = 0.6f;
         public const float RadPondWaterY = 10.6f;
         public const float LedgePondWaterY = 118f;
-        public const float LowerLakeWaterY = 5.5f;
+        public const float LowerLakeWaterY = 8f;   // the lower lake is the east end of the mountain moat (same water as the Great Lake)
         public const float CaveFloodY = 13.5f;
 
         // ------------------------------------------------------------------
@@ -85,8 +85,10 @@ namespace Subject22.World
         public static readonly Vector3 GreatLakeCenter = new Vector3(50f, 8f, 108f);
         public static readonly Vector3 RockShelter = new Vector3(0.5f, 11f, 123.5f);   // in the exit notch, just outside the cave mouth
         // Mountain: summit plateau (church, church bunker, ledge pond) at Y = 120.
-        // The footprint is lop-sided: a long climbable west/north/south flank that
-        // rises from the Great Lake's east shore, and a sheer east face (waterfall).
+        // A sheer-walled massif standing in a moat (the Great Lake wraps round it),
+        // so it can only be reached by boat. The west face (toward the dock) is
+        // stepped: road ramps and two climb walls. The east face is the waterfall
+        // cliff, climbable only in the two strips either side of the falls.
         public static readonly Vector3 MountainCenter = new Vector3(175f, 0f, 95f);
         public static readonly Vector3 SummitCenter = new Vector3(175f, 120f, 95f);
         public const float SummitY = 120f;
@@ -94,13 +96,54 @@ namespace Subject22.World
         public static readonly Vector3 MountainCrag = new Vector3(150f, 132f, 119f); // occluding spire
         public static readonly Vector3 LedgePondCenter = new Vector3(194f, 118f, 99f);
         public static readonly Vector3 WaterfallTop = new Vector3(203f, 118f, 99f);
-        public static readonly Vector3 WaterfallBase = new Vector3(234f, 5.5f, 96f);
-        public static readonly Vector3 LowerLakeCenter = new Vector3(245f, 5.5f, 95f);
+        public static readonly Vector3 WaterfallBase = new Vector3(234f, 8f, 96f);
+        public static readonly Vector3 LowerLakeCenter = new Vector3(245f, 8f, 95f);
         // Summit buildings (Act IV-V). Plateau ground = SummitY.
         public static readonly Vector3 ChurchCenter = new Vector3(167f, 120f, 92f);     // nave runs east-west, door faces west
         public static readonly Vector3 GraveyardCenter = new Vector3(172f, 120f, 111f);
         public static readonly Vector3 ChurchBunkerHatch = new Vector3(182f, 120f, 78f);
         public const float ChurchBunkerFloorY = 112.5f;
+        // Massif + moat (see Island01Builder.MountainHeight).
+        public const float MountainWestShore = 89f;     // west (route) face: shore radius
+        public const float MountainSideShore = 66f;     // north / south cliffs
+        public const float MountainEastShore = 56f;     // waterfall cliff
+        public const float MoatBedY = 2f;
+        public const float RouteSectorDeg = 180f;       // west face centre (atan2 degrees, 180 = -x)
+        public const float RouteSectorHalfDeg = 34f;    // benches + ramps live within +-this (fades over 8 deg)
+        // West-face benches: (riser radius, height above it). Outermost first.
+        public static readonly Vector2[] MountainBenches = {
+            new Vector2(89f, 30f),     // shore riser -> bench 1 (road A runs up this riser)
+            new Vector2(71f, 50f),     // climb wall 1
+            new Vector2(55f, 68f),     // road B runs up this riser
+            new Vector2(43f, 105f),    // climb wall 2
+            new Vector2(30.5f, 120f),  // road C (rock-cut steps) onto the summit plateau
+        };
+        // Road ramps: (riser radius the ramp is cut into, start angle, start Y, end angle, end Y).
+        public static readonly Vector4[] MountainRamps = {
+            new Vector4(87.2f, 193f, 9.4f, 146f),   // end Y = bench 1 (30)
+            new Vector4(54.0f, 150f, 50f, 212f),    // end Y = bench 3 (68)
+            new Vector4(29.9f, 214f, 105f, 150f),   // end Y = summit (120)
+        };
+        public static readonly float[] MountainRampEndY = { 30f, 68f, 120f };
+        public const float BoatLandingDeg = 196f;       // where the boat lands, at the foot of road A
+        // Climb strips: (centre angle deg, half width deg, bottom Y, top Y).
+        public static readonly Vector4[] MountainClimbWalls = {
+            new Vector4(176f, 8f, 30f, 50f),       // west, bench 1 -> bench 2
+            new Vector4(199f, 7f, 68f, 105f),      // west, bench 3 -> bench 4
+            new Vector4(-2f, 5f, 8f, 118f),        // east face, south of the waterfall
+            new Vector4(18f, 5f, 8f, 118f),        // east face, north of the waterfall
+        };
+        // Footpaths / old roads painted on the terrain (dirt), as polylines in XZ; z = half width.
+        public static readonly Vector3[][] Paths = {
+            new[] { new Vector3(-176f, -175f, 1.4f), new Vector3(-205f, -184f, 1.4f), new Vector3(-238f, -187f, 1.4f) },               // bunker -> cliff edge
+            new[] { new Vector3(-176f, -172f, 1.6f), new Vector3(-172f, -140f, 1.6f), new Vector3(-180f, -110f, 1.6f), new Vector3(-192f, -82f, 1.6f) }, // bunker -> town
+            new[] { new Vector3(-88f, -80f, 1.6f), new Vector3(-95f, -45f, 1.6f), new Vector3(-104f, -10f, 1.6f), new Vector3(-105f, 18f, 1.6f) },     // town -> camp
+            new[] { new Vector3(-100f, 30f, 1.3f), new Vector3(-82f, 34f, 1.3f), new Vector3(-66f, 33f, 1.3f), new Vector3(-58f, 38f, 1.3f) },         // camp -> pond (stones to the cave)
+            new[] { new Vector3(-6f, 124f, 1.3f), new Vector3(0f, 118f, 1.3f), new Vector3(3f, 110f, 1.3f), new Vector3(5f, 104f, 1.3f) },            // cave exit -> shelter -> dock
+            new[] { new Vector3(-88f, -80f, 2.4f), new Vector3(-40f, -72f, 2.4f), new Vector3(20f, -66f, 2.4f), new Vector3(70f, -78f, 2.4f), new Vector3(116f, -90f, 2.4f) }, // town -> housing (old road)
+            new[] { new Vector3(204f, -90f, 1.6f), new Vector3(240f, -55f, 1.6f), new Vector3(262f, 0f, 1.6f), new Vector3(263f, 60f, 1.6f), new Vector3(262f, 120f, 1.4f), new Vector3(268f, 170f, 1.4f), new Vector3(280f, 202f, 1.4f) }, // housing -> round the moat -> bridge
+        };
+
         public static readonly Vector3 HousingAreaCenter = new Vector3(160f, 16f, -90f);
 
         // East rim, north of the lower lake: the bridge to island 2 starts here.
@@ -205,7 +248,7 @@ namespace Subject22.World
         /// <summary>Rounded-square radius of the island footprint (0 at centre, ~300 at the rim).</summary>
         public static float IslandRadius(float x, float z)
         {
-            const float n = 6f;
+            const float n = 4.5f;   // < 6 = rounder, less like a square tile
             float a = Mathf.Pow(Mathf.Abs(x / IslandCornerOffset), n);
             float b = Mathf.Pow(Mathf.Abs(z / IslandCornerOffset), n);
             return Mathf.Pow(a + b, 1f / n) * IslandCornerOffset;
@@ -225,7 +268,7 @@ namespace Subject22.World
             float n2 = Mathf.PerlinNoise(cx * 5.2f + 90f, sz * 5.2f + 13f);
             float n3 = Mathf.PerlinNoise(cx * 13f + 7f, sz * 13f + 61f);
             _ = u;
-            float r = 276f + (n1 - 0.5f) * 22f + (n2 - 0.5f) * 12f + (n3 - 0.5f) * 5f;
+            float r = 276f + (n1 - 0.5f) * 34f + (n2 - 0.5f) * 18f + (n3 - 0.5f) * 6f;
             // Rock headland where the organizer bridge starts (toward island 2).
             float da = Mathf.DeltaAngle(angle * Mathf.Rad2Deg, BridgeHeadlandAngleDeg) * Mathf.Deg2Rad;
             r += BridgeHeadlandLength * Mathf.Exp(-(da / 0.075f) * (da / 0.075f));
@@ -234,7 +277,7 @@ namespace Subject22.World
 
         /// <summary>Direction (deg, atan2(z, x)) and reach of the bridge headland on island 1's rim.</summary>
         public const float BridgeHeadlandAngleDeg = 36f;
-        public const float BridgeHeadlandLength = 31.5f;
+        public const float BridgeHeadlandLength = 40f;
 
         /// <summary>Distance inside the island 1 rim (positive = inside, negative = off the edge).</summary>
         public static float IslandEdgeDistance(float x, float z)

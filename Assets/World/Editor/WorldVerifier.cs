@@ -36,12 +36,15 @@ namespace Subject22.World
             var r = new Report();
 
             CheckTerrain(r);
+            CheckMountainAccess(r);
+            CheckMountainFeatures(r);
             CheckCave(r);
             CheckBunkers(r);
             CheckIsland2AndBridge(r);
             CheckLandmarks(r);
             CheckProps(r);
             CheckDressing(r);
+            CheckPopulation(r);
 
             var sb = new StringBuilder();
             sb.AppendLine($"Passed {r.Passed}, failed {r.Fails.Count}, warnings {r.Warns.Count}");
@@ -79,6 +82,166 @@ namespace Subject22.World
             }
             r.Check(Exists("Underside_FloatingRockMesh_01"), "island 1 rock underside missing");
             r.Check(Exists("Water_GreatLake") && Exists("Water_RadioactivePond"), "lake / pond water missing");
+        }
+
+        // ------------------------------------------------------------------
+        // Mountain: only by boat; each stage linked only by its road or climb
+        // ------------------------------------------------------------------
+        private const float WalkStep = 0.9f;    // max rise per 1 m cell (~42 deg)
+
+        private class WalkGrid
+        {
+            public int n; public float x0, z0, cell; public float[] h; public bool[] ok;
+            public int Index(Vector3 p) => Mathf.Clamp(Mathf.RoundToInt((p.z - z0) / cell), 0, n - 1) * n + Mathf.Clamp(Mathf.RoundToInt((p.x - x0) / cell), 0, n - 1);
+        }
+
+        private static WalkGrid BuildWalkGrid(Terrain t)
+        {
+            var g = new WalkGrid { n = 600, x0 = -300f, z0 = -300f, cell = 1f };
+            g.h = new float[g.n * g.n]; g.ok = new bool[g.n * g.n];
+            float ty = t.transform.position.y;
+            for (int iz = 0; iz < g.n; iz++)
+                for (int ix = 0; ix < g.n; ix++)
+                {
+                    float x = g.x0 + ix * g.cell, z = g.z0 + iz * g.cell;
+                    float h = t.SampleHeight(new Vector3(x, 0f, z)) + ty;
+                    int i = iz * g.n + ix;
+                    g.h[i] = h;
+                    bool water = h < WorldLayout.GreatLakeWaterY + 0.3f && Island01Builder.WaterMask(x, z) > 0.3f;
+                    g.ok[i] = !water && WorldLayout.IslandEdgeDistance(x, z) > 1f;
+                }
+            return g;
+        }
+
+        /// <summary>Flood fill on foot (no climbing, no swimming) from a point.</summary>
+        private static bool[] Walk(WalkGrid g, Vector3 from)
+        {
+            var seen = new bool[g.n * g.n];
+            int s = g.Index(from);
+            // Snap to the nearest walkable cell within 3 m.
+            if (!g.ok[s])
+                for (int r = 1; r <= 3 && !g.ok[s]; r++)
+                    for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++)
+                    {
+                        int c = s + dz * g.n + dx;
+                        if (c >= 0 && c < g.ok.Length && g.ok[c]) { s = c; dz = r + 1; break; }
+                    }
+            if (!g.ok[s]) return seen;
+            var q = new Queue<int>();
+            q.Enqueue(s); seen[s] = true;
+            int[] off = { 1, -1, g.n, -g.n };
+            while (q.Count > 0)
+            {
+                int i = q.Dequeue();
+                int ix = i % g.n;
+                foreach (var o in off)
+                {
+                    int j = i + o;
+                    if (j < 0 || j >= seen.Length || seen[j] || !g.ok[j]) continue;
+                    if ((o == 1 && ix == g.n - 1) || (o == -1 && ix == 0)) continue;
+                    if (Mathf.Abs(g.h[j] - g.h[i]) > WalkStep) continue;
+                    seen[j] = true; q.Enqueue(j);
+                }
+            }
+            return seen;
+        }
+
+        private static Vector3 RampPoint(int i, bool end)
+        {
+            var c = WorldLayout.MountainCenter;
+            var r = WorldLayout.MountainRamps[i];
+            float ang = end ? r.w : r.y;
+            float rr = Island01Builder.RampRadius(i, ang);
+            float a = ang * Mathf.Deg2Rad;
+            return new Vector3(c.x + Mathf.Cos(a) * rr, 0f, c.z + Mathf.Sin(a) * rr);
+        }
+
+        private static void CheckMountainAccess(Report r)
+        {
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            var g = BuildWalkGrid(t);
+            var summit = WorldLayout.SummitCenter + new Vector3(-12f, 0f, 0f);
+
+            var fromDock = Walk(g, new Vector3(-2f, 0f, 104f));
+            r.Check(fromDock[g.Index(new Vector3(-2f, 0f, 104f))], "dock shore isn't walkable ground");
+            r.Check(fromDock[g.Index(WorldLayout.TownCenter)], "town not reachable on foot from the lake dock");
+            r.Check(!fromDock[g.Index(summit)], "mountain summit is reachable ON FOOT from the dock - the moat leaks (step 1)");
+            r.Check(!fromDock[g.Index(Island01Builder.BoatLandingPoint())], "mountain boat landing is reachable on foot - should need the boat (step 1)");
+            var fromHousing = Walk(g, WorldLayout.HousingAreaCenter);
+            r.Check(!fromHousing[g.Index(summit)], "mountain reachable on foot from the housing area (step 1)");
+
+            // Stage 1: landing -> road A -> bench 1, and no further without climbing.
+            var s1 = Walk(g, Island01Builder.BoatLandingPoint());
+            r.Check(s1[g.Index(RampPoint(0, true))], "road A doesn't connect the boat landing to bench 1 (step 1)");
+            r.Check(!s1[g.Index(RampPoint(1, false))], "bench 2 reachable without climb wall 1 (step 1)");
+            // Stage 2: bench 2 -> road B -> bench 3, not bench 4.
+            var s2 = Walk(g, RampPoint(1, false));
+            r.Check(s2[g.Index(RampPoint(1, true))], "road B doesn't connect bench 2 to bench 3 (step 1)");
+            r.Check(!s2[g.Index(RampPoint(2, false))], "bench 4 reachable without climb wall 2 (step 1)");
+            // Stage 3: bench 4 -> steps -> summit.
+            var s3 = Walk(g, RampPoint(2, false));
+            r.Check(s3[g.Index(summit)], "road C (rock steps) doesn't reach the summit (step 1)");
+            r.Check(!s3[g.Index(Island01Builder.BoatLandingPoint())], "summit connects to the shore on foot - there must be no walk-down path (step 1)");
+        }
+
+        private static void CheckMountainFeatures(Report r)
+        {
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            float G(Vector3 p) => t.SampleHeight(p) + t.transform.position.y;
+
+            // Summit pond and the waterfall it feeds.
+            var lp = WorldLayout.LedgePondCenter;
+            r.Check(G(lp) < WorldLayout.LedgePondWaterY - 0.5f, $"ledge pond hollow missing: ground {G(lp):0.0} at the pond (water {WorldLayout.LedgePondWaterY})");
+            var fall = GameObject.Find("Waterfall_Water");
+            r.Check(fall != null, "waterfall water missing (run step 4)");
+            if (fall != null)
+            {
+                var mesh = fall.GetComponent<MeshFilter>().sharedMesh;
+                int buried = 0;
+                foreach (var v in mesh.vertices) { var w = fall.transform.TransformPoint(v); if (G(w) > w.y + 0.5f) buried++; }
+                r.Check(buried <= mesh.vertexCount / 10, $"waterfall is inside the cliff ({buried}/{mesh.vertexCount} points buried)");
+                var fb = fall.GetComponent<Renderer>().bounds;
+                r.Check(fb.size.y > 90f, $"waterfall only {fb.size.y:0} m tall - should run from the ledge pond to the lower lake");
+            }
+
+            // Church stands on the summit, not sunk into it.
+            var church = GameObject.Find("Zone06_Church");
+            if (church != null)
+                foreach (Transform c in church.transform)
+                    if (c.name.StartsWith("Model_"))
+                        r.Check(PrefabDressing.Bounds(c.gameObject).min.y > WorldLayout.SummitY - 1.5f, $"church is sunk into the summit (base {PrefabDressing.Bounds(c.gameObject).min.y:0.0})");
+
+            // Climb walls: ledges one jump apart, each fixed to rock.
+            var mc = WorldLayout.MountainCenter;
+            foreach (var wallT in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (!wallT.name.StartsWith("ClimbWall_")) continue;
+                var holds = wallT.Find("Ledges");
+                r.Check(holds != null && holds.childCount >= 5, $"{wallT.name}: too few climb ledges");
+                if (holds == null) continue;
+                var ys = new List<float>();
+                int loose = 0;
+                float topY = float.MinValue;
+                foreach (Transform l in holds) topY = Mathf.Max(topY, l.position.y);
+                foreach (Transform l in holds)
+                {
+                    ys.Add(l.position.y);
+                    // Rock rises behind the ledge's back edge, and there's open air in front of it.
+                    var toRock = new Vector3(mc.x - l.position.x, 0f, mc.z - l.position.z).normalized;
+                    float top = l.position.y + 0.12f;
+                    bool wall = G(l.position + toRock * 0.9f) >= top + 0.4f;
+                    bool air = G(l.position - toRock * 0.5f) <= top - 0.05f;
+                    // The topmost ledge sits on the rounded rim (it's the step to mantle from): no drop needed in front.
+                    if (!wall || (!air && l.position.y < topY - 0.01f)) loose++;
+                }
+                ys.Sort();
+                float gap = 0f;
+                for (int i = 1; i < ys.Count; i++) gap = Mathf.Max(gap, ys[i] - ys[i - 1]);
+                r.Check(gap <= 2.1f, $"{wallT.name}: a {gap:0.0} m gap between ledges (max jump 2.1 m)");
+                r.Check(loose == 0, $"{wallT.name}: {loose} ledges either hang off nothing or are buried in the rock");
+            }
         }
 
         private static void CheckCave(Report r)
@@ -277,6 +440,85 @@ namespace Subject22.World
             }
             r.Check(bad == 0, $"{bad} visible renderers use non-URP materials (pink), e.g. {example}");
             r.Check(GameObject.Find("Antenna_ActII_Repair") != null, "Act II antenna missing next to the starting bunker");
+        }
+
+        private static void CheckPopulation(Report r)
+        {
+            if (PrefabDressing.PackPresent)
+            {
+                int furnished = 0, items = 0;
+                foreach (var n in new[] { "ClockBuilding_2Storey", "Ruin_A", "Ruin_B", "Ruin_C", "Ruin_D", "Ruin_E", "House_Large_GlassBox", "House_B", "House_C", "House_D" })
+                {
+                    var g = GameObject.Find(n)?.transform.Find("Populate_Interior");
+                    if (g == null) continue;
+                    if (g.childCount > 0) furnished++;
+                    items += g.childCount;
+                    // Every item is indoors: something solid above it.
+                    foreach (Transform it in g)
+                    {
+                        var b = PrefabDressing.Bounds(it.gameObject);
+                        bool roof = Physics.Raycast(new Vector3(b.center.x, b.max.y + 0.05f, b.center.z), Vector3.up, 15f, ~0, QueryTriggerInteraction.Ignore);
+                        r.Check(roof, $"{n}: {it.name} is outside / under open sky");
+                    }
+                }
+                r.Check(furnished >= 8, $"only {furnished}/10 buildings have furniture (run step 6)");
+                r.Warn(items >= 60, $"only {items} household items placed across the town and houses");
+            }
+            foreach (var c in new[] { "Creature_BearBoss", "Creature_MutatedDog", "Creature_MutatedDog_A", "Creature_MutatedDog_B",
+                                      "Creature_WhiteWolf", "Creature_AlphaWolf", "Creature_Wolf_A", "Creature_Wolf_B", "Creature_Wolf_C" })
+            {
+                var go = GameObject.Find(c);
+                r.Check(go != null, $"{c} missing (run step 6)");
+                if (go == null) continue;
+                // Body bounds only (not the fog particles).
+                Bounds b = default; bool any = false;
+                foreach (var rend in go.GetComponentsInChildren<Renderer>())
+                {
+                    if (rend is ParticleSystemRenderer) continue;
+                    if (!any) { b = rend.bounds; any = true; } else b.Encapsulate(rend.bounds);
+                }
+                r.Check(go.transform.Find("MutationFX") != null, $"{c} has no mutation fog / glow (run step 6)");
+                var bodyMat = go.GetComponentInChildren<Renderer>()?.sharedMaterial;
+                var tex = bodyMat != null && bodyMat.HasProperty("_BaseMap") ? bodyMat.GetTexture("_BaseMap") : null;
+                r.Check(tex != null && tex.name.EndsWith("_Mutated"), $"{c} isn't using its mutated (desaturated + blood) texture");
+                r.Check(b.size.y < 3f && Vector3.Angle(go.transform.up, Vector3.up) < 100f, $"{c} has an odd size or orientation ({b.size})");
+                bool grounded = Physics.Raycast(new Vector3(b.center.x, b.min.y + 0.3f, b.center.z), Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(grounded, $"{c} is floating");
+            }
+            r.Check(GameObject.Find("MakeshiftBow_Model") != null, "makeshift bow not placed at the shore corpse (run step 6)");
+            var croc = GameObject.Find("Creature_Crocodile_ActIV");
+            r.Check(croc != null, "Act IV crocodile missing at the boat-break point (run step 6)");
+            if (croc != null)
+            {
+                var cb = PrefabDressing.Bounds(croc);
+                r.Check(cb.max.y > WorldLayout.GreatLakeWaterY && cb.min.y < WorldLayout.GreatLakeWaterY, "crocodile isn't lurking at the lake surface");
+            }
+            // No imported model may bring its own scene lights (one downloaded model had two 100000-lux suns).
+            int dirLights = 0;
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && l.isActiveAndEnabled) dirLights++;
+            r.Check(dirLights <= 1, $"{dirLights} directional lights in the scene - an imported model brought its own sun");
+
+            // Abandoned look: rubble piles sit on the ground and nothing in the world renders pink.
+            var world = GameObject.Find("World_Root");
+            if (world == null) return;
+            int piles = 0, floating = 0;
+            foreach (var t in world.GetComponentsInChildren<Transform>())
+            {
+                if (t.name != "RubblePile") continue;
+                piles++;
+                if (!Physics.Raycast(t.position + Vector3.up * 0.3f, Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore)) floating++;
+            }
+            if (PrefabDressing.PackPresent)
+            {
+                r.Check(piles >= 25, $"only {piles} rubble piles (run step 6)");
+                r.Check(floating == 0, $"{floating} rubble piles have no ground under them");
+            }
+            var pink = new HashSet<string>();
+            foreach (var rend in world.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in rend.sharedMaterials)
+                    if (m != null && m.shader != null && (m.shader.name == "Hidden/InternalErrorShader" || m.shader.name == "Standard" || m.shader.name.StartsWith("Legacy Shaders/")))
+                        pink.Add(m.name + " (" + rend.name + ")");
+            r.Check(pink.Count == 0, $"{pink.Count} materials render pink in URP: {string.Join(", ", new List<string>(pink).GetRange(0, Mathf.Min(6, pink.Count)))}");
         }
 
         private static void CheckProps(Report r)
