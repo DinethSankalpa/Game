@@ -24,6 +24,13 @@ namespace Subject22.Items
         [SerializeField] UnityEvent onPickedUp = new UnityEvent();
 
         bool _taken;
+        public bool Taken => _taken;
+        public void RestoreTaken(bool taken)
+        {
+            if (_taken == taken) return;
+            _taken = taken;
+            gameObject.SetActive(!taken);
+        }
 
         public float HoldDuration => holdDuration;
         public UnityEvent OnPickedUp => onPickedUp;

@@ -6,7 +6,7 @@ namespace Subject22.Story
 {
     /// <summary>
     /// What has happened so far in the story, as named flags: "act1_ate_food", "act1_radio_tested"...
-    /// Later acts check these instead of keeping their own state. Not saved to disk yet.
+    /// Later acts check these instead of keeping their own state. Act I checkpoints persist these flags.
     /// </summary>
     public static class StoryState
     {

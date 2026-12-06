@@ -24,6 +24,10 @@ namespace Subject22.Story
         [SerializeField] UnityEvent onTriggered = new UnityEvent();
 
         bool _fired;
+        public void RestoreFlag()
+        {
+            if (!string.IsNullOrEmpty(setsFlag)) _fired = StoryState.Has(setsFlag);
+        }
 
         public UnityEvent OnTriggered => onTriggered;
 

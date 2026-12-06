@@ -93,6 +93,7 @@ namespace Subject22.Story
                 ScreenUI.Say("Day two. Someone else is out there.");
             });
             BuildPath();
+            gameObject.AddComponent<ActCheckpoint>().Init(this, dog, radio.GetComponent<Interactable>());
         }
 
         void BuildPath()
@@ -152,7 +153,7 @@ namespace Subject22.Story
                 string turn = Mathf.Abs(angle) < 15 ? "Ahead" : angle > 0 ? "Right" : "Left";
                 guide = $"   {turn}  {delta.magnitude:0} m";
             }
-            GUI.Box(new Rect(Screen.width - 310,14,300,48), "ACT I\n" + task + guide);
+            GUI.Box(new Rect(Screen.width - 310,14,300,48), "ACT I    /    F5 Save    F9 Load\n" + task + guide);
         }
     }
 }
