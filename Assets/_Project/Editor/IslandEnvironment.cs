@@ -67,7 +67,7 @@ namespace Subject22.EditorTools
             if(old)Object.DestroyImmediate(old);
             world=Node(null,Root,Vector3.zero);
             LoadPalette();
-            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); DressCourtyard();
+            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker(); AddUnderstory(); DressCourtyard();
             EditorSceneManager.MarkSceneDirty(world.gameObject.scene);
         }
         static void LoadPalette()
@@ -401,6 +401,45 @@ namespace Subject22.EditorTools
                 Beam(pole,V(0,3.15f,0),V(-.72f,3.85f,0),.075f,brass);
                 Part(pole,"Shade",V(-1,3.72f,0),V(.61f,.14f,.54f),slate);
                 Lamp(pole,V(-1,3.48f,0),new Color(1,.63f,.3f),3);
+            }
+        }
+
+        internal static void AddUnderstory()
+        {
+            world=GameObject.Find(Root).transform;
+            if(world.Find("Understory"))return;
+            LoadPalette();
+            var cover=Node(world,"Understory",Vector3.zero);
+            var town=world.Find("Town Courtyard");
+            var terrain=GameObject.Find("Cube (1)").GetComponentInChildren<Terrain>();
+            var rng=new System.Random(227);
+            void Tuft(Vector3 p,float height){
+                var t=Node(cover,"Wild sedge",p,rng.Next(360));
+                for(int k=0;k<5;k++){
+                    float h=height*rng.Next(65,120)/100f;
+                    var axis=Quaternion.Euler(0,k*72,0)*Quaternion.Euler(0,0,25+k*6);
+                    var leaf=Part(t,"Blade",axis*U*(h*.38f),V(.11f,h,.055f),k%2==0?moss:fir);
+                    leaf.transform.localRotation=axis;
+                }
+            }
+            foreach(int s in new[]{-1,1}){
+                for(int i=0;i<8;i++)
+                    Tuft(town.TransformPoint(V(s*(8.18f+.06f*(i%3)),.065f,-6.9f+i*.79f)),.4f+i*.04f);
+                for(int k=0;k<7;k++){
+                    var p=town.TransformPoint(V(s*(4.3f+.55f*k),.06f,6.67f));
+                    Part(cover,"Low scrub",p+U*.21f,V(.91f,.54f,.78f),k%3==0?fir:moss,false,PrimitiveType.Sphere);
+                    Tuft(p+Vector3.back*.39f,.45f);
+                }
+            }
+            var forest=world.Find("Woods (dead conifers)");
+            foreach(Transform tree in forest){
+                if(tree.name!="Wind pine")continue;
+                var p=tree.position+V(.69f,0,.46f);
+                float y=terrain.SampleHeight(p)+terrain.transform.position.y;
+                if(Mathf.Abs(y-tree.position.y)>.65f)continue;
+                p.y=y;
+                Tuft(p,.72f);
+                Part(cover,"Lichen stone",p+Vector3.left*.42f,V(.86f,.36f,.58f),rock,false,PrimitiveType.Sphere);
             }
         }
 
