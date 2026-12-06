@@ -66,12 +66,73 @@ namespace Subject22.EditorTools
             var old=GameObject.Find(Root);
             if(old)Object.DestroyImmediate(old);
             world=Node(null,Root,Vector3.zero);
+            LoadPalette();
+            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church(); AddChurchBunker();
+            EditorSceneManager.MarkSceneDirty(world.gameObject.scene);
+        }
+        static void LoadPalette()
+        {
             wood=Mat("Cedar","74503B"); slate=Mat("Slate","35464B"); plaster=Mat("Lime","C0AD8C");
             brass=Mat("Ochre","CD873D"); rock=Mat("Basalt","544F4B"); fir=Mat("Spruce","315348");
             iron=Mat("Iron","384144"); rust=Mat("Oxide","914A34"); dark=Mat("Shadow","18272D"); moss=Mat("Sage","697650");
             glass=Mat("Amber","FFBC60");glass.EnableKeyword("_EMISSION");glass.SetColor("_EmissionColor",new Color(2.4f,1.15f,.32f));
-            Surfaces(); ResolveTerrain(); Bunker(); Cave(); Town(); Wilderness(); Church();
-            EditorSceneManager.MarkSceneDirty(world.gameObject.scene);
+        }
+        internal static void AddChurchBunker()
+        {
+            world=GameObject.Find(Root).transform;
+            const string siteName="Church Bunker Hatch (Campsite 3, fast travel)";
+            if(world.Find(siteName))return;
+            LoadPalette();
+            var site=Site(siteName);
+            var lower=Node(site,"Refuge 03",V(0,-12,0));
+            var outside=Node(site,"Hatch landing",V(0,.3f,0),180);
+            var inside=Node(lower,"Ladder landing",V(0,.08f,1.15f),180);
+            var hatch=Part(site,"Service hatch",V(0,.08f,0),V(1.95f,.18f,1.95f),iron,true);
+            var enter=hatch.AddComponent<IslandPassage>();
+            enter.landing=inside;enter.actionText="Enter church bunker";
+            for(int i=-3;i<=3;i++)
+                Part(site,"Grip strip",V(i*.23f,.18f,0),V(.07f,.02f,1.5f),i%2==0?brass:slate);
+            Part(site,"Marker post",V(1.2f,.8f,.68f),V(.14f,1.6f,.14f),iron,true);
+            Lamp(site,V(1.2f,1.7f,.68f),new Color(.44f,.81f,1),1.4f);
+            Part(lower,"Floor",V(0,-.12f,0),V(8,.24f,6),slate,true);
+            Part(lower,"Ceiling",V(0,3.35f,0),V(8,.3f,6),rock,true);
+            foreach(int sign in new[]{-1,1}){
+                Part(lower,"End wall",V(0,1.6f,sign*3),V(8,3.2f,.25f),rock,true);
+                Part(lower,"Side wall",V(sign*4,1.6f,0),V(.24f,3.2f,6),rock,true);
+                Part(lower,"Paint stripe",V(sign*3.86f,1.32f,0),V(.04f,.21f,5.8f),brass);
+                Part(lower,"Ladder stile",V(sign*.39f,1.55f,2.54f),V(.08f,3.1f,.08f),iron);
+                for(int j=-2;j<=2;j++)Part(lower,"Rib",V(sign*3.78f,1.6f,j*1.24f),V(.14f,3.2f,.13f),iron);
+            }
+            var ladder=Part(lower,"Return ladder",V(0,1.52f,2.68f),V(.86f,3.04f,.14f),slate,true);
+            var leave=ladder.AddComponent<IslandPassage>();
+            leave.landing=outside;leave.actionText="Climb to church terrace";
+            for(int i=0;i<10;i++)Part(lower,"Rung",V(0,.22f+i*.31f,2.5f),V(.8f,.06f,.08f),brass);
+            Part(lower,"Supply desk",V(0,.44f,-2.33f),V(3,.88f,.76f),wood,true);
+            Part(lower,"Wayfinding panel",V(0,1.99f,-2.83f),V(3.25f,.7f,.04f),dark);
+            Text(lower,"03   /   RESERVE",V(0,1.99f,-2.79f),180);
+            Lamp(lower,V(-1.5f,2.64f,-1.72f),new Color(1,.7f,.42f),6);
+            Lamp(lower,V(1.9f,2.45f,1.8f),new Color(.35f,.75f,1),4);
+            for(int j=0;j<2;j++){
+                Part(lower,"Cot",V(-3.1f,.44f+j*1.22f,-.5f),V(1.25f,.18f,2.32f),wood,true);
+                Part(lower,"Bedroll",V(-3.1f,.61f+j*1.22f,-.5f),V(1.16f,.17f,2.18f),moss);
+            }
+            for(int j=0;j<3;j++){
+                Part(lower,"Locker",V(3.25f,1,j*1.04f-1),V(.9f,2,.97f),iron,true);
+                Part(lower,"Latch",V(2.78f,1.1f,j*1.04f-1),V(.08f,.25f,.06f),brass);
+            }
+            void Stock(string item,float x,int amount,Material finish){
+                var box=Part(lower,item+" case",V(x,1.04f,-2.25f),V(.83f,.32f,.46f),finish,true);
+                var pickup=box.AddComponent<Subject22.Items.Pickup>();
+                var so=new SerializedObject(pickup);
+                var list=so.FindProperty("items");list.arraySize=1;
+                var definition=AssetDatabase.LoadAssetAtPath<Subject22.Items.ItemDefinition>("Assets/_Project/Data/Items/"+item+".asset");
+                if(!definition)throw new System.InvalidOperationException(item+" missing");
+                var row=list.GetArrayElementAtIndex(0);
+                row.FindPropertyRelative("item").objectReferenceValue=definition;
+                row.FindPropertyRelative("amount").intValue=amount;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            Stock("Battery",-.72f,2,brass);Stock("Crowbar",.72f,1,rust);
         }
         static void Surfaces()
         {
@@ -345,7 +406,3 @@ namespace Subject22.EditorTools
         }
     }
 }
-
-
-
-
