@@ -1,6 +1,7 @@
 # AGENT.md — Subject 22: state of the project and what comes next
 
 Read this first if you are a developer or an AI agent picking up the project.
+**Open bugs and the work still to do, by area, are in `BUGS_AND_TODO.md`.** Terrain texture painting is done by Dineth; don't repaint the splatmap.
 The design is in the two PDFs in the repo root:
 - `Master Game Design Document (Subject 22).md (4).pdf`: story, acts, mechanics
 - `Environment, Terrain & Unity-MCP Specification.md.pdf`: world and zones
