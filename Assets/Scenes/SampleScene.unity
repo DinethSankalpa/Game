@@ -183976,7 +183976,7 @@ MonoBehaviour:
     position: {x: -104.999985, y: 16.866142, z: 25}
     yaw: 0
   - label: Cave
-    position: {x: -30, y: 12, z: 110}
+    position: {x: -55, y: 14, z: 66}
     yaw: 0
   - label: Rock shelter and dock
     position: {x: 0.5, y: 10.946621, z: 123.50003}
