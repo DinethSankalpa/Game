@@ -93,8 +93,8 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 112000000, guid: 5bbb7e35965dc0343b87d484877a2232, type: 2}
-  m_LightingSettings: {fileID: 0}
+  m_LightingDataAsset: {fileID: 112000000, guid: ba4520481adc1bc4bbdf52c06f6d3f95, type: 2}
+  m_LightingSettings: {fileID: 4890085278179872738, guid: 91ca958000ddd61428ff0f7aa9c499c0, type: 2}
 --- !u!196 &4
 NavMeshSettings:
   serializedVersion: 2
@@ -183976,7 +183976,7 @@ MonoBehaviour:
     position: {x: -104.999985, y: 16.866142, z: 25}
     yaw: 0
   - label: Cave
-    position: {x: -30, y: 12, z: 110}
+    position: {x: -55, y: 14, z: 66}
     yaw: 0
   - label: Rock shelter and dock
     position: {x: 0.5, y: 10.946621, z: 123.50003}

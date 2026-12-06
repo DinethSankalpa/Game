@@ -31,11 +31,11 @@ Each bug lists what's wrong, the known or likely cause, and where to fix it. The
 | # | Bug | Cause | Where to fix |
 |---|---|---|---|
 | B6 | ~~**Stamina drains too fast.**~~ **Fixed (Maneesha, `feature/stamina-tuning`).** | Sprint drained 20/s and a jump cost 10, while regen was 15/s after a 1 s delay. Climbing ledges cost 4 each. | Now: sprint 8/s, jump 5, regen 20/s, vault 3, ledge jump 2, fast swim 8/s. Changed in the script defaults and on the Player in `SampleScene` and `Team_Blockout`. Fine-tune in Play mode if needed. |
-| B7 | **Can't move backward at the F9 teleport (mountain boat landing).** | Not yet diagnosed. Likely the bow's pickup box (`PickupCollider` on `Pickup_MakeshiftBow_ShoreCorpse`, 1.5 m behind the landing) or the steep bank behind. | Check the colliders behind the F9 spot. Shrink the bow's pickup box to the bow's size, or move the teleport point. |
-| B8 | **On the last step of a climb wall the camera passes through the rock for a moment.** | **Confirmed in the code.** `PlayerTraversal.TryMantleFromLedge` moves straight up from the hang point, then inward. The rim overhangs the ledge, so the path goes through the rock lip. | Move the via point outward first (hang point + wall normal × 0.6) and higher, or follow the surface. Optional: blend the camera near-clip during the move. |
-| B9 | **No prone, so the player can't get all the way through the cave.** | The controller only has standing (1.8 m) and crouching (1.0 m). One or more tunnel sections are lower than 1.0 m, or narrower than the 0.35 m radius allows. | Add prone (Z key, capsule about 0.5 m, slow crawl) to `FirstPersonController`. Then make the verifier walk the cave with the real capsule sizes. The current check only tests head room at the nodes. |
+| B7 | ~~**Can't move backward at the F9 teleport (mountain boat landing).**~~ **Can't reproduce (Maneesha, `fix/climb-camera-clip`).** The boat landing is now on F8. | Checked: the bow's pickup box is 1.5 m to the north of the landing, not behind it, and there's no other collider within 7 m except the terrain. Nothing in the movement code blocks walking backward. Play-tested: walking forward and backward at F8 both work. | None needed now. If it comes back, note the exact spot and which way you were facing. |
+| B8 | ~~**On the last step of a climb wall the camera passes through the rock for a moment.**~~ **Fixed (Maneesha, `fix/climb-camera-clip`).** | `PlayerTraversal.TryMantleFromLedge` moved straight up from the hang point, then inward. The rim overhangs the ledge, so the path went through the rock lip. Where the face leans out, the camera could also end up inside the rock while hanging. | The climb over the top is now two legs: out from the wall and up past the rim, then in onto the top. It picks the smallest swing out (up to 1.2 m) that keeps the camera 0.25 m clear of rock the whole way. While hanging, the hang point moves up to 0.6 m out from the wall until the camera is clear. Tunable in the Inspector: `headClearance`, `maxHangPushOut`, `maxClimbOverPushOut`. |
+| B9 | ~~**No prone, so the player can't get all the way through the cave.**~~ **Fixed (Maneesha, `fix/climb-camera-clip`).** | The controller only has standing (1.8 m) and crouching (1.0 m). One or more tunnel sections are lower than 1.0 m, or narrower than the 0.35 m radius allows. | Added prone to `FirstPersonController`: **Z** lies down / gets up, **C** while prone gets up into a crouch. Capsule 0.6 m tall with a 0.28 m radius, crawl at 1 m/s, no sprint or jump. Getting up checks headroom (stand, else crouch, else stay down). While prone, no ladders, ledges or vaults; deep water stands the player up to swim. Play-tested through the cave. Still to do: make the verifier walk the cave with the real capsule sizes. |
 | B10 | **Can't swim underwater.** | Swimming is surface-only by design so far. | Dive with C, surface with Space, a breath meter, underwater fog. Needed for the sunken boats (`SunkenBoat_A_Ironhide`, `SunkenBoat_B_RadShield`) and the Act V flooded cave. |
-| B11 | **The F6 "Cave" teleport feels like it's inside the terrain.** | The teleport ray-casts down 2 m from the `Zone04_CavernSystem` marker. That marker is deep in the tunnel, under the terrain cover. | `PlayableBuilder.AddTeleports`: use the cave entrance marker and stand the player just outside the mouth, facing in. |
+| B11 | ~~**The F6 "Cave" teleport feels like it's inside the terrain.**~~ **Fixed (Maneesha, `fix/climb-camera-clip`).** | The teleport ray-casts down 2 m from the `Zone04_CavernSystem` marker. That marker is deep in the tunnel, under the terrain cover. | `PlayableBuilder.AddTeleports` now uses a point 4 m outside the entrance mouth (`WorldLayout.CaveEntranceMouth`), facing in. The saved teleport in `SampleScene` was moved to match, about 2-3 m above the ground (rebuilding step 8 puts it exactly on the ground). |
 
 ### Bunkers
 
@@ -56,13 +56,14 @@ Each bug lists what's wrong, the known or likely cause, and where to fix it. The
 | B19 | **Animals are too small.** | Current sizes: white wolf 1.1 m high, alpha wolf 1.4 m, dog 0.8 m, bear 1.9 m, crocodile 4.8 m long. | `PopulateBuilder.Creatures` size arguments. Suggestion: wolves ×1.3, alpha ×1.5 (mutated), dogs ×1.25, bear 2.6 m, crocodile 6 m. |
 | B20 | **Lake water is 1 m lower in the scene than the builder makes it** (`Water_GreatLake` local y = −1). | A hand edit in the scene. Rebuilding step 1 will undo it. | Decide which height is right, then put it in `WorldLayout.GreatLakeWaterY`. |
 | B21 | One climb ledge (`ClimbWall_East_SouthOfFalls/ClimbLedge_46`) had been moved 0.9 m in the saved scene. | A hand edit. Fixed by rebuilding step 4. | Don't move generated objects by hand. |
+| B22 | ~~**Everything in shadow renders pure black** (e.g. the west climb wall at F9, which the sun never reaches).~~ **Fixed (Maneesha, `fix/climb-camera-clip`).** | `SampleScene` takes its ambient light from the skybox, which Unity keeps in a generated `LightingData.asset`. The scene pointed at one that was never committed, so the ambient light was zero. | New menu **Subject 22 → Generate Sky Lighting (fixes black shadows)** generates only the sky light (no lightmaps, takes seconds) with `Assets/_Project/Lighting/SkyOnly.lighting`. The result in `Assets/Scenes/SampleScene/` is committed. Run it again after changing the skybox (Build Steps 7 or Rebuild Atmosphere) and commit that folder. |
 
 ---
 
 ## 2. Missing work by area (detail for whoever picks it up)
 
 ### Player (code: `Assets/_Project/Scripts/Player`)
-- **D1 Prone:** see B9.
+- ~~**D1 Prone:** see B9.~~ Done.
 - **D2 Diving:** see B10.
 - **D3 Stamina tuning:** see B6. Food and drink should restore stamina; the `Inventory.ApplyConsumable` hook exists.
 - **D4 Health, damage and fall damage:** nothing exists yet. Falls over about 6 m should hurt, and falls over 20 m kill (GDD 3.2).
@@ -105,7 +106,7 @@ Each bug lists what's wrong, the known or likely cause, and where to fix it. The
 
 ### Cave (Act III and Act V)
 - Fix the floating wood (B15).
-- Prone sections (B9).
+- ~~Prone sections (B9).~~ Prone added; the player can crawl through.
 - Torch-lit sections: the player's torch (B3) plus a few fixed light sources.
 - **Act V flood:**
   - `FloodWater_Cave_ActV` rising, then switch on `Shortcut_RubbleBlocker_ActIII`.

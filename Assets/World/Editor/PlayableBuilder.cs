@@ -399,8 +399,10 @@ namespace Subject22.World
             Add("Cliff edge (Act I reveal)", Marker("Zone_CliffEdge_ActI_Reveal"), 270f);
             Add("Abandoned town", Marker("Zone02_AbandonedTown"));
             Add("Woods camp", Marker("Camp_ActII"));
-            var cave = Find("Zone04_CavernSystem");
-            Add("Cave", cave != null ? Ground(cave.position, 2f, 12f) : (Vector3?)null);
+            // B11: the Zone04_CavernSystem marker is deep in the tunnel, under the terrain cover, so the old
+            // teleport felt like being inside the ground. Stand just outside the entrance mouth instead
+            // (the mouth opens to the south, towards the radioactive pond), facing in.
+            Add("Cave", Ground(WorldLayout.CaveEntranceMouth + new Vector3(0f, 0f, -4f), 3f, 8f), 0f);
             Add("Rock shelter and dock", Marker("FastTravel_Campsite2", 3f));
             var landing = Find("BoatLanding_MountainShore");
             if (landing != null)

@@ -7,7 +7,10 @@ namespace Subject22.Player
 {
     /// <summary>
     /// Play-testing helpers: F1 shows the controls, F2-F12 jump to the main areas of the map,
-    /// V toggles a free-fly camera (WASD, Space up, C down, Shift fast). Remove from the Player for release builds.
+    /// V toggles fly mode (WASD, Space up, C down, Shift fast), which still bumps into walls and the ground,
+    /// so it can't take the player out of the cave or into the terrain. While flying the body is prone-sized,
+    /// so it fits through the same low gaps as crawling; landing gets up as far as there is room. G toggles ghost fly, which goes
+    /// through everything, for getting around while testing. Remove from the Player for release builds.
     /// The teleport list is filled in by the world build (Subject 22 > Build Steps > 8).
     /// </summary>
     public class PlayerDevTools : MonoBehaviour
@@ -33,6 +36,7 @@ namespace Subject22.Player
         bool _help;
         float _helpUntil;
         bool _flying;
+        bool _ghost;   // flying straight through walls and terrain
 
         public List<Destination> Destinations => destinations;
 
@@ -50,7 +54,8 @@ namespace Subject22.Player
             if (kb == null) return;
 
             if (kb[Key.F1].wasPressedThisFrame) { _help = !_help; _helpUntil = 0f; }
-            if (kb[Key.V].wasPressedThisFrame) SetFlying(!_flying);
+            if (kb[Key.V].wasPressedThisFrame) SetFlying(!(_flying && !_ghost), false);
+            if (kb[Key.G].wasPressedThisFrame) SetFlying(!(_flying && _ghost), true);
 
             for (int i = 0; i < TeleportKeys.Length && i < destinations.Count; i++)
                 if (kb[TeleportKeys[i]].wasPressedThisFrame) GoTo(destinations[i]);
@@ -60,20 +65,25 @@ namespace Subject22.Player
 
         public void GoTo(Destination d)
         {
-            if (_flying) SetFlying(false);
+            if (_flying) SetFlying(false, false);
             if (_traversal != null) _traversal.Cancel();
             _fpc.Teleport(d.position + Vector3.up * 0.1f, d.yaw);
             UI.ScreenUI.Hint(d.label, 2.5f);
         }
 
-        void SetFlying(bool on)
+        void SetFlying(bool on, bool ghost)
         {
             _flying = on;
+            _ghost = on && ghost;
             if (_traversal != null) { _traversal.Cancel(); _traversal.enabled = !on; }
-            _cc.enabled = !on;
+            _cc.enabled = !_ghost;   // normal fly keeps the capsule, so walls and ground still stop it
+            if (on && !_ghost) _fpc.LieDownNow();   // flying position: fits through the low cave gaps
+            else if (!on) _fpc.GetUpIfRoom();
             _fpc.MovementSuspended = on;
             _fpc.ClearVelocity();
-            UI.ScreenUI.Hint(on ? "Fly mode on (V to land)" : "Fly mode off", 2f);
+            UI.ScreenUI.Hint(!on ? "Fly mode off"
+                           : _ghost ? "Ghost fly on: through walls (G to land)"
+                           : "Fly mode on (V to land)", 2f);
         }
 
         void Fly(Keyboard kb)
@@ -83,7 +93,9 @@ namespace Subject22.Player
                         + cam.right * ((kb[Key.D].isPressed ? 1f : 0f) - (kb[Key.A].isPressed ? 1f : 0f))
                         + Vector3.up * ((kb[Key.Space].isPressed ? 1f : 0f) - (kb[Key.C].isPressed ? 1f : 0f));
             float speed = kb[Key.LeftShift].isPressed ? flyFastSpeed : flySpeed;
-            transform.position += Vector3.ClampMagnitude(dir, 1f) * speed * Time.deltaTime;
+            Vector3 step = Vector3.ClampMagnitude(dir, 1f) * speed * Time.deltaTime;
+            if (_ghost) transform.position += step;
+            else _cc.Move(step);   // slides along walls instead of passing through them
         }
 
         void OnGUI()
@@ -97,12 +109,12 @@ namespace Subject22.Player
             var lines = new List<string>
             {
                 "CONTROLS",
-                "WASD move    Mouse look    Shift sprint    Space jump    C crouch",
+                "WASD move    Mouse look    Shift sprint    Space jump    C crouch    Z lie down / crawl",
                 "E interact (hold E for some things)    Esc free the mouse, click to look again",
                 "W + Space at a crate, car or low wall: vault over or climb onto it",
                 "Jump at a stone ledge on the mountain to grab it, then Space to climb ledge to ledge",
                 "Walk into a ladder holding W    Deep water: you swim (30 s before you tire)",
-                "V fly mode (Space up, C down, Shift fast)",
+                "V fly mode (Space up, C down, Shift fast)    G ghost fly: through walls, for testing",
                 "",
                 "TELEPORTS"
             };

@@ -42,6 +42,12 @@ namespace Subject22.Player
         [SerializeField] float ledgeReachUp = 2.7f;
         [SerializeField] float ledgeReachSide = 2.6f;
         [SerializeField] float ledgeJumpStaminaCost = 2f;
+        [Tooltip("Space kept clear around the camera while hanging and climbing over, so it never ends up inside the rock.")]
+        [SerializeField] float headClearance = 0.25f;
+        [Tooltip("How far the hang point may move away from the wall when the rock leans out over a ledge.")]
+        [SerializeField] float maxHangPushOut = 0.6f;
+        [Tooltip("How far out from the wall the climb over the top may swing to get past an overhanging rim.")]
+        [SerializeField] float maxClimbOverPushOut = 1.2f;
 
         [Header("Ladders")]
         [SerializeField] float ladderSpeed = 2.2f;
@@ -67,6 +73,7 @@ namespace Subject22.Player
         FirstPersonController _fpc;
         CharacterController _cc;
         PlayerStamina _stamina;
+        Transform _eye;
         State _state;
 
         // Scripted move (vault, mantle, ledge jumps): a quadratic Bezier from a to c through b.
@@ -74,6 +81,10 @@ namespace Subject22.Player
         float _t, _duration;
         State _after;
         Quaternion? _faceTo;
+        // Optional second leg, started when the first one ends (climbing over the top: out and up, then in).
+        bool _hasNextLeg;
+        Vector3 _nextVia, _nextTo;
+        float _nextSeconds;
 
         Collider _ledge;
         float _lateral;
@@ -103,6 +114,8 @@ namespace Subject22.Player
             _fpc = GetComponent<FirstPersonController>();
             _cc = GetComponent<CharacterController>();
             _stamina = GetComponent<PlayerStamina>();
+            var cam = GetComponentInChildren<Camera>();
+            _eye = cam != null ? cam.transform : null;
         }
 
         void Start() => RefreshLedges();
@@ -119,6 +132,7 @@ namespace Subject22.Player
         public void Cancel()
         {
             _rescuing = false;
+            _hasNextLeg = false;
             EndControl();
         }
 
@@ -155,12 +169,17 @@ namespace Subject22.Player
 
             if (WaterVolume.TryGetSurface(feet + Vector3.up * 0.1f, out float surface) && feet.y < surface - swimStartDepth)
             {
+                _fpc.StandUpNow();   // swimming always uses the full-size body
                 BeginSwim();
                 return;
             }
 
+            // Lying down (B9): no ladders, ledges or vaults until the player gets up (Z).
+            if (_fpc.IsProne) return;
+
             if ((mv.y > 0.1f || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder))
             {
+                _fpc.StandUpNow();
                 BeginLadder(ladder);
                 return;
             }
@@ -289,6 +308,7 @@ namespace Subject22.Player
 
         void BeginHang(Collider ledge, float lateral, float moveSeconds)
         {
+            _fpc.StandUpNow();   // a crouched grab hangs at full height
             _ledge = ledge;
             _lateral = lateral;
             LastAction = "grab " + ledge.name;
@@ -384,13 +404,58 @@ namespace Subject22.Player
                 if (hit.point.y < top - 0.3f || hit.point.y > top + ledgeReachUp) continue;
                 if (!Fits(hit.point)) continue;
 
-                Vector3 over = transform.position;
-                over.y = hit.point.y + 0.35f;
                 LastAction = "climb over the top onto " + hit.collider.name;
-                StartMove(over, hit.point + Vector3.up * 0.02f, 0.75f, State.Normal, null);
+                ClimbOver(hit.point + Vector3.up * 0.02f, f);
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Climb from the hang onto the top in two legs: out and up past the rim, then in onto the top.
+        /// Going straight up (as before) took the camera through the rock where the rim overhangs the ledge (B8).
+        /// Picks the smallest swing out from the wall that keeps the camera clear of rock the whole way.
+        /// </summary>
+        void ClimbOver(Vector3 target, Vector3 outward)
+        {
+            Vector3 a = transform.position;
+            Vector3 via1 = a, up = a, via2 = a;
+            for (float o = 0f; o <= maxClimbOverPushOut + 0.01f; o += 0.2f)
+            {
+                via1 = a + outward * o;                                        // move away from the wall first...
+                up = via1;
+                up.y = target.y + 0.1f;                                         // ...then up until the feet clear the rim
+                via2 = new Vector3(target.x, up.y, target.z);                   // ...then across onto the top
+                if (PathClear(a, via1, up) && PathClear(up, via2, target)) break;
+            }
+            // If nothing is fully clear, the widest swing is still used: it is the least bad.
+            _hasNextLeg = true;
+            _nextVia = via2;
+            _nextTo = target;
+            _nextSeconds = 0.35f;
+            StartMove(via1, up, 0.5f, State.Normal, null);
+        }
+
+        /// <summary>True if the camera stays out of rock along the curve a → c through b (same curve as UpdateMove).</summary>
+        bool PathClear(Vector3 a, Vector3 b, Vector3 c)
+        {
+            for (int i = 1; i <= 10; i++)
+            {
+                float s = i / 10f, u = 1f - s;
+                if (!HeadClear(u * u * a + 2f * u * s * b + s * s * c)) return false;
+            }
+            return true;
+        }
+
+        float EyeHeight => _eye != null ? _eye.localPosition.y : _fpc.StandingHeight * 0.9f;
+
+        /// <summary>True if nothing solid is within headClearance of where the camera would be with the feet at <paramref name="feet"/>.</summary>
+        bool HeadClear(Vector3 feet)
+        {
+            int n = Physics.OverlapSphereNonAlloc(feet + Vector3.up * EyeHeight, headClearance, _overlap, mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (!IsMine(_overlap[i])) return false;
+            return true;
         }
 
         void Release()
@@ -407,6 +472,10 @@ namespace Subject22.Player
             Vector3 f = Flat(ledge.transform.forward), r = Flat(ledge.transform.right);
             Vector3 p = ledge.bounds.center + f * (HalfDepth(ledge) + _cc.radius + 0.1f) + r * lateral;
             p.y = ledge.bounds.max.y - hangDrop;
+            // Where the rock leans out over the ledge, the camera would sit inside it and the view goes black (B8).
+            // Hang a little further from the wall until the head is clear.
+            for (float o = 0f; o <= maxHangPushOut + 0.01f; o += 0.1f)
+                if (HeadClear(p + f * o)) return p + f * o;
             return p;
         }
 
@@ -572,6 +641,12 @@ namespace Subject22.Player
                 transform.rotation = Quaternion.Slerp(transform.rotation, _faceTo.Value, Mathf.Min(1f, 12f * Time.deltaTime));
             if (_t < 1f) return;
 
+            if (_hasNextLeg)
+            {
+                _hasNextLeg = false;
+                StartMove(_nextVia, _nextTo, _nextSeconds, _after, _faceTo);
+                return;
+            }
             if (_after == State.Hanging) { _state = State.Hanging; return; } // the capsule stays off while hanging
             EndControl();
         }
