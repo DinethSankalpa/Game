@@ -833,6 +833,13 @@ namespace Subject22.World
             r.Check(GameObject.Find("Pickup_Crowbar_T1/PickupModel") != null, "crowbar model not placed at Pickup_Crowbar_T1 (run step 6)");
         }
 
+        /// <summary>The largest side of everything visible under go (or the largest horizontal side).</summary>
+        private static float Biggest(GameObject go, bool horizontalOnly)
+        {
+            var s = PrefabDressing.Bounds(go).size;
+            return horizontalOnly ? Mathf.Max(s.x, s.z) : Mathf.Max(s.x, Mathf.Max(s.y, s.z));
+        }
+
         private static void CheckProps(Report r)
         {
             var chain = GameObject.Find("OrganizerBridge_Model");
@@ -843,10 +850,38 @@ namespace Subject22.World
             if (slots != null)
             {
                 int boxes = 0, crates = 0;
-                foreach (Transform c in slots.transform) { if (c.name.StartsWith("LootCrate")) crates++; else boxes++; }
+                int tiny = 0; string tinyEg = "";
+                foreach (Transform c in slots.transform)
+                {
+                    if (!c.name.StartsWith("LootCrate")) { boxes++; continue; }
+                    crates++;
+                    float big = Biggest(c.gameObject, false);
+                    if (big < 0.4f) { tiny++; tinyEg = $"{c.name} {big:0.00} m"; }
+                }
                 r.Check(crates == boxes && boxes >= 12, $"loot crates {crates} for {boxes} slots (expected one each, 12-15 slots)");
+                r.Check(tiny == 0, $"B1: {tiny} loot crates are too small to see (e.g. {tinyEg}; should be about {MustUsePropsPlacer.CrateLength} m)");
             }
-            r.Check(Exists("MilitaryRadio_Model"), "military radio model not placed (run step 5)");
+            var radioModel = GameObject.Find("MilitaryRadio_Model");
+            r.Check(radioModel != null, "military radio model not placed (run step 5)");
+            if (radioModel != null)
+            {
+                float w = Biggest(radioModel, true);
+                r.Check(w >= 0.3f, $"B2: military radio only {w:0.00} m wide (should be about {MustUsePropsPlacer.RadioWidth} m)");
+                var table = radioModel.transform.parent.Find("Radio_Table");
+                if (table != null)
+                {
+                    float topY = table.TransformPoint(new Vector3(0f, 0.5f, 0f)).y;
+                    foreach (var n in new[] { "MilitaryRadio_Model", "RadioHeadphones_Model", "RadioBattery_Model" })
+                    {
+                        var m = radioModel.transform.parent.Find(n);
+                        r.Check(m != null, $"B2: {n} not placed on the radio table (run step 5)");
+                        if (m == null) continue;
+                        var b = PrefabDressing.Bounds(m.gameObject);
+                        r.Check(Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) >= 0.08f, $"B2: {n} is too small to see ({b.size.x:0.00} x {b.size.y:0.00} x {b.size.z:0.00} m)");
+                        r.Check(Mathf.Abs(b.min.y - topY) < 0.05f, $"B2: {n} isn't sitting on the table (base {b.min.y:0.00}, table top {topY:0.00})");
+                    }
+                }
+            }
             r.Check(Exists("ConnectorCable_Model"), "connector cable model not placed (run step 5)");
         }
     }
