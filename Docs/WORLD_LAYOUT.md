@@ -47,7 +47,7 @@ Without the pack, the grey boxes stay and the build still works.
 | Cave entrance mouth | (-55, 11, 70) | III |
 | Cave exit mouth + bear ledge | (-5, 11, 127) | III |
 | Rock shelter campsite #2 (just outside the exit) | (0.5, 11, 123.5) | IV–V |
-| Great Lake (water y 8, ~100 m across) + dock/boat | (50, 8, 108) | IV–V |
+| Great Lake (water y 8, ~100 m across) + dock/boat (`Boat_ActIV`, rowable, breaks 31 m from the landing) | (50, 8, 108) | IV–V |
 | Mountain summit plateau (r 28 m), in its moat | (175, 120, 95) | IV–VI |
 | Boat landing on the mountain (foot of road A) | (~88, 9, ~70) | IV |
 | Church (door faces west), graveyard | (167, 120, 92), (172, 120, 111) | IV–V |

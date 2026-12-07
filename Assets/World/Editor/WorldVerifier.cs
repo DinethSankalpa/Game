@@ -48,6 +48,7 @@ namespace Subject22.World
             CheckPlayable(r);
             CheckDescent(r);
             CheckActGates(r);
+            CheckBoat(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -676,6 +677,57 @@ namespace Subject22.World
         /// S3: every act gate is there, opens at the right act, says why, and really closes the way: its wall reaches
         /// below the floor and above a jump, and each end runs into rock or out over a drop, so there's no way round.
         /// </summary>
+        /// <summary>
+        /// The Act IV boat (TODO P3): it floats on the lake by the dock, the player can step off onto the deck,
+        /// it can row in a straight line to where it breaks, and the swim from there to the landing fits the swim limit.
+        /// </summary>
+        private static void CheckBoat(Report r)
+        {
+            var boats = Object.FindObjectsByType<Boat>(FindObjectsInactive.Include);
+            r.Check(boats.Length == 1, $"{boats.Length} Act IV boats (expected 1, run step 8)");
+            if (boats.Length != 1) return;
+            var boat = boats[0];
+            float waterY = boat.WaterY;
+            Vector3 p = boat.transform.position;
+            var lake = GameObject.Find("Water_GreatLake")?.GetComponent<WaterVolume>();
+            r.Check(lake != null && Mathf.Abs(lake.surfaceY - waterY) < 0.05f, $"boat thinks the lake is at y {waterY:0.00} but it is at {(lake != null ? lake.surfaceY : -1f):0.00} (run step 8)");
+            r.Check(Mathf.Abs(p.y - waterY) < 0.05f, $"boat isn't on the lake surface (y {p.y:0.00}, water {waterY:0.00})");
+            r.Check(WaterVolume.TryGetSurface(new Vector3(p.x, waterY - 0.5f, p.z), out _), "boat isn't moored in swimmable water");
+            var model = boat.transform.Find("Hull/Model_Boat");
+            r.Check(model != null, "boat has no Hull/Model_Boat");
+            r.Check(boat.HalfLength > 1.5f && boat.HalfLength < 3.5f, $"boat is {boat.HalfLength * 2f:0.0} m long (a rowing boat is 3-7 m)");
+            r.Check(boat.GetComponent<BoxCollider>() is BoxCollider bc && bc.enabled && !bc.isTrigger, "boat has no solid collider to aim E at");
+
+            // Moored alongside the dock: the deck is close enough to step off onto.
+            var deck = GameObject.Find("Dock_Deck");
+            if (deck != null)
+            {
+                var closest = deck.GetComponent<Collider>().ClosestPoint(p + Vector3.up * 0.7f);
+                float gap = Vector3.Distance(new Vector3(closest.x, 0f, closest.z), new Vector3(p.x, 0f, p.z)) - boat.HalfWidth;
+                r.Check(gap < 2.5f, $"the dock deck is {gap:0.0} m from the boat's side (get out needs it within 4 m)");
+            }
+
+            // A clear row from the dock to the break point: water under every step, no ground or rock in the way.
+            Vector3 land = boat.Landing; land.y = waterY;
+            Vector3 start = new Vector3(p.x, waterY, p.z);
+            Vector3 dir = land - start; float total = dir.magnitude; dir /= Mathf.Max(0.01f, total);
+            float rowTo = total - boat.BreakDistance;
+            r.Check(rowTo > 10f, $"the boat breaks only {rowTo:0} m from the dock (break {boat.BreakDistance:0} m from the landing, {total:0} m away)");
+            string stuck = null;
+            for (float d = boat.HalfLength + 1f; d < rowTo && stuck == null; d += 2f)
+            {
+                Vector3 q = start + dir * d;
+                if (!WaterVolume.TryGetSurfaceIgnoringDepth(new Vector3(q.x, waterY - 0.2f, q.z), out _)) stuck = $"leaves the water at {q:F0}";
+                else
+                    foreach (var h in Physics.RaycastAll(new Vector3(q.x, waterY + 0.5f, q.z), Vector3.down, 1.1f, ~0, QueryTriggerInteraction.Ignore))
+                        if (!h.collider.transform.IsChildOf(boat.transform)) { stuck = $"runs aground on {h.collider.name} at {q:F0}"; break; }
+            }
+            r.Check(stuck == null, "the straight row from the dock to the break point " + stuck);
+            // From the break the player swims (2.4 m/s, 30 s limit) to the landing.
+            r.Check(boat.BreakDistance / 2.4f < 25f, $"the swim from the break to the landing is {boat.BreakDistance:0} m, too far for the 30 s swim limit");
+            r.Check(RayDown(boat.Landing, waterY + 20f, out var lh, 40f) && lh.point.y > waterY - 0.2f, "the mountain boat landing isn't dry ground");
+        }
+
         private static void CheckActGates(Report r)
         {
             var root = GameObject.Find(PlayableBuilder.ActGatesRoot);

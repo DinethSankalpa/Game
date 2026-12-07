@@ -123,7 +123,7 @@ namespace Subject22.Player
                 "Walk into a ladder holding W    Deep water: you swim (30 s before you tire)",
                 "Hold E at a rope anchor (needs the grappling hook): S rope down, W climb, C let go",
                 "V fly mode (Space up, C down, Shift fast)    G ghost fly: through walls, for testing",
-                "O opens / closes every act gate (the invisible walls that keep you out of later acts' places)",
+                "O opens / closes every act gate (the invisible walls that keep you out of later acts' places; also lets you take the Act IV boat early)",
                 "",
                 "TELEPORTS"
             };

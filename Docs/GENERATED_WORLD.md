@@ -29,7 +29,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
 | Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
-| O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII). Teleports still go anywhere |
+| O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII), and lets you take the Act IV boat early. Teleports still go anywhere |
 | V | Fly mode (Space up, C down, Shift fast) |
 
 Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory` and `Pickup` under `Assets/_Project`, copied in from main. On top of them:
@@ -37,7 +37,7 @@ Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory
 - `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
 - `Ladder` and `WaterVolume`: small world components the build places.
 
-Not done yet: there's no boat, combat, health, saving, or creature AI. Use F9 to reach the mountain.
+Not done yet: combat, health, saving, or creature AI. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
 
 ---
 
