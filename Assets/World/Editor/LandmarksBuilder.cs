@@ -664,6 +664,12 @@ namespace Subject22.World
                 else
                 {
                     float beside = prevHalf + gap + ledgeWidth * 0.5f;
+                    // First, ledges sized from the rock itself: beside the end of the step above, find where there is
+                    // open air down to this height, and reach the ledge out to there (the cliff bulges differently
+                    // at every spot, so fixed reaches can all miss, as off the eagle platform's far end).
+                    foreach (float s in new[] { sign, -sign })
+                        foreach (float front in MeasuredReaches(prev, s, h, AngleFor(beside, s, h)))
+                            spots.Add((s, beside, front));
                     foreach (float s in new[] { sign, -sign })
                         foreach (float along in new[] { beside, beside + 1.2f, beside * 0.6f, 0f })
                             foreach (float front in ledgeFronts)
@@ -722,6 +728,44 @@ namespace Subject22.World
             float rockUnder = G(ropeFoot.x, ropeFoot.z);
             if (rockUnder > WorldLayout.LowerLakeWaterY + 6f && rockUnder < hookY - 6f)
                 Platform(platforms, "Descent_Platform_RappelLanding", hookDir, rockUnder + 0.4f, WorldLayout.DescentLandingSize, idx + 7, "RappelAnchor_2", out _);
+        }
+
+        /// <summary>
+        /// Ledge reaches (how far out past the rock face, at angle <paramref name="ang"/> and height h) that put a ledge
+        /// under the spots beside one end of <paramref name="upper"/> where the drop is open air all the way down:
+        /// the terrain under the 0.4, 1.4 and 2.4 m spots past the end is below h. Best (shortest) first, at most two.
+        /// Side <paramref name="s"/> +1 is the south end (the step's +right), -1 the north end.
+        /// </summary>
+        private static List<float> MeasuredReaches(BoxCollider upper, float s, float h, float ang)
+        {
+            var result = new List<float>();
+            var t = upper.transform;
+            Vector3 c = t.TransformPoint(upper.center);
+            Vector3 right = t.right, fwd = t.forward;
+            right.y = 0f; fwd.y = 0f; right.Normalize(); fwd.Normalize();
+            float halfW = upper.size.x * 0.5f * t.lossyScale.x, halfD = upper.size.z * 0.5f * t.lossyScale.z;
+            var mc = WorldLayout.MountainCenter;
+            var d = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+            float cliff = CliffDistance(d, h, Vector3.zero);
+            var reaches = new List<float>();
+            for (float k = -halfD + 0.3f; k <= halfD - 0.3f + 1e-3f; k += 0.5f)
+            {
+                bool air = true;
+                float furthest = 0f;
+                foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
+                {
+                    var p = c + right * s * (halfW + past) + fwd * k;
+                    if (G(p.x, p.z) > h - 0.25f) { air = false; break; }
+                    furthest = Mathf.Max(furthest, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(mc.x, mc.z)));
+                }
+                if (!air) continue;
+                float reach = furthest + 1.2f - cliff;   // the ledge reaches 1.2 m past the furthest landing spot
+                if (reach >= 1.9f && reach <= 9f) reaches.Add(reach);
+            }
+            reaches.Sort();
+            foreach (float r in reaches)
+                if (result.Count < 2 && (result.Count == 0 || r > result[0] + 0.4f)) result.Add(r);
+            return result;
         }
 
         /// <summary>The solid top of a descent step: a ledge's own box, or a platform's Floor.</summary>
