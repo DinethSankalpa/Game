@@ -584,8 +584,9 @@ namespace Subject22.World
             Vector3 dir = bottom - top; dir.y = 0f; dir.Normalize();
             Vector3 lip = top;
             for (int i = 0; i < 60; i++) { var n = lip + dir * 0.5f; if (G(n.x, n.z) < top.y - 2f) break; lip = n; }
-            BuildFallingWater(wf, top, lip, dir);
+            var pts = BuildFallingWater(wf, top, lip, dir);
             BuildDescent(wf, top, dir);
+            WaterfallFx.Build(wf, pts, dir);
         }
 
         static readonly Color DescentStoneTint = new Color(0.72f, 0.68f, 0.63f);
@@ -959,7 +960,7 @@ namespace Subject22.World
         /// lip to the lower lake (widening as it falls), the stream feeding it from the
         /// ledge pond, and mist where it lands.
         /// </summary>
-        private static void BuildFallingWater(Transform wf, Vector3 top, Vector3 lip, Vector3 dir)
+        private static List<Vector3> BuildFallingWater(Transform wf, Vector3 top, Vector3 lip, Vector3 dir)
         {
             var mc = WorldLayout.MountainCenter;
             var side = Vector3.Cross(Vector3.up, dir).normalized;
@@ -1054,6 +1055,7 @@ namespace Subject22.World
             var pr = mist.GetComponent<ParticleSystemRenderer>();
             pr.sharedMaterial = CreatureLook.ParticleMaterial("M_FX_Mist", CreatureLook.FogTexture(), false);
             pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return pts;
         }
 
         // ------------------------------------------------------------------

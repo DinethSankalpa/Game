@@ -188,6 +188,40 @@ namespace Subject22.World
             r.Check(!s3[g.Index(Island01Builder.BoatLandingPoint())], "summit connects to the shore on foot - there must be no walk-down path (step 1)");
         }
 
+        /// <summary>W3: splash, foam, spray and mist on the descent, and the roar, all where they should be.</summary>
+        private static void CheckWaterfallFx(Report r, Transform wf)
+        {
+            var fx = wf.Find("Waterfall_FX");
+            r.Check(fx != null, "waterfall FX missing (run step 4)");
+            if (fx == null) return;
+            float waterY = WorldLayout.LowerLakeWaterY;
+            foreach (var n in new[] { "Splash_Ring", "Splash_Spray", "Foam" })
+            {
+                var ps = fx.Find(n)?.GetComponent<ParticleSystem>();
+                r.Check(ps != null && ps.main.loop && ps.GetComponent<ParticleSystemRenderer>().sharedMaterial != null, $"waterfall FX: {n} missing or has no material");
+                if (ps != null) r.Check(Mathf.Abs(ps.transform.position.y - waterY) < 0.5f, $"waterfall FX: {n} at y {ps.transform.position.y:0.0}, not on the lower lake ({waterY})");
+            }
+            int spray = fx.Find("Spray")?.childCount ?? 0, mist = fx.Find("Mist_Path")?.childCount ?? 0;
+            r.Check(spray >= 2, $"waterfall FX: spray on only {spray} descent steps (needs the steps near the falls)");
+            r.Check(mist >= 4, $"waterfall FX: mist over only {mist} descent steps");
+
+            var sound = fx.Find("Sound");
+            var sources = sound != null ? sound.GetComponentsInChildren<AudioSource>() : new AudioSource[0];
+            r.Check(sources.Length >= 2, $"waterfall sound: {sources.Length} sources (expected the splash, face and lip)");
+            foreach (var a in sources)
+                r.Check(a.clip != null && a.loop && a.playOnAwake && a.spatialBlend > 0.99f && a.maxDistance > a.minDistance,
+                    $"waterfall sound {a.name}: needs a clip, loop, play on awake, full 3D and max > min distance");
+            // Louder nearer: the splash source reaches furthest and is the loudest.
+            var splash = sound?.Find("Roar_Splash")?.GetComponent<AudioSource>();
+            r.Check(splash != null, "waterfall sound: Roar_Splash missing");
+            if (splash != null)
+            {
+                var curve = splash.GetCustomCurve(AudioSourceCurveType.CustomRolloff);
+                r.Check(splash.rolloffMode == AudioRolloffMode.Custom && curve.Evaluate(0.05f) > curve.Evaluate(0.5f) && curve.Evaluate(1f) < 0.01f,
+                    "waterfall sound: Roar_Splash should get quieter with distance and be silent at its max distance");
+            }
+        }
+
         private static void CheckMountainFeatures(Report r)
         {
             var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
@@ -207,6 +241,7 @@ namespace Subject22.World
                 r.Check(buried <= mesh.vertexCount / 10, $"waterfall is inside the cliff ({buried}/{mesh.vertexCount} points buried)");
                 var fb = fall.GetComponent<Renderer>().bounds;
                 r.Check(fb.size.y > 90f, $"waterfall only {fb.size.y:0} m tall - should run from the ledge pond to the lower lake");
+                CheckWaterfallFx(r, fall.transform.parent);
             }
 
             // Church stands on the summit, not sunk into it.

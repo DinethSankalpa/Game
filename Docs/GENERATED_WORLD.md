@@ -54,7 +54,7 @@ Menu **Subject 22 > Build Steps** runs the steps one at a time. On a slow PC, ru
 | 1 | Island 1: terrain, moat and lakes, rock underside, zone markers, lighting, sky, clouds and distant peaks. Wipes `World_Root`. | `Island01Builder.cs`, `SkyBuilder.cs` |
 | 2 | Starting bunker and the two-route cave | `BunkerBuilder.cs`, `CaveBuilder.cs` |
 | 3 | Island 2 (lighthouse and port), island 3 (backdrop) and the bridge | `OuterIslandsBuilder.cs` |
-| 4 | Landmarks and asset-pack dressing: town, camp, church, bunker 3, waterfall, mountain routes, climb ledges, housing | `LandmarksBuilder.cs` |
+| 4 | Landmarks and asset-pack dressing: town, camp, church, bunker 3, waterfall (with its splash, foam, spray, mist and sound), mountain routes, climb ledges, housing | `LandmarksBuilder.cs`, `WaterfallFx.cs` |
 | 5 | The 4 organizer must-use props: bridge, crates, cable, radio | `MustUsePropsPlacer.cs` |
 | 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs` |
 | 7 | Sky only: rebuilds the clouds, skybox and peaks | `SkyBuilder.cs` |
