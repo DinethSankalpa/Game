@@ -11,12 +11,13 @@ namespace Subject22.World
     /// - Foam: flat patches of foam drifting out from the splash;
     /// - Spray/Spray_*: droplets blowing onto each descent step near the falls (the closer, the more);
     /// - Mist_Path/Mist_*: faint mist hanging over the descent steps, thicker near the falls;
-    /// - Sound/Roar_*: a looping roar (generated, Assets/World/Generated/A_Waterfall_Roar.wav) at the splash,
+    /// - Sound/Roar_*: a looping roar (generated, Assets/World/Generated/A_Waterfall_Roar_v2.wav) at the splash,
     ///   halfway down the face and at the lip, 3D, so it gets louder as the player comes down toward the lake.
     /// </summary>
     public static class WaterfallFx
     {
-        public const string RoarClipPath = "Assets/World/Generated/A_Waterfall_Roar.wav";
+        // v2: the first roar was mostly rumble under 50 Hz, which laptop speakers and most headphones can't play.
+        public const string RoarClipPath = "Assets/World/Generated/A_Waterfall_Roar_v2.wav";
         const float SprayRange = 18f, MistRange = 30f;
 
         public static void Build(Transform wf, List<Vector3> pts, Vector3 dir)
@@ -218,9 +219,9 @@ namespace Subject22.World
             var mid = pts[pts.Count / 2];
             // The splash is the loudest and carries furthest; the face and lip are quieter and closer.
             // Slightly different pitches so the three loops don't line up into one phasing sound.
-            Roar(snd, "Roar_Splash", splash + Vector3.up * 3f - dir * 2f, clip, 1f, 14f, 200f, 1f);
-            Roar(snd, "Roar_Face", mid + dir * 2f, clip, 0.65f, 8f, 90f, 1.06f);
-            Roar(snd, "Roar_Lip", pts[0] + Vector3.up * 1f, clip, 0.45f, 5f, 60f, 0.93f);
+            Roar(snd, "Roar_Splash", splash + Vector3.up * 3f - dir * 2f, clip, 1f, 25f, 260f, 1f);
+            Roar(snd, "Roar_Face", mid + dir * 2f, clip, 0.9f, 14f, 130f, 1.06f);
+            Roar(snd, "Roar_Lip", pts[0] + Vector3.up * 1f, clip, 0.7f, 8f, 80f, 0.93f);
         }
 
         static void Roar(Transform parent, string name, Vector3 pos, AudioClip clip, float volume, float minD, float maxD, float pitch)
@@ -259,18 +260,26 @@ namespace Subject22.World
                 const int rate = 22050, len = rate * 8, fade = rate / 2;
                 var rnd = new System.Random(2209);
                 var raw = new float[len + fade];
-                float brown = 0f, lowA = 0f, lowB = 0f, hiss = 0f;
+                // Pink noise (Paul Kellet's filter), high-passed at ~150 Hz so it's audible on any speaker,
+                // with a little extra body round 200-500 Hz and the very top softened.
+                float b0 = 0f, b1 = 0f, b2 = 0f, b3 = 0f, b4 = 0f, b5 = 0f, b6 = 0f;
+                float hpLow = 0f, top = 0f, bodyA = 0f, bodyB = 0f, bodyLow = 0f;
                 for (int i = 0; i < raw.Length; i++)
                 {
                     float w = (float)(rnd.NextDouble() * 2.0 - 1.0);
-                    brown = (brown + w * 0.04f) * 0.995f;        // deep rumble
-                    lowA += (w - lowA) * 0.12f;                    // body of the roar (~450 Hz)
-                    lowB += (lowA - lowB) * 0.25f;
-                    hiss += (w - hiss) * 0.55f;                     // spray hiss
+                    b0 = 0.99886f * b0 + w * 0.0555179f; b1 = 0.99332f * b1 + w * 0.0750759f; b2 = 0.969f * b2 + w * 0.153852f;
+                    b3 = 0.8665f * b3 + w * 0.3104856f; b4 = 0.55f * b4 + w * 0.5329522f; b5 = -0.7616f * b5 - w * 0.016898f;
+                    float pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362f) * 0.2f;
+                    b6 = w * 0.115926f;
+                    hpLow += (pink - hpLow) * 0.04f;              // ~140 Hz
+                    top += (pink - hpLow - top) * 0.8f;           // soften the hiss a little
+                    bodyA += (w - bodyA) * 0.1f;                  // ~350 Hz
+                    bodyB += (bodyA - bodyB) * 0.1f;
+                    bodyLow += (bodyB - bodyLow) * 0.04f;
                     float t = i / (float)rate;
                     // Slow surges, in whole cycles per 8 s so the loop stays seamless.
                     float surge = 1f + 0.12f * Mathf.Sin(t * Mathf.PI * 2f / 8f * 3f) + 0.07f * Mathf.Sin(t * Mathf.PI * 2f / 8f * 7f + 1.3f);
-                    raw[i] = (brown * 2.2f + lowB * 1.6f + (hiss - lowA) * 0.35f) * surge;
+                    raw[i] = (top + (bodyB - bodyLow) * 1.2f) * surge;
                 }
                 // Crossfade the tail into the head (equal power), so the end runs straight into the start.
                 var s = new float[len];
@@ -280,11 +289,19 @@ namespace Subject22.World
                     float f = i / (float)fade;
                     s[i] = raw[i] * Mathf.Sqrt(f) + raw[len + i] * Mathf.Sqrt(1f - f);
                 }
-                float peak = 0f;
-                foreach (var v in s) peak = Mathf.Max(peak, Mathf.Abs(v));
-                float gain = peak > 0f ? 0.8f / peak : 1f;
+                // As loud as it can be without clipping: an RMS of 0.3, unless a peak would pass 0.97.
+                float peak = 0f, sq = 0f;
+                foreach (var v in s) { peak = Mathf.Max(peak, Mathf.Abs(v)); sq += v * v; }
+                float rms = Mathf.Sqrt(sq / s.Length);
+                float gain = rms > 0f ? Mathf.Min(0.3f / rms, 0.97f / peak) : 1f;
                 WriteWav(RoarClipPath, s, gain, rate);
                 AssetDatabase.ImportAsset(RoarClipPath);
+                // Loaded with the scene, so it's ready to play the moment Play starts.
+                var imp = (AudioImporter)AssetImporter.GetAtPath(RoarClipPath);
+                var set = imp.defaultSampleSettings;
+                set.preloadAudioData = true;
+                imp.defaultSampleSettings = set;
+                imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<AudioClip>(RoarClipPath);
         }

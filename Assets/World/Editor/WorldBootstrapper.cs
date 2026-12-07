@@ -17,6 +17,7 @@ namespace Subject22.World
         [MenuItem(MenuPath, false, 100)]
         public static void BuildFromMenu()
         {
+            if (!NotPlaying()) return;
             bool ok = EditorUtility.DisplayDialog(
                 "Rebuild whole world",
                 "Runs steps 1-5 in one go. On a slow PC use the Build Steps menu instead\n" +
@@ -29,6 +30,7 @@ namespace Subject22.World
         [MenuItem("Subject 22/Build Steps/1 - Island terrain, underside, water, lighting", false, 1)]
         public static void MenuStep1()
         {
+            if (!NotPlaying()) return;
             if (!EditorUtility.DisplayDialog("Step 1",
                 "Rebuilds island 1 terrain + rock underside + water.\n" +
                 "This clears World_Root, so run steps 2-6 afterwards.", "Run", "Cancel")) return;
@@ -36,19 +38,30 @@ namespace Subject22.World
         }
 
         [MenuItem("Subject 22/Build Steps/2 - Starting bunker + cave", false, 2)]
-        public static void MenuStep2() { Step2_BunkerCave(); Step5_Props(); Step6_Populate(); Save("Step 2 done (props + population re-placed)"); }
+        public static void MenuStep2() { if (!NotPlaying()) return; Step2_BunkerCave(); Step5_Props(); Step6_Populate(); Save("Step 2 done (props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/3 - Island 2, bridge, island 3", false, 3)]
-        public static void MenuStep3() { Step3_OuterIslands(); Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 3 done (buildings + props + population re-placed)"); }
+        public static void MenuStep3() { if (!NotPlaying()) return; Step3_OuterIslands(); Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 3 done (buildings + props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/4 - Buildings (grey-box landmarks)", false, 4)]
-        public static void MenuStep4() { Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 4 done (props + population re-placed)"); }
+        public static void MenuStep4() { if (!NotPlaying()) return; Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 4 done (props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/5 - Must-use props", false, 5)]
-        public static void MenuStep5() { Step5_Props(); Save("Step 5 done"); }
+        public static void MenuStep5() { if (!NotPlaying()) return; Step5_Props(); Save("Step 5 done"); }
 
         [MenuItem("Subject 22/Build Steps/6 - Interiors, street clutter, creatures, bow", false, 6)]
-        public static void MenuStep6() { Step6_Populate(); Save("Step 6 done"); WorldVerifier.VerifyFromMenu(); }
+        public static void MenuStep6() { if (!NotPlaying()) return; Step6_Populate(); Save("Step 6 done"); WorldVerifier.VerifyFromMenu(); }
+
+        /// <summary>
+        /// False (with a message) in Play mode: a build step run then changes only the play-mode copy of the scene,
+        /// can't save, and everything it made disappears when Play mode ends.
+        /// </summary>
+        public static bool NotPlaying()
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode) return true;
+            EditorUtility.DisplayDialog("Subject 22", "Stop Play mode first.\n\nA build step run during Play only changes the play-mode copy of the scene, and everything it makes is thrown away when Play ends.", "OK");
+            return false;
+        }
 
         public static void BuildMainIsland()
         {

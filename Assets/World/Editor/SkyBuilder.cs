@@ -119,7 +119,7 @@ namespace Subject22.World
             var em = ps.emission; em.rateOverTime = 420f / 550f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(2600f, 40f, 2200f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(0.6f, 1.4f); vel.y = 0f; vel.z = new ParticleSystem.MinMaxCurve(0.2f, 0.6f);
+            vel.x = new ParticleSystem.MinMaxCurve(0.6f, 1.4f); vel.y = new ParticleSystem.MinMaxCurve(0f, 0f); vel.z = new ParticleSystem.MinMaxCurve(0.2f, 0.6f);
             var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0.12f, 0.85f);
             
             Renderer(ps, CloudMaterial());
@@ -145,7 +145,7 @@ namespace Subject22.World
             var em = ps.emission; em.rateOverTime = 180f / 1150f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(7000f, 260f, 7000f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(2f, 3.5f); vel.y = 0f; vel.z = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
+            vel.x = new ParticleSystem.MinMaxCurve(2f, 3.5f); vel.y = new ParticleSystem.MinMaxCurve(0f, 0f); vel.z = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
             var col = ps.colorOverLifetime; col.enabled = true; col.color = Fade(0.1f, 0.88f);
             Renderer(ps, CloudMaterial());
         }

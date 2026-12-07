@@ -27,6 +27,7 @@ namespace Subject22.World
         [MenuItem("Subject 22/Build Steps/8 - Player and interactions", false, 8)]
         public static void MenuBuild()
         {
+            if (!WorldBootstrapper.NotPlaying()) return;
             Build();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
@@ -44,6 +45,8 @@ namespace Subject22.World
             AddLootCrates(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
+            AddActGates(report);
+            FixParticleVelocityModes(report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
         }
@@ -493,6 +496,122 @@ namespace Subject22.World
                 made.Add($"{name} {top.y - bottom.y:0} m" + (water ? " into water" : ""));
             }
             report.Add("ropes: " + string.Join(", ", made));
+        }
+
+        // ------------------------------------------------------------------ act gates (TODO S3)
+
+        public const string ActGatesRoot = "ActGates";
+
+        /// <summary>
+        /// Invisible walls that keep the player out of places before their act (Subject22.Story.ActGate):
+        /// - both cave mouths until Act III (the cave is Act III; the exit side is reachable on foot round the lake);
+        /// - the foot of road A, the only way up the mountain from the boat landing, until Act IV;
+        /// - the island 1 end of the bridge, until Act VII (island 2).
+        /// The mountain itself needs the boat anyway (moat, swim limit); road A is the backstop.
+        /// </summary>
+        /// <summary>
+        /// Velocity over Lifetime needs X, Y and Z in the same curve mode, or Unity logs
+        /// "Particle Velocity curves must all be in the same mode" every frame. Older SkyBuilder clouds
+        /// set Y to a single constant and X/Z to two constants. SkyBuilder is fixed now, but it only runs in step 1,
+        /// so repair any scene that was built before the fix.
+        /// </summary>
+        static void FixParticleVelocityModes(List<string> report)
+        {
+            int fixedCount = 0;
+            foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include))
+            {
+                var v = ps.velocityOverLifetime;
+                if (!v.enabled) continue;
+                if (v.x.mode == v.y.mode && v.y.mode == v.z.mode) continue;
+                if (v.x.mode != ParticleSystemCurveMode.TwoConstants || v.z.mode != ParticleSystemCurveMode.TwoConstants
+                    || v.y.mode != ParticleSystemCurveMode.Constant)
+                {
+                    Debug.LogWarning($"[Subject22] {ps.name}: velocity curve modes differ ({v.x.mode}/{v.y.mode}/{v.z.mode}), not auto-fixed.", ps);
+                    continue;
+                }
+                Undo.RecordObject(ps, "Fix particle velocity modes");
+                float y = v.y.constant;
+                v.y = new ParticleSystem.MinMaxCurve(y, y);
+                EditorUtility.SetDirty(ps);
+                fixedCount++;
+            }
+            if (fixedCount > 0) report.Add($"fixed velocity curve modes on {fixedCount} particle system(s)");
+        }
+
+        static void AddActGates(List<string> report)
+        {
+            var old = Find(ActGatesRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(ActGatesRoot).transform;
+            var made = new List<string>();
+
+            // Cave mouths: across the tunnel, 60% of the way from the mouth node to the next one in.
+            void CaveGate(string name, CaveNode mouth, CaveNode inner, string line)
+            {
+                var p = Vector3.Lerp(mouth.p, inner.p, 0.6f);
+                float half = Mathf.Lerp(mouth.rx, inner.rx, 0.6f), head = 1.72f * Mathf.Lerp(mouth.ry, inner.ry, 0.6f);
+                Gate(root, name, p, inner.p - mouth.p, half * 2f + 3f, head + 2f, 3, 0, line);
+                made.Add(name);
+            }
+            CaveGate("ActGate_Cave_Entrance", WorldLayout.CaveEntry[0], WorldLayout.CaveEntry[1], "I should check the camp first.");
+            CaveGate("ActGate_Cave_Exit", WorldLayout.CaveExit[2], WorldLayout.CaveExit[1], "I'm not going in there. Not yet.");
+
+            // Road A: a little way up from the boat landing, across the ramp (which climbs as the angle drops).
+            var mc = WorldLayout.MountainCenter;
+            const float roadAngle = 186f;
+            float a = roadAngle * Mathf.Deg2Rad;
+            float rr = Island01Builder.RampRadius(0, roadAngle);
+            var onRamp = new Vector3(mc.x + Mathf.Cos(a) * rr, 0f, mc.z + Mathf.Sin(a) * rr);
+            if (RopeFloor(new Vector3(onRamp.x, 200f, onRamp.z), out var rampFloor))
+            {
+                Gate(root, "ActGate_Mountain_RoadA", rampFloor, new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a)), 11f, 5f, 4, 0,
+                    "Not yet. I've no reason to climb up there.");
+                made.Add("ActGate_Mountain_RoadA");
+            }
+            else report.Add("act gate: no ground on road A");
+
+            // Bridge: just onto the deck from island 1, wider than the rails (the sides are open sky).
+            var bridge = Find("Bridge_OrganizerAsset_PLACEHOLDER");
+            var deck = bridge != null ? bridge.Find("Deck") : null;
+            if (deck != null)
+            {
+                float len = deck.localScale.z;
+                var start = bridge.TransformPoint(new Vector3(0f, 0f, -len * 0.5f + 4f));
+                Gate(root, "ActGate_Bridge_Island2", start, bridge.forward, deck.localScale.x + 2f, 5f, 7, 0,
+                    "That bridge can wait. There's still too much to do on this side.");
+                made.Add("ActGate_Bridge_Island2");
+            }
+            else report.Add("act gate: no bridge deck");
+
+            report.Add("act gates: " + string.Join(", ", made));
+        }
+
+        /// <summary>
+        /// A gate standing on floor, facing forward (into the gated place): a solid wall width x height
+        /// (from 1 m under the floor) and a trigger zone 3.5 m either side of it for the line.
+        /// </summary>
+        static Subject22.Story.ActGate Gate(Transform parent, string name, Vector3 floor, Vector3 forward, float width, float height,
+            int opensAtAct, int closesAfterAct, string line)
+        {
+            forward.y = 0f; forward.Normalize();
+            const int ignoreRaycast = 2;
+            var go = new GameObject(name) { layer = ignoreRaycast };
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(floor, Quaternion.LookRotation(forward, Vector3.up));
+            var zone = go.AddComponent<BoxCollider>();
+            zone.isTrigger = true;
+            zone.center = new Vector3(0f, height * 0.5f - 1f, 0f);
+            zone.size = new Vector3(width, height, 7f);
+
+            var wallGo = new GameObject("Wall") { layer = ignoreRaycast };
+            wallGo.transform.SetParent(go.transform, false);
+            var wall = wallGo.AddComponent<BoxCollider>();
+            wall.center = new Vector3(0f, height * 0.5f - 1f, 0f);
+            wall.size = new Vector3(width, height, 0.6f);
+
+            var gate = go.AddComponent<Subject22.Story.ActGate>();
+            gate.Configure(opensAtAct, closesAfterAct, line, wall);
+            return gate;
         }
 
         static bool RopeFloor(Vector3 top, out Vector3 floor)

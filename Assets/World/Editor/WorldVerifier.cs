@@ -47,6 +47,7 @@ namespace Subject22.World
             CheckPopulation(r);
             CheckPlayable(r);
             CheckDescent(r);
+            CheckActGates(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -323,7 +324,11 @@ namespace Subject22.World
                 bool f = Physics.Raycast(inside + Vector3.up * 1.2f, Vector3.down, out var fh, 3f, ~0, QueryTriggerInteraction.Ignore);
                 r.Check(f && Mathf.Abs(fh.point.y - m.y) < 1f, $"cave {name}: gap in the floor just inside the mouth");
                 // Headroom at the opening (nothing blocking the doorway).
-                bool block = Physics.Raycast(outside + Vector3.up * 1.6f, -outward, out var bh, 5f, ~0, QueryTriggerInteraction.Ignore);
+                // Act gate walls are meant to block the doorway (CheckActGates tests them), so skip them here.
+                bool block = false; RaycastHit bh = default;
+                foreach (var hh in Physics.RaycastAll(outside + Vector3.up * 1.6f, -outward, 5f, ~0, QueryTriggerInteraction.Ignore))
+                    if (hh.collider.GetComponentInParent<Subject22.Story.ActGate>() == null && (!block || hh.distance < bh.distance))
+                    { block = true; bh = hh; }
                 r.Check(!block || bh.collider.name.StartsWith("Cave_"), $"cave {name}: doorway blocked by {(block ? bh.collider.name : "")}");
             }
 
@@ -667,6 +672,63 @@ namespace Subject22.World
 
         // Act VI waterfall descent (TODO W1, W2): the platforms are real, flat, open floors fixed to the cliff,
         // the trail reaches them, and the grappling-hook ropes hang clear and end somewhere the player can stand or swim.
+        /// <summary>
+        /// S3: every act gate is there, opens at the right act, says why, and really closes the way: its wall reaches
+        /// below the floor and above a jump, and each end runs into rock or out over a drop, so there's no way round.
+        /// </summary>
+        private static void CheckActGates(Report r)
+        {
+            var root = GameObject.Find(PlayableBuilder.ActGatesRoot);
+            r.Check(root != null, "act gates missing (run step 8)");
+            if (root == null) return;
+            Physics.SyncTransforms();
+            foreach (var (name, act) in new[] { ("ActGate_Cave_Entrance", 3), ("ActGate_Cave_Exit", 3), ("ActGate_Mountain_RoadA", 4), ("ActGate_Bridge_Island2", 7) })
+            {
+                var gate = root.transform.Find(name)?.GetComponent<Subject22.Story.ActGate>();
+                r.Check(gate != null, $"act gate {name} missing (run step 8)");
+                if (gate == null) continue;
+                var zone = gate.GetComponent<BoxCollider>();
+                var wall = gate.Wall;
+                r.Check(gate.OpensAtAct == act, $"{name} opens at act {gate.OpensAtAct}, expected {act}");
+                r.Check(!string.IsNullOrEmpty(gate.Message), $"{name} has no line to say why it's closed");
+                r.Check(zone != null && zone.isTrigger, $"{name}: its own collider should be the trigger zone");
+                r.Check(wall != null && !wall.isTrigger && wall.enabled, $"{name}: no solid wall");
+                if (wall == null) continue;
+
+                bool Mine(Collider c) => c.transform.IsChildOf(gate.transform);
+                bool Hit(Vector3 from, Vector3 dir, float dist, out RaycastHit best)
+                {
+                    best = default;
+                    float bd = float.MaxValue;
+                    foreach (var h in Physics.RaycastAll(from, dir, dist, ~0, QueryTriggerInteraction.Ignore))
+                        if (!Mine(h.collider) && h.collider.GetComponentInParent<Subject22.Player.FirstPersonController>() == null && h.distance < bd) { bd = h.distance; best = h; }
+                    return bd < float.MaxValue;
+                }
+
+                var wt = wall.transform;
+                var mid = wt.TransformPoint(wall.center);
+                float half = wall.size.x * 0.5f, bottom = mid.y - wall.size.y * 0.5f, top = mid.y + wall.size.y * 0.5f;
+                // From the wall's middle (always above the floor, under any cave ceiling).
+                if (!Hit(mid, Vector3.down, wall.size.y, out var floorHit))
+                {
+                    r.Check(false, $"{name}: no floor under the wall");
+                    continue;
+                }
+                float floor = floorHit.point.y;
+                r.Check(bottom < floor + 0.05f, $"{name}: wall starts {bottom - floor:0.00} m above the floor - you could crawl under");
+                r.Check(top > floor + 2.6f, $"{name}: wall only {top - floor:0.0} m tall - you could jump over");
+                foreach (var side in new[] { 1f, -1f })
+                {
+                    var right = wt.right * side;
+                    var at = new Vector3(mid.x, floor + 1f, mid.z);
+                    if (Hit(at, right, half, out _)) continue;                     // runs into rock before its end
+                    var past = at + right * (half + 0.5f);
+                    bool ground = Hit(past + Vector3.up * 2f, Vector3.down, 5.5f, out var g) && g.point.y > floor - 2.5f;
+                    r.Check(!ground, $"{name}: walkable ground past its {(side > 0 ? "right" : "left")} end at {past.x:0},{past.z:0} (ground y {g.point.y:0.0}, floor {floor:0.0}) - you could walk round it");
+                }
+            }
+        }
+
         private static void CheckDescent(Report r)
         {
             var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
