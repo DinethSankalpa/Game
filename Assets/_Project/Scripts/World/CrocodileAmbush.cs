@@ -8,7 +8,8 @@ namespace Subject22.World
     /// The Act IV crocodile (TODO A5). It lurks near the boat-break point with only its eyes above the water.
     /// When the rowing boat comes close it starts circling the boat, and at the break point it lunges and hits
     /// the hull. <see cref="Boat"/> waits for that hit, then breaks. Afterwards it circles the swimming player
-    /// at a distance and sinks out of sight once they are on land (there's no damage until combat, F5).
+    /// at a distance, now and then closing in for a lunge bite (red: it can't be parried, so swim away during the
+    /// wind-up), and sinks out of sight once they are on land.
     ///
     /// It moves itself (no NavMesh): just around the lake surface, turning back when there's no water ahead.
     /// Built by Subject 22 > Build Steps > 6 (PopulateBuilder), linked to the boat by step 8.
@@ -132,7 +133,57 @@ namespace Subject22.World
             bool swimming = _traversal != null && _traversal.Current == PlayerTraversal.State.Swimming;
             _dryTime = swimming ? 0f : _dryTime + Time.deltaTime;
             if (_dryTime > 2f) { _mode = Mode.Gone; _sinkT = 0f; return; }
-            SwimAround(_player.position, stalkRadius);
+            _stalkT += Time.deltaTime;
+            if (_biteT >= 0f) { UpdateBite(); return; }
+            // A2: every so often it closes in for a lunge bite (red: no parry; swim away from it).
+            if (swimming && _stalkT > biteFirstAfter && Time.time >= _nextBite) StartBite();
+            else SwimAround(_player.position, stalkRadius);
+        }
+
+        [Header("Lunge bite at a swimmer (A2)")]
+        [SerializeField] float biteFirstAfter = 5f;
+        [SerializeField] float biteEvery = 7f;
+        [SerializeField] float biteWindup = 1f;
+        [SerializeField] float biteDamage = 18f;
+        float _stalkT, _nextBite, _biteT = -1f;
+        Vector3 _biteFrom;
+
+        void StartBite()
+        {
+            _biteT = 0f;
+            // Comes in to 4 m behind the swimmer first.
+            var off = Flat(transform.position - _player.position);
+            if (off.sqrMagnitude < 0.01f) off = Vector3.back;
+            _biteFrom = new Vector3(_player.position.x, lurkY, _player.position.z) + off.normalized * 4f;
+            if (Combat.PlayerCombat.Instance != null) Combat.PlayerCombat.Instance.WarnIncoming(Combat.Telegraph.Red, biteWindup);
+        }
+
+        void UpdateBite()
+        {
+            _biteT += Time.deltaTime;
+            if (_biteT < biteWindup)
+            {
+                // Wind-up: slides into place behind the swimmer and rises a little (the red cue is on the HUD).
+                var p = Vector3.MoveTowards(transform.position, _biteFrom, swimSpeed * 1.3f * Time.deltaTime);
+                p.y = Mathf.MoveTowards(transform.position.y, lurkY + 0.25f, Time.deltaTime);
+                transform.position = p;
+                Face(_player.position - transform.position);
+                return;
+            }
+            // The lunge: a fast 3.5 m snap at where the swimmer is now; they get hit if still within its reach.
+            const float snap = 0.25f;
+            float k = Mathf.Clamp01((_biteT - biteWindup) / snap);
+            var dir = Flat(_player.position - transform.position);
+            if (k < 1f && dir.sqrMagnitude > 0.01f)
+            {
+                transform.position += dir.normalized * Mathf.Min(dir.magnitude, 14f * Time.deltaTime);
+                Face(dir);
+                return;
+            }
+            if (Flat(_player.position - transform.position).magnitude < 3f && Combat.PlayerCombat.Instance != null)
+                Combat.PlayerCombat.Instance.ReceiveAttack(Combat.Telegraph.Red, biteDamage, transform.position);
+            _biteT = -1f;
+            _nextBite = Time.time + biteEvery;
         }
 
         void Sink()

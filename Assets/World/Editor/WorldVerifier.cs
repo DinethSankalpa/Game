@@ -52,6 +52,7 @@ namespace Subject22.World
             CheckHandLights(r);
             CheckLakeTrinkets(r);
             CheckMapAndTravel(r);
+            CheckCombat(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -66,6 +67,63 @@ namespace Subject22.World
         // ------------------------------------------------------------------
 
         private static bool Exists(string name) => GameObject.Find(name) != null;
+
+        // F1-F3, A1, A2: the player can fight with the GDD weapon table; every creature can fight back, readably, and move.
+        private static void CheckCombat(Report r)
+        {
+            var player = Object.FindAnyObjectByType<Subject22.Combat.PlayerCombat>();
+            r.Check(player != null, "the player has no PlayerCombat (run step 8)");
+            if (player != null)
+            {
+                foreach (var (item, light, heavy, _, _) in PlayableBuilder.WeaponTable)
+                {
+                    bool found = false;
+                    foreach (var w in player.Weapons)
+                        if (w.item != null && w.item.name == item)
+                        {
+                            found = true;
+                            r.Check(Mathf.Approximately(w.light, light) && Mathf.Approximately(w.heavy, heavy),
+                                    $"{item} does {w.light}/{w.heavy}, the GDD says {light}/{heavy}");
+                            r.Check(w.reach >= 1.6f && w.reach <= 3.2f, $"{item} reaches {w.reach} m (1.6-3.2 m expected)");
+                        }
+                    r.Check(found, $"the player can't fight with the {item} (item asset missing?)");
+                }
+            }
+
+            foreach (var kv in PlayableBuilder.CreatureTable)
+            {
+                var go = GameObject.Find(kv.Key);
+                if (go == null) continue;   // reported by the creature checks above
+                var c = go.GetComponent<Subject22.Combat.Creature>();
+                r.Check(c != null, $"{kv.Key} can't fight: no Creature (run step 8)");
+                if (c == null) continue;
+                var box = go.GetComponent<BoxCollider>();
+                r.Check(box != null && !box.isTrigger && box.bounds.size.y > 0.5f, $"{kv.Key} has no solid body to hit");
+                r.Check(Mathf.Approximately(c.MaxHealth, kv.Value.health), $"{kv.Key} has {c.MaxHealth} HP, the GDD says {kv.Value.health}");
+                r.Check(c.Moves.Count > 0, $"{kv.Key} has no attacks");
+                bool red = false, yellow = false;
+                foreach (var m in c.Moves)
+                {
+                    if (m.telegraph == Subject22.Combat.Telegraph.Red) red = true; else yellow = true;
+                    // F3: the highlight has to show long enough to react to.
+                    r.Check(m.windup >= 0.45f && m.damage > 0f && m.range > 0f, $"{kv.Key} {m.name}: wind-up {m.windup:0.00} s is too short to react to, or it does no damage");
+                }
+                r.Check(red, $"{kv.Key} has no red (dodge-only) attack (A2)");
+                if (kv.Key.Contains("Wolf") || kv.Key.Contains("Bear")) r.Check(yellow, $"{kv.Key} has no yellow (parryable) attack (A2)");
+
+                // It can move: open ground round it in at least three directions.
+                var b = box != null ? box.bounds : new Bounds(go.transform.position, Vector3.one);
+                int open = 0;
+                for (int i = 0; i < 8; i++)
+                {
+                    var dir = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
+                    var at = new Vector3(b.center.x, b.min.y, b.center.z) + dir * (Mathf.Max(b.extents.x, b.extents.z) + 1.5f);
+                    if (!Physics.Raycast(at + Vector3.up * 1.5f, Vector3.down, out var g, 3.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (g.normal.y > 0.45f && Mathf.Abs(g.point.y - b.min.y) < 1.2f && !WaterVolume.TryGetSurface(g.point + Vector3.up * 0.4f, out _)) open++;
+                }
+                r.Warn(open >= 3, $"{kv.Key} has open ground on only {open}/8 sides: it may be stuck where it stands");
+            }
+        }
 
         // U2, M1, M2: named areas cover the places you can stand, campsites are safe to arrive at, the map covers both.
         private static void CheckMapAndTravel(Report r)

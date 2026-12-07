@@ -52,6 +52,7 @@ namespace Subject22.World
             AddBoat(report);
             AddCaveFlood(report);
             FixParticleVelocityModes(report);
+            AddCreatureCombat(report);
             AddAreas(report);
             AddFastTravel(player, report);
             AddWorldMap(player, report);
@@ -120,6 +121,14 @@ namespace Subject22.World
             player.AddComponent<PlayerDebugHUD>();
             player.AddComponent<PlayerTraversal>();
             player.AddComponent<HandLight>().Configure(Item("ElectricTorch"), Item("Lantern"), Item("Firetorch"), Item("Lighter"));
+            // F1 / F2: melee, parry and dodge, with the GDD weapon damage table (light / heavy).
+            var weapons = new List<Subject22.Combat.PlayerCombat.Weapon>();
+            foreach (var (item, light, heavy, reach, blade) in WeaponTable)
+            {
+                var def = Item(item);
+                if (def != null) weapons.Add(new Subject22.Combat.PlayerCombat.Weapon { item = def, light = light, heavy = heavy, reach = reach, bladeLength = blade });
+            }
+            player.AddComponent<Subject22.Combat.PlayerCombat>().Configure(weapons);
             player.AddComponent<Subject22.UI.AreaDiscovery>();
             player.AddComponent<Subject22.UI.WorldMap>();
             player.AddComponent<PlayerDevTools>();
@@ -1052,6 +1061,145 @@ namespace Subject22.World
                 }
             }
             return from;
+        }
+
+        // ------------------------------------------------------------------ combat (F1-F3, A1, A2)
+
+        /// <summary>GDD 3.3 weapon damage table: item, light, heavy, reach (m), stand-in blade length (m).</summary>
+        public static readonly (string item, float light, float heavy, float reach, float blade)[] WeaponTable =
+        {
+            ("RustyKnife", 20f, 35f, 2.0f, 0.22f),
+            ("MacheteKnife", 30f, 45f, 2.2f, 0.42f),
+            ("RustySword", 40f, 60f, 2.6f, 0.75f),
+            ("SwordBowHybrid", 40f, 60f, 2.6f, 0.75f),
+        };
+
+        /// <summary>One creature's fight settings (GDD Part 4 health; movesets from TODO A2).</summary>
+        public struct CreatureStats
+        {
+            public string name;
+            public float health;
+            public bool boss;
+            public int act;
+            public string flag;
+            public float walk, run, notice;
+            public Subject22.Combat.CreatureMove[] moves;
+            public (string item, int n)[] loot;
+        }
+
+        static Subject22.Combat.CreatureMove M(string name, Subject22.Combat.Telegraph t, float damage, float range, float windup, float lunge,
+                                               float recovery, float cooldown, float weight = 1f, float minRange = 0f, int repeats = 0) =>
+            Subject22.Combat.CreatureMove.Make(name, t, damage, range, windup, lunge, recovery, cooldown, weight, minRange, repeats);
+
+        static CreatureStats Dog(int act, string flag) => new CreatureStats
+        {
+            name = "Mutated dog", health = 120f, act = act, flag = flag, walk = 1.5f, run = 6.5f, notice = 15f,
+            moves = new[] { M("Bite", Subject22.Combat.Telegraph.Red, 12f, 1.3f, 0.55f, 1.0f, 0.6f, 1.4f) },
+            loot = new[] { ("Bandage", 1) },
+        };
+
+        static CreatureStats Wolf(int act, string flag, (string, int)[] loot) => new CreatureStats
+        {
+            name = "Mutated white wolf", health = 200f, act = act, flag = flag, walk = 1.6f, run = 7.5f, notice = 18f,
+            moves = new[]
+            {
+                M("Bite", Subject22.Combat.Telegraph.Red, 14f, 1.4f, 0.5f, 1.0f, 0.5f, 1.2f),
+                M("Lunge", Subject22.Combat.Telegraph.Yellow, 20f, 5.5f, 0.7f, 4.5f, 0.8f, 3.5f, 1.2f, minRange: 2.5f),
+            },
+            loot = loot,
+        };
+
+        /// <summary>Every fighting creature, by the name step 6 gives it.</summary>
+        public static readonly Dictionary<string, CreatureStats> CreatureTable = new Dictionary<string, CreatureStats>
+        {
+            { "Creature_MutatedDog", Dog(1, "act1_dog_defeated") },
+            { "Creature_MutatedDog_A", Dog(7, "act7_housing_dog_a_defeated") },
+            { "Creature_MutatedDog_B", Dog(7, "act7_housing_dog_b_defeated") },
+            { "Creature_WhiteWolf", Wolf(2, "act2_white_wolf_defeated", new[] { ("CanOfFood", 1), ("Bandage", 1) }) },
+            { "Creature_Wolf_A", Wolf(7, "act7_pack_wolf_a_defeated", new[] { ("CanOfFood", 1) }) },
+            { "Creature_Wolf_B", Wolf(7, "act7_pack_wolf_b_defeated", new[] { ("CanOfFood", 1) }) },
+            { "Creature_Wolf_C", Wolf(7, "act7_pack_wolf_c_defeated", new[] { ("Bandage", 1) }) },
+            { "Creature_AlphaWolf", new CreatureStats
+            {
+                name = "Mutated alpha wolf", health = 1000f, boss = true, act = 7, flag = "act7_alpha_wolf_defeated", walk = 1.6f, run = 7.5f, notice = 22f,
+                moves = new[]
+                {
+                    M("Bite", Subject22.Combat.Telegraph.Red, 25f, 1.8f, 0.5f, 1.0f, 0.6f, 1.4f),
+                    M("Lunge", Subject22.Combat.Telegraph.Yellow, 30f, 6.5f, 0.7f, 5.5f, 0.9f, 3.5f, 1.2f, minRange: 3f),
+                },
+                loot = new[] { ("Bandage", 2), ("CanOfFood", 2) },
+            } },
+            { "Creature_BearBoss", new CreatureStats
+            {
+                name = "Mutated white bear", health = 1000f, boss = true, act = 3, flag = "act3_bear_defeated", walk = 1.4f, run = 5.2f, notice = 18f,
+                moves = new[]
+                {
+                    // A swipe combo: two paw strikes, each its own yellow wind-up.
+                    M("Paw strike", Subject22.Combat.Telegraph.Yellow, 30f, 2.2f, 0.75f, 1.2f, 0.9f, 2.2f, 1.4f, repeats: 1),
+                    M("Charge", Subject22.Combat.Telegraph.Red, 40f, 10f, 1.0f, 8f, 1.4f, 7f, 0.8f, minRange: 4f),
+                    M("Bite", Subject22.Combat.Telegraph.Red, 35f, 1.8f, 0.65f, 0.8f, 1.0f, 3.5f, 0.8f),
+                },
+                loot = new[] { ("Bandage", 2), ("CanOfFood", 2) },
+            } },
+        };
+
+        /// <summary>A1: makes each Creature_* model fight: a body collider and the Creature brain with its stats.</summary>
+        static void AddCreatureCombat(List<string> report)
+        {
+            var made = new List<string>();
+            foreach (var kv in CreatureTable)
+            {
+                var t = Find(kv.Key);
+                if (t == null) { made.Add(kv.Key + " missing (run step 6)"); continue; }
+                var go = t.gameObject;
+                var s = kv.Value;
+
+                // Step 6 rotates the model by its own fix (the wolf is exported lying down) times the yaw: recover the fix.
+                var modelRot = kv.Key.Contains("Wolf") ? Quaternion.Euler(-90f, 0f, 0f) : Quaternion.identity;
+
+                // The body: a box round the mesh, in the model's own space.
+                foreach (var old in go.GetComponents<BoxCollider>()) Object.DestroyImmediate(old);
+                var lb = LocalMeshBounds(go);
+                var box = go.AddComponent<BoxCollider>();
+                box.center = lb.center;
+                box.size = Vector3.Max(lb.size, Vector3.one * 0.1f);
+
+                var loot = new List<Subject22.Combat.Creature.Loot>();
+                foreach (var (item, n) in s.loot)
+                {
+                    var def = Item(item);
+                    if (def != null) loot.Add(new Subject22.Combat.Creature.Loot { item = def, amount = n });
+                }
+                var c = GetOrAdd<Subject22.Combat.Creature>(go);
+                c.Configure(s.name, s.health, s.boss, new List<Subject22.Combat.CreatureMove>(s.moves), s.walk, s.run, s.notice,
+                            s.act, s.flag, loot, modelRot);
+                EditorUtility.SetDirty(c);
+                made.Add($"{kv.Key} ({s.health:0} HP, {s.moves.Length} moves)");
+            }
+            report.Add("creatures: " + string.Join(", ", made));
+        }
+
+        /// <summary>The meshes' bounds in the root's own space (skinned renderers' bounds are loose; see MeshBounds).</summary>
+        static Bounds LocalMeshBounds(GameObject root)
+        {
+            bool any = false;
+            var b = new Bounds();
+            var toRoot = root.transform.worldToLocalMatrix;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                Mesh mesh = r is SkinnedMeshRenderer smr ? smr.sharedMesh
+                          : r is MeshRenderer && r.GetComponent<MeshFilter>() is MeshFilter mf ? mf.sharedMesh : null;
+                if (mesh == null) continue;
+                var m = toRoot * r.transform.localToWorldMatrix;
+                var mb = mesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, ((i & 4) >> 1) - 1));
+                    var p = m.MultiplyPoint3x4(corner);
+                    if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p);
+                }
+            }
+            return b;
         }
 
         // ------------------------------------------------------------------ areas, fast travel and the map

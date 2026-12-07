@@ -56,7 +56,7 @@ namespace Subject22.Player
             var kb=Keyboard.current;
             if(!motor.InputEnabled || kb==null || Cursor.lockState!=CursorLockMode.Locked)return;
             if(kb.hKey.wasPressedThisFrame)Use(ItemCategory.Medical);
-            if(kb.fKey.wasPressedThisFrame)Use(ItemCategory.Food);
+            if(kb.rKey.wasPressedThisFrame)Use(ItemCategory.Food);   // R: F is the light (GDD 3.1)
         }
         void Use(ItemCategory category)
         {
@@ -83,7 +83,7 @@ namespace Subject22.Player
                 GUI.Label(new Rect(30,y,212,23),pair.Key.DisplayName+"   × "+pair.Value);
                 y+=23;
             }
-            GUI.Label(new Rect(30,y+5,220,24),"H  Bandage      F  Eat");
+            GUI.Label(new Rect(30,y+5,220,24),"H  Bandage      R  Eat");
         }
     }
 }

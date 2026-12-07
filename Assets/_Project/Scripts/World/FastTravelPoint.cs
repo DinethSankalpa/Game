@@ -78,6 +78,9 @@ namespace Subject22.World
             var d = _player.position - arrival;
             if (Mathf.Abs(d.y) > 5f || d.x * d.x + d.z * d.z > unlockRadius * unlockRadius) return;
             StoryState.Set(Flag);
+            // Dying wakes you at the last camp you found (until checkpoints, S6, take over).
+            var survivor = _player.GetComponent<Survivor>();
+            if (survivor != null) survivor.Respawn = transform;
             if (unlocksFastTravel && !StoryState.Has(SystemFlag))
             {
                 StoryState.Set(SystemFlag);
