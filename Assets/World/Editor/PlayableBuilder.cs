@@ -453,6 +453,15 @@ namespace Subject22.World
         {
             var hook = Item("GrapplingHook");
             var mat = WorldAssets.Get("M_Rope", new Color(0.46f, 0.37f, 0.24f), 0.05f);
+
+            // The lighthouse rope climbs onto the gallery deck. Scenes built before step 3 gave it a mesh collider have
+            // a 5.5 m dome there (a flattened primitive's capsule collider): swap it here so step 3 needn't be re-run.
+            var deck = Find("Gallery_Deck");
+            if (deck != null && deck.GetComponent<CapsuleCollider>() is CapsuleCollider cap)
+            {
+                Object.DestroyImmediate(cap);
+                deck.gameObject.AddComponent<MeshCollider>().sharedMesh = deck.GetComponent<MeshFilter>().sharedMesh;
+            }
             var made = new List<string>();
             foreach (var name in RopeAnchors)
             {

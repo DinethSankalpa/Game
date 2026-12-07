@@ -223,7 +223,11 @@ namespace Subject22.World
 
             float hgt = WorldLayout.LighthouseHeight;
             WorldAssets.Cylinder(go.transform, "Tower", new Vector3(0f, hgt * 0.5f, 0f), new Vector3(7f, hgt * 0.5f, 7f), concrete, true);
-            WorldAssets.Cylinder(go.transform, "Gallery_Deck", new Vector3(0f, hgt + 0.2f, 0f), new Vector3(11f, 0.2f, 11f), metal, true);
+            var deck = WorldAssets.Cylinder(go.transform, "Gallery_Deck", new Vector3(0f, hgt + 0.2f, 0f), new Vector3(11f, 0.2f, 11f), metal, true);
+            // A primitive cylinder brings a capsule collider; this flat it becomes a 5.5 m sphere, a dome over the
+            // gallery that the lighthouse rope climbed onto. Use the deck's own disc shape instead.
+            Object.DestroyImmediate(deck.GetComponent<Collider>());
+            deck.AddComponent<MeshCollider>().sharedMesh = deck.GetComponent<MeshFilter>().sharedMesh;
             WorldAssets.Cylinder(go.transform, "Lamp_Housing_Smashable", new Vector3(0f, hgt + 2f, 0f), new Vector3(4f, 1.6f, 4f), glass, false);
             WorldAssets.Cylinder(go.transform, "Lamp_Roof", new Vector3(0f, hgt + 3.8f, 0f), new Vector3(5f, 0.25f, 5f), metal, false);
 

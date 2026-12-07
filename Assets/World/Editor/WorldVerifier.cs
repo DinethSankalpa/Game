@@ -363,6 +363,22 @@ namespace Subject22.World
                 r.Check(hit, "island 2 ground not solid at its centre");
             }
 
+            // The lighthouse gallery is a flat deck to walk round (it used to be a 5.5 m dome of a collider).
+            var gallery = GameObject.Find("Zone09_LighthouseCompound/Gallery_Deck");
+            if (gallery != null)
+            {
+                var gb = gallery.GetComponent<Renderer>().bounds;
+                int domed = 0;
+                foreach (float rad in new[] { 2.4f, 3.6f, 4.6f, 5.0f })
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float a = k * Mathf.PI / 4f;
+                        var q = gb.center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rad;
+                        if (!RayDown(q, gb.max.y + 3f, out var gh, 4f) || Mathf.Abs(gh.point.y - gb.max.y) > 0.1f) domed++;
+                    }
+                r.Check(domed == 0, $"lighthouse gallery: {domed}/32 spots on the deck aren't flat floor at its top (run step 3)");
+            }
+
             var br = GameObject.Find("Bridge_OrganizerAsset_PLACEHOLDER");
             r.Check(br != null, "bridge missing (run step 3)");
             if (br == null) return;
