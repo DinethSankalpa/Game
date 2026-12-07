@@ -5,8 +5,10 @@ These rules apply to **everyone who changes this repository**: teammates and AI 
 every commit and pull request.
 
 Setup instructions are in [READ_ME_FIRST.md](READ_ME_FIRST.md). The required tools and Asset Store
-packs are in [REQUIREMENTS.txt](REQUIREMENTS.txt). The agreed map is in [MAP_LAYOUT.md](MAP_LAYOUT.md).
-Everything built so far, and how to use it, is in [PROGRESS.md](PROGRESS.md).
+packs are in [REQUIREMENTS.txt](REQUIREMENTS.txt). The agreed map is in [Docs/MAP_LAYOUT.md](Docs/MAP_LAYOUT.md).
+Everything built so far, and how to use it, is in [Docs/PROGRESS.md](Docs/PROGRESS.md).
+**What to work on next, with priorities, is in [TODO.md](TODO.md).** Known bugs are in [Docs/BUGS.md](Docs/BUGS.md).
+The generated world (Subject 22 > Build Steps), the controls and the pitfalls are in [Docs/GENERATED_WORLD.md](Docs/GENERATED_WORLD.md).
 
 ---
 
@@ -85,7 +87,7 @@ Every pull request description **must** include the sections below. The template
 [.github/pull_request_template.md](.github/pull_request_template.md) fills them in for you.
 
 1. **What changed**: a short list of everything the PR does: features, fixes and builder changes.
-2. **Why**: the reason or the GDD / [MAP_LAYOUT.md](MAP_LAYOUT.md) part it implements.
+2. **Why**: the reason or the GDD / [Docs/MAP_LAYOUT.md](Docs/MAP_LAYOUT.md) part it implements.
 3. **How to test**: the steps a teammate follows in Unity to see it working (which menu to run,
    which keys to press, what should happen).
 4. **Screenshots or a short video** for anything visible in the game or the editor.
@@ -101,7 +103,7 @@ Every pull request description **must** include the sections below. The template
 7. **Known issues / follow-ups**: anything unfinished or that needs another PR.
 
 Also:
-- **Update [PROGRESS.md](PROGRESS.md)** in the same PR when you add or change a system, tool or
+- **Update [Docs/PROGRESS.md](Docs/PROGRESS.md)** and tick the task in [TODO.md](TODO.md) in the same PR when you add or change a system, tool or
   map area, so it always describes the current project.
 - Keep each PR about one topic. Split unrelated work into separate PRs.
 - The project must compile with **no errors** and the main scene must enter Play mode before you

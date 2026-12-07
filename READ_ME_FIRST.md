@@ -1,5 +1,18 @@
 # READ ME FIRST: Setting up this Unity project
 
+> **Project documents**
+> | File | What it's for |
+> |---|---|
+> | [READ_ME_FIRST.md](READ_ME_FIRST.md) | Setting up the project (this file) |
+> | [AGENTS.md](AGENTS.md) | Team rules: branches, commits, PRs (for people and AI agents) |
+> | [TODO.md](TODO.md) | **What to do next**, with priorities for the deadline |
+> | [REQUIREMENTS.txt](REQUIREMENTS.txt) | Unity version, Asset Store packs, model credits |
+> | [Docs/PROGRESS.md](Docs/PROGRESS.md) | Everything built so far and how to use it |
+> | [Docs/GENERATED_WORLD.md](Docs/GENERATED_WORLD.md) | The generated world: build steps, verifier, controls, pitfalls |
+> | [Docs/BUGS.md](Docs/BUGS.md) | Bug log (open and fixed) |
+> | [Docs/ASSETS_NEEDED.md](Docs/ASSETS_NEEDED.md) | Models and packs still needed |
+> | [Docs/MAP_LAYOUT.md](Docs/MAP_LAYOUT.md), [Docs/WORLD_LAYOUT.md](Docs/WORLD_LAYOUT.md) | The agreed map and the generated layout |
+
 To keep the repository small, it **does not include the third-party Asset Store packs**
 (about 7 GB). You download them yourself from the Unity Asset Store. They are all free.
 Setup takes about 15–30 minutes, depending on your internet speed.

@@ -13,10 +13,10 @@ Related documents:
 
 | Document | What it's for |
 |---|---|
-| [READ_ME_FIRST.md](READ_ME_FIRST.md) | Setting up the project on a new computer |
-| [REQUIREMENTS.txt](REQUIREMENTS.txt) | Exact Unity version and the 7 Asset Store packs, with links |
+| [READ_ME_FIRST.md](../READ_ME_FIRST.md) | Setting up the project on a new computer |
+| [REQUIREMENTS.txt](../REQUIREMENTS.txt) | Exact Unity version and the 7 Asset Store packs, with links |
 | [MAP_LAYOUT.md](MAP_LAYOUT.md) | The agreed three-island map (replaces GDD Part 2.1) |
-| [AGENTS.md](AGENTS.md) | Rules for commits, branches and pull requests |
+| [AGENTS.md](../AGENTS.md) | Rules for commits, branches and pull requests |
 | Master Game Design Document (PDF, shared separately) | The full game design: story, acts, zones, items, enemies |
 
 ---
@@ -66,8 +66,8 @@ All commits are on `feature/player-and-blockout`, oldest first.
 | 12-06 | `c2bf96f` | Subtitles, story flags and the Act I bunker opening |
 | 12-06 | `c7b81ff` | Scene saved with the player, the Island 1 blockout and the test objects |
 | 12-06 | `6990e93` → `d8541a7` | Islands 2 and 3: builders, hilly terrains dressed like Island 1, the bridge, pools, and the paint-saving fix |
-| 12-06 | `8781db7` | [AGENTS.md](AGENTS.md) team rules and the pull request template |
-| 12-06 | `world-cave-bunkers-props` (PR #2) | Generated world from the PDFs: terrain, moated mountain, cave, bunkers, landmarks, creatures, sky. Playable player with vault, ledge climbing, ladders and swimming. See [AGENT.md](AGENT.md) and [BUGS_AND_TODO.md](BUGS_AND_TODO.md) |
+| 12-06 | `8781db7` | [AGENTS.md](../AGENTS.md) team rules and the pull request template |
+| 12-06 | `world-cave-bunkers-props` (PR #2) | Generated world from the PDFs: terrain, moated mountain, cave, bunkers, landmarks, creatures, sky. Playable player with vault, ledge climbing, ladders and swimming. See [GENERATED_WORLD.md](GENERATED_WORLD.md) and [BUGS.md](BUGS.md) and [../TODO.md](../TODO.md) |
 | 12-06 | `fix/climb-camera-clip` | B8: the camera no longer goes inside the rock while hanging or climbing over the top of a climb wall. B22: shadows were pure black because the scene's sky-light file was missing; added Generate Sky Lighting and committed the result. B11: the F6 cave teleport now stands you outside the cave entrance. B7 can't be reproduced any more. B9: prone (Z) to crawl through the low cave gap. Fly mode (V) now collides and flies prone-sized; G is the old ghost fly |
 
 ## 3. Getting the project to open and run
@@ -424,7 +424,7 @@ Namespaces: `Subject22.Player`, `Subject22.Interaction`, `Subject22.Items`, `Sub
 
 ## 14. What's in the saved scene
 
-> **Since PR #2:** `SampleScene.unity` holds the **generated world** (built by **Subject 22 > Build Steps**; see [AGENT.md](AGENT.md)) and the playable Player standing in the starting bunker.
+> **Since PR #2:** `SampleScene.unity` holds the **generated world** (built by **Subject 22 > Build Steps**; see [GENERATED_WORLD.md](GENERATED_WORLD.md)) and the playable Player standing in the starting bunker.
 > The scene described below (the blockout and Islands 2/3 from this branch) now includes the gg bridge, island dressing and playable Act I (F5 to save, F9 to resume at the bunker). Open **`Assets/Scenes/Team_Blockout.unity`**.
 > The two layouts differ (church and lighthouse placement, bridge start; see [MAP_LAYOUT.md](MAP_LAYOUT.md)). The team still has to decide which one is canonical.
 
@@ -464,4 +464,4 @@ Suggested order, following the GDD:
 7. **Crafting** (for example the bridge boards in Act IV).
 8. Replace placeholders with real models, and IMGUI with a proper UI.
 9. Open a **pull request** from `feature/player-and-blockout` to `main`, following
-   [AGENTS.md](AGENTS.md).
+   [AGENTS.md](../AGENTS.md).

@@ -5,7 +5,7 @@
 -
 
 ## Why
-<!-- The reason, or the GDD / MAP_LAYOUT.md part this implements. -->
+<!-- The reason, or the GDD / Docs/MAP_LAYOUT.md part, or the TODO.md task ID, this implements. -->
 
 ## How to test
 <!-- Steps a teammate follows in Unity: which menu to run, which keys to press, what should happen. -->
