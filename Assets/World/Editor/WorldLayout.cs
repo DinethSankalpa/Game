@@ -98,6 +98,12 @@ namespace Subject22.World
         public static readonly Vector3 WaterfallTop = new Vector3(203f, 118f, 99f);
         public static readonly Vector3 WaterfallBase = new Vector3(234f, 8f, 96f);
         public static readonly Vector3 LowerLakeCenter = new Vector3(245f, 8f, 95f);
+        // Act VI waterfall descent (TODO W1): walkable platforms on the cliff, by the height of their top.
+        public const float DescentEaglePlatformY = 95f;   // eagle fight, at least 6 x 5 m
+        public const float DescentHookPlatformY = 65f;    // grappling hook pickup and the first rappel anchor, at least 4 x 4 m
+        public static readonly Vector2 DescentEaglePlatformSize = new Vector2(7.5f, 6.5f);   // width along the cliff, depth out from it
+        public static readonly Vector2 DescentHookPlatformSize = new Vector2(5.5f, 5f);
+        public static readonly Vector2 DescentLandingSize = new Vector2(4.5f, 4.5f);       // rope 1 lands here, rope 2 starts here
         // Summit buildings (Act IV-V). Plateau ground = SummitY.
         public static readonly Vector3 ChurchCenter = new Vector3(167f, 120f, 92f);     // nave runs east-west, door faces west
         public static readonly Vector3 GraveyardCenter = new Vector3(172f, 120f, 111f);

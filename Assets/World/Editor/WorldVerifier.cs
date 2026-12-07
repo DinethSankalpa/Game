@@ -46,6 +46,7 @@ namespace Subject22.World
             CheckDressing(r);
             CheckPopulation(r);
             CheckPlayable(r);
+            CheckDescent(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -611,6 +612,143 @@ namespace Subject22.World
             int ledges = 0;
             foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
             r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
+        }
+
+        // Act VI waterfall descent (TODO W1, W2): the platforms are real, flat, open floors fixed to the cliff,
+        // the trail reaches them, and the grappling-hook ropes hang clear and end somewhere the player can stand or swim.
+        private static void CheckDescent(Report r)
+        {
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            float G(Vector3 p) => t.SampleHeight(p) + t.transform.position.y;
+
+            var eagle = CheckPlatform(r, G, "Descent_Platform_EagleFight", WorldLayout.DescentEaglePlatformY, new Vector2(6f, 5f));
+            var hook = CheckPlatform(r, G, "Descent_Platform_GrapplingHook", WorldLayout.DescentHookPlatformY, new Vector2(4f, 4f));
+            if (GameObject.Find("Descent_Platform_RappelLanding") is GameObject landing)
+                CheckPlatform(r, G, landing.name, landing.transform.position.y, new Vector2(3.5f, 3.5f), false);
+
+            r.Check(OnPlatform(eagle, "Spawn_Eagle_Descent"), "Spawn_Eagle_Descent isn't on the eagle-fight platform (step 4)");
+            r.Check(OnPlatform(hook, "Pickup_GrapplingHook_Y65"), "the grappling hook pickup isn't on the y 65 platform (step 4)");
+            var hookPickup = GameObject.Find("Pickup_GrapplingHook_Y65");
+            r.Check(hookPickup != null && hookPickup.GetComponentInChildren<Subject22.Items.Pickup>() != null, "the grappling hook can't be picked up (step 8)");
+
+            // The trail from the top ledge down to the hook platform: every step (ledge or platform floor) has the next
+            // one below it within a 5 m drop, and walking off one of its ends lands on it (B17).
+            var steps = new List<BoxCollider>();
+            if (GameObject.Find("Descent_Ledges") is GameObject ledges)
+                foreach (Transform l in ledges.transform)
+                    if (l.GetComponent<BoxCollider>() is BoxCollider bc) steps.Add(bc);
+            foreach (var plat in new[] { eagle, hook })
+                if (plat != null && plat.Find("Floor")?.GetComponent<BoxCollider>() is BoxCollider pf) steps.Add(pf);
+            steps.Sort((a, b) => b.bounds.max.y.CompareTo(a.bounds.max.y));
+            r.Check(steps.Count >= 8, $"only {steps.Count} steps on the waterfall descent (step 4)");
+            for (int i = 0; i + 1 < steps.Count; i++)
+            {
+                var upper = steps[i];
+                var lower = steps[i + 1];
+                float drop = upper.bounds.max.y - lower.bounds.max.y;
+                r.Check(drop <= 5f, $"descent: a {drop:0.0} m drop from {Name(upper)} to {Name(lower)} (max 5 m)");
+                // Off either end (stopping at the edge, or walking off: 0.4 to 2.4 m past it), or off the front.
+                var ut = upper.transform;
+                float halfW = upper.size.x * 0.5f * ut.lossyScale.x, halfD = upper.size.z * 0.5f * ut.lossyScale.z;
+                bool lands = false;
+                foreach (float side in new[] { -1f, 1f })
+                    foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
+                        foreach (float k in new[] { -0.5f, 0f, 0.5f })
+                            lands |= HitsDown(ut.position + ut.right * side * (halfW + past) + ut.forward * k, upper.bounds.max.y, lower);
+                foreach (float past in new[] { 0.4f, 1.4f })
+                    lands |= HitsDown(ut.position + ut.forward * (halfD + past), upper.bounds.max.y, lower);
+                r.Check(lands, $"descent: walking off {Name(upper)} doesn't land on {Name(lower)} below it");
+            }
+
+            // Ropes: the two descent anchors and the lighthouse.
+            var ropes = Object.FindObjectsByType<GrappleRope>(FindObjectsSortMode.None);
+            int descentRopes = 0;
+            foreach (var rope in ropes)
+            {
+                if (rope.name.StartsWith("RappelAnchor_")) descentRopes++;
+                r.Check(rope.Length > 3f, $"{rope.name}: the rope is only {rope.Length:0.0} m long (step 8)");
+                r.Check(rope.Top.y > rope.Bottom.y, $"{rope.name}: the rope's foot is above its top (step 8)");
+                // Clear of the rock all the way down (the heightmap has no overhangs, so this is enough for the cliff).
+                int buried = 0;
+                for (int i = 1; i < 20; i++)
+                {
+                    var p = Vector3.Lerp(rope.Top, rope.Bottom, i / 20f);
+                    if (G(p) > p.y + 0.3f) buried++;
+                }
+                r.Check(buried == 0, $"{rope.name}: {buried}/19 points of the rope are inside the rock (step 4 or 8)");
+                if (rope.BottomInWater)
+                    r.Check(rope.ShoreFallback.y > WorldLayout.LowerLakeWaterY && (rope.ShoreFallback - rope.Bottom).sqrMagnitude > 1f,
+                        $"{rope.name}: ends in water with no shore to swim to (step 8)");
+                else
+                    r.Check(RayDown(rope.Bottom, rope.Bottom.y + 0.5f, out _, 1.5f), $"{rope.name}: no floor at the rope's foot (step 8)");
+            }
+            r.Check(descentRopes >= 1, $"{descentRopes} grappling-hook ropes on the descent, expected RappelAnchor_1 at least (steps 4 and 8)");
+            r.Check(System.Array.Exists(ropes, x => x.name == "Grapple_Anchor_Top"), "no grappling-hook rope at the lighthouse gallery (step 8)");
+
+            // Rope 1 lands on the landing platform, when there is one.
+            var a1 = System.Array.Find(ropes, x => x.name == "RappelAnchor_1");
+            var landingT = GameObject.Find("Descent_Platform_RappelLanding")?.transform;
+            if (a1 != null && landingT != null)
+                r.Check(RayDown(a1.Bottom, a1.Bottom.y + 0.5f, out var lh, 1.5f) && lh.collider.transform.IsChildOf(landingT),
+                    "RappelAnchor_1's rope doesn't land on Descent_Platform_RappelLanding (step 4)");
+        }
+
+        /// <summary>
+        /// Checks one descent platform: its top is near the given height and at least minSize, flat and walkable,
+        /// with head room, not under the terrain, and with rock behind it. Returns its transform, or null.
+        /// </summary>
+        private static Transform CheckPlatform(Report r, System.Func<Vector3, float> G, string name, float y, Vector2 minSize, bool required = true)
+        {
+            var go = GameObject.Find(name);
+            if (required) r.Check(go != null, $"{name} missing (run step 4)");
+            if (go == null) return null;
+            var p = go.transform;
+            var floor = p.Find("Floor")?.GetComponent<BoxCollider>();
+            r.Check(floor != null, $"{name}: no solid floor");
+            if (floor == null) return p;
+
+            float top = floor.bounds.max.y;
+            r.Check(Mathf.Abs(top - y) < 3f, $"{name}: floor at y {top:0.0}, expected about {y:0}");
+            r.Check(Vector3.Dot(floor.transform.up, Vector3.up) > 0.999f, $"{name}: floor isn't level");
+
+            // The walkable floor: the part in front of the rock, from the group's centre.
+            Vector3 f = p.forward, s = p.right;
+            float halfW = minSize.x * 0.5f, halfD = minSize.y * 0.5f;
+            int open = 0, total = 0, buried = 0;
+            for (int i = 0; i <= 4; i++)
+                for (int j = 0; j <= 4; j++)
+                {
+                    var q = p.position + s * Mathf.Lerp(-halfW + 0.3f, halfW - 0.3f, i / 4f) + f * Mathf.Lerp(-halfD + 0.3f, halfD - 0.6f, j / 4f);
+                    total++;
+                    if (G(q) > top - 0.05f) buried++;
+                    // Lands on this floor from above, with 2.2 m of head room.
+                    // (A pickup lying on it doesn't count as in the way.)
+                    if (RayDown(q, top + 2.2f, out var h, 2.4f) && ((h.collider == floor && Mathf.Abs(h.point.y - top) < 0.05f)
+                        || h.collider.GetComponentInParent<Subject22.Items.Pickup>() != null
+                        || h.collider.GetComponentInParent<GrappleRope>() != null)) open++;
+                }
+            r.Check(buried == 0, $"{name}: {buried}/{total} points of the floor are under the terrain");
+            r.Check(open == total, $"{name}: only {open}/{total} points of a {minSize.x} x {minSize.y} m floor are open to stand on");
+
+            // Fixed to the cliff: the back of the slab is in the rock.
+            var back = floor.transform.position - f * (floor.transform.lossyScale.z * 0.5f - 0.3f);
+            r.Check(G(back) >= top, $"{name}: the back of the floor isn't in the rock, it hangs in the air");
+            return p;
+        }
+
+        private static string Name(Collider c) => c.name == "Floor" ? c.transform.parent.name : c.name;
+
+        /// <summary>A ray straight down from a point beside the step at <paramref name="fromY"/> hits <paramref name="target"/> first.</summary>
+        private static bool HitsDown(Vector3 p, float fromY, Collider target)
+            => RayDown(p, fromY + 0.3f, out var h, fromY - target.bounds.max.y + 1f) && h.collider == target;
+
+        /// <summary>The marker belongs to the platform and stands on it (or on the pickup lying on it).</summary>
+        private static bool OnPlatform(Transform platform, string marker)
+        {
+            var m = GameObject.Find(marker);
+            if (platform == null || m == null || !m.transform.IsChildOf(platform)) return false;
+            return RayDown(m.transform.position, m.transform.position.y + 0.5f, out var h, 3f) && h.collider.transform.IsChildOf(platform);
         }
 
         // 7 Dec asset pass: radioactive ponds, no grey leaf squares, bunker walls, port, crowbar.

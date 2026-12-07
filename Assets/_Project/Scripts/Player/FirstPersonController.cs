@@ -94,6 +94,12 @@ namespace Subject22.Player
         public bool MovementSuspended { get; set; }
         /// <summary>The last spot with solid ground all around, used to put the player back after a fall.</summary>
         public Vector3 LastStablePosition => _lastStablePosition;
+
+        /// <summary>
+        /// Set where a fall or a tired swimmer is put back, without moving the player. For moves that go a long way
+        /// down on purpose (roping down into water), which would otherwise count as a fall.
+        /// </summary>
+        public void SetStableGround(Vector3 position) => _lastStablePosition = position;
         public Vector3 Velocity => _horizontalVelocity + Vector3.up * _verticalVelocity;
         public float StandingHeight => standingHeight;
 

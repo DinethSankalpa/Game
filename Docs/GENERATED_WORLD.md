@@ -26,7 +26,9 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | Space at a stone ledge | Grab a `ClimbLedge_*`. While hanging: Space climbs up, A/D + Space jumps sideways, S + Space drops down, A/D shimmies, C lets go. Space on the top ledge climbs over the rim. |
 | W into a ladder | Climb with W/S, Space jumps off. Both bunker shafts have one; open the hatch with E first. |
 | Deep water | You swim (Shift faster). After 30 s you tire and are put back on the last solid ground. Space climbs onto a bank or dock up to 1.9 m above the water. |
+| Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
+| Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
 | V | Fly mode (Space up, C down, Shift fast) |
 
 Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory` and `Pickup` under `Assets/_Project`, copied in from main. On top of them:

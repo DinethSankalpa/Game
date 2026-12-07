@@ -69,6 +69,7 @@ All commits are on `feature/player-and-blockout`, oldest first.
 | 12-06 | `8781db7` | [AGENTS.md](../AGENTS.md) team rules and the pull request template |
 | 12-06 | `world-cave-bunkers-props` (PR #2) | Generated world from the PDFs: terrain, moated mountain, cave, bunkers, landmarks, creatures, sky. Playable player with vault, ledge climbing, ladders and swimming. See [GENERATED_WORLD.md](GENERATED_WORLD.md) and [BUGS.md](BUGS.md) and [../TODO.md](../TODO.md) |
 | 12-06 | `fix/climb-camera-clip` | B8: the camera no longer goes inside the rock while hanging or climbing over the top of a climb wall. B22: shadows were pure black because the scene's sky-light file was missing; added Generate Sky Lighting and committed the result. B11: the F6 cave teleport now stands you outside the cave entrance. B7 can't be reproduced any more. B9: prone (Z) to crawl through the low cave gap. Fly mode (V) now collides and flies prone-sized; G is the old ghost fly |
+| 12-07 | `feature/descent-platforms-grapple` | TODO W1 + W2, B17. The waterfall descent is now a switchback trail of stone ledges (each beside the one above, at most 4.5 m lower) with two walkable platforms: the eagle fight at y 95 (7.5 × 6.5 m) and the grappling hook at y 65 (5.5 × 5 m). New `GrappleRope` (hold E at an anchor, needs the hook): rope 1 drops from the hook platform to a landing platform, rope 2 to the foot of the cliff; the lighthouse gallery on island 2 has one to throw the hook up and climb. The verifier checks the platforms, every drop and the ropes. Shift + F2–F4 teleport to the platforms and the lighthouse rope |
 
 ## 3. Getting the project to open and run
 
@@ -135,6 +136,7 @@ yet. Its pools use the `Water_mat_03` material from the IgniteCoders water pack.
 | C | Crouch on/off (while prone: get up into a crouch) |
 | Z | Lie down (prone) / get up. Crawl with WASD |
 | E / hold E | Interact (see section 6) |
+| Hold E at a rope anchor | With the grappling hook: hook on and rope down (or at the rope's foot: throw the hook up and climb). On the rope S goes down (Shift slides faster), W climbs (uses stamina), C or Space lets go |
 | Esc | Unlock the mouse cursor |
 | Left click | Lock the cursor again |
 
@@ -404,7 +406,7 @@ Assets/_Project/
 │   ├── Items/         ItemDefinition, ItemAmount, Inventory, Pickup, ItemRequirement, PickupFeedUI
 │   ├── Story/         StoryState, StoryTrigger, Act1Bunker
 │   ├── UI/            ScreenUI
-│   ├── World/         LighthouseLamp
+│   ├── World/         LighthouseLamp, GrappleRope (grappling-hook ropes)
 │   └── Blockout/      BlockoutLabel
 ├── Editor/
 │   ├── PlayerSetupMenu.cs          Add Player To Scene
