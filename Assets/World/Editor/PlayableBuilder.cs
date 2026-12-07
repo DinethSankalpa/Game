@@ -43,6 +43,8 @@ namespace Subject22.World
             AddLadderAndHatch(report, "Zone06_ChurchBunker_Campsite3", "Ladder", "Zone06_ChurchBunker_Campsite3");
             AddPickups(report);
             AddLightPickups(report);
+            AddLakeTrinkets(report);
+            AddBrambleBarrier(report);
             AddLootCrates(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
@@ -366,6 +368,116 @@ namespace Subject22.World
                 made.Add("torch-dies trigger");
             }
             report.Add("hand lights: " + string.Join(", ", made));
+        }
+
+        // ------------------------------------------------------------------ Act III bramble barrier (torch puzzle)
+
+        /// <summary>
+        /// Makes the cave's bramble barrier (step 2, decoration only) a real block on the main route, burned away with
+        /// the lit firetorch (BrambleBarrier). The wall fills the tunnel from below the floor to above the ceiling and
+        /// runs into the rock either side, so it can't be crawled under or squeezed past.
+        /// </summary>
+        static void AddBrambleBarrier(List<string> report)
+        {
+            var brambles = Find("Prop_BrambleBarrier");
+            if (brambles == null) { report.Add("brambles: Prop_BrambleBarrier missing (run step 2)"); return; }
+            var old = brambles.Find("Bramble_Block");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var node = WorldLayout.CaveMainPath[3];
+            float h = node.CeilingY - node.p.y + 1.5f;
+            var block = new GameObject("Bramble_Block");
+            block.transform.SetParent(brambles, false);
+            block.transform.localPosition = new Vector3(0f, h * 0.5f - 0.5f, 0f);
+            var box = block.AddComponent<BoxCollider>();
+            box.size = new Vector3(node.rx * 2f + 1.5f, h, 1.2f);
+            var b = GetOrAdd<BrambleBarrier>(brambles.gameObject);
+            b.Configure(box);
+            EditorUtility.SetDirty(b);
+            report.Add("bramble barrier blocks the cave's main route (burn it with the firetorch)");
+        }
+
+        // ------------------------------------------------------------------ lake-bed trinkets (B10)
+
+        public const string TrinketsRoot = "Lake_Trinkets";
+
+        /// <summary>
+        /// The trinkets the player dives for (C dives, 25 s of breath): Ironhide and Rad-Shield on the two sunken boats
+        /// in the Great Lake, Stamina on the lower lake's bed under the waterfall. The boats (step 4) are set down on the
+        /// real lake bed first. Each trinket glows faintly so it can be found in the murky water.
+        /// </summary>
+        static void AddLakeTrinkets(List<string> report)
+        {
+            var old = Find(TrinketsRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(TrinketsRoot).transform;
+            var made = new List<string>();
+            float surface = WorldLayout.GreatLakeWaterY;
+
+            foreach (var (boatName, item, colour) in new[] {
+                ("SunkenBoat_A_Ironhide", "IronhideTrinket", new Color(0.75f, 0.78f, 0.85f)),
+                ("SunkenBoat_B_RadShield", "RadShieldTrinket", new Color(0.4f, 1f, 0.35f)) })
+            {
+                var boat = Find(boatName);
+                if (boat == null) { made.Add(boatName + " missing"); continue; }
+                var col = boat.GetComponent<Collider>();
+                if (col != null) col.enabled = false;
+                Physics.SyncTransforms();
+                bool bed = RopeFloor(new Vector3(boat.position.x, surface - 0.1f, boat.position.z), out Vector3 floor);
+                if (col != null) col.enabled = true;
+                if (!bed) { made.Add(boatName + ": no lake bed"); continue; }
+                // Settled on the bed, a little sunk into the silt.
+                boat.position = new Vector3(boat.position.x, floor.y + boat.lossyScale.y * 0.3f, boat.position.z);
+                Physics.SyncTransforms();
+                // On the tilted hull itself, straight above its middle (the box's corners stick up past it).
+                var spot = boat.position;
+                if (col != null && col.Raycast(new Ray(boat.position + Vector3.up * 5f, Vector3.down), out var hullTop, 10f)) spot = hullTop.point;
+                if (TrinketPickup(root, item, spot, colour)) made.Add($"{item} {surface - spot.y:0.0} m down");
+            }
+
+            // Stamina: on the lower lake's bed, a few metres off the waterfall's splash. The pool's edge is shallow bank,
+            // so search outward from the preferred spot for bed that is in the swimmable water and 3-10 m down.
+            var low = WorldLayout.LowerLakeCenter;
+            float lowSurface = WorldLayout.LowerLakeWaterY;
+            bool placed = false;
+            for (float r = 0f; r <= 14f && !placed; r += 2f)
+            {
+                int steps = r == 0f ? 1 : Mathf.Max(8, Mathf.RoundToInt(r * 2f));
+                for (int i = 0; i < steps && !placed; i++)
+                {
+                    float a = i * Mathf.PI * 2f / steps;
+                    var probe = new Vector3(low.x + 6f + Mathf.Cos(a) * r, lowSurface - 0.1f, low.z - 4f + Mathf.Sin(a) * r);
+                    if (!RopeFloor(probe, out Vector3 lowBed)) continue;
+                    float depth = lowSurface - lowBed.y;
+                    if (depth < 3f || depth > 10f) continue;
+                    if (!WaterVolume.TryGetSurface(lowBed + Vector3.up * 0.2f, out _)) continue;
+                    placed = TrinketPickup(root, "StaminaTrinket", lowBed, new Color(1f, 0.75f, 0.25f));
+                    if (placed) made.Add($"StaminaTrinket {depth:0.0} m down");
+                }
+            }
+            if (!placed) made.Add("StaminaTrinket: no swimmable bed 3-10 m deep near the lower lake");
+            report.Add("lake trinkets: " + string.Join(", ", made));
+        }
+
+        static bool TrinketPickup(Transform root, string item, Vector3 at, Color colour)
+        {
+            if (Item(item) == null) return false;
+            var marker = new GameObject("Pickup_" + item).transform;
+            marker.SetParent(root, false);
+            marker.position = at + Vector3.up * 0.3f;
+            var model = new GameObject("PickupModel").transform;
+            model.SetParent(marker, false);
+            model.position = at;
+            var mat = WorldAssets.Get("M_Trinket_" + item, colour, 0.85f, 0.6f);
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", colour * 0.8f);
+            EditorUtility.SetDirty(mat);
+            var gem = Part(model, PrimitiveType.Cube, new Vector3(0f, 0.12f, 0f), new Vector3(0.14f, 0.14f, 0.14f), mat);
+            gem.localRotation = Quaternion.Euler(45f, 0f, 45f);
+            var metal = WorldAssets.Get("M_MetalDark", new Color(0.18f, 0.18f, 0.18f), 0.4f, 0.7f);
+            Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.02f, 0f), new Vector3(0.2f, 0.02f, 0.2f), metal);
+            ColliderTarget(marker, Placeholder.Tool);
+            MakePickup(marker.gameObject, new[] { (item, 1) }, "", 0f);
+            return true;
         }
 
         static bool LightPickup(Transform marker, LightModel kind, string item, string prompt)

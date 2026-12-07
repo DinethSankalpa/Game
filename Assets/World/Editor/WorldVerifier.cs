@@ -50,6 +50,7 @@ namespace Subject22.World
             CheckActGates(r);
             CheckBoat(r);
             CheckHandLights(r);
+            CheckLakeTrinkets(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -577,13 +578,10 @@ namespace Subject22.World
                 var go = GameObject.Find(c);
                 r.Check(go != null, $"{c} missing (run step 6)");
                 if (go == null) continue;
-                // Body bounds only (not the fog particles).
-                Bounds b = default; bool any = false;
-                foreach (var rend in go.GetComponentsInChildren<Renderer>())
-                {
-                    if (rend is ParticleSystemRenderer) continue;
-                    if (!any) { b = rend.bounds; any = true; } else b.Encapsulate(rend.bounds);
-                }
+                // Body only (not the fog particles), measured on the meshes: skinned renderer bounds are loose.
+                var b = PrefabDressing.MeshBounds(go);
+                if (PopulateBuilder.CreatureHeights.TryGetValue(c, out float want))
+                    r.Check(Mathf.Abs(b.size.y - want) < want * 0.1f, $"{c} is {b.size.y:0.00} m tall ({want:0.00} m wanted, A6)");
                 r.Check(go.transform.Find("MutationFX") != null, $"{c} has no mutation fog / glow (run step 6)");
                 var bodyMat = go.GetComponentInChildren<Renderer>()?.sharedMaterial;
                 var tex = bodyMat != null && bodyMat.HasProperty("_BaseMap") ? bodyMat.GetTexture("_BaseMap") : null;
@@ -790,6 +788,22 @@ namespace Subject22.World
                 r.Check(rests, $"the {item} at {marker} isn't resting on anything");
                 r.Check(!WaterVolume.TryGetSurface(mb.center, out _), $"the {item} at {marker} is in the water");
             }
+            // The torch puzzle: the brambles really close the main route (at crawl, crouch and head height) until burned.
+            var bb = Object.FindAnyObjectByType<BrambleBarrier>(FindObjectsInactive.Include);
+            r.Check(bb != null && bb.Block != null && bb.Block.enabled && !bb.Block.isTrigger, "the cave's bramble barrier isn't a solid wall (run step 8)");
+            if (bb != null && bb.Block != null)
+            {
+                var M = WorldLayout.CaveMainPath;
+                Vector3 from = M[2].p, to = M[4].p;
+                foreach (float hh in new[] { 0.3f, 0.9f, 1.6f })
+                {
+                    Vector3 a = from + Vector3.up * hh, d = to + Vector3.up * hh - a;
+                    bool stops = false;
+                    foreach (var h in Physics.RaycastAll(a, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore))
+                        if (h.collider == bb.Block) stops = true;
+                    r.Check(stops, $"the bramble wall doesn't block the main route at {hh} m");
+                }
+            }
             var dies = GameObject.Find("Marker_TorchDies_BearRoar");
             r.Check(dies != null && dies.GetComponent<Subject22.Story.StoryTrigger>() != null, "no torch-dies trigger in the cave (run step 8)");
 
@@ -799,6 +813,32 @@ namespace Subject22.World
                 var lamp = root != null ? FindDeep(root.transform, "Shaft_Lamp") : null;
                 var light = lamp != null ? lamp.GetComponentInChildren<Light>() : null;
                 r.Check(light != null && light.enabled && light.range > 3f, $"{bunker}: no lit lamp in the hatch shaft (B12, run step 8)");
+            }
+        }
+
+        /// <summary>
+        /// B10: the three trinkets lie on the lake beds (two on the sunken boats, one under the waterfall), in swimmable
+        /// water, deep enough to need a dive and shallow enough to reach and come back up on one breath.
+        /// </summary>
+        private static void CheckLakeTrinkets(Report r)
+        {
+            var root = GameObject.Find(PlayableBuilder.TrinketsRoot);
+            var pickups = root != null ? root.GetComponentsInChildren<Subject22.Items.Pickup>() : new Subject22.Items.Pickup[0];
+            r.Check(pickups.Length == 3, $"{pickups.Length} lake-bed trinkets (expected Ironhide, Rad-Shield and Stamina; run step 8)");
+            foreach (var p in pickups)
+            {
+                var model = p.transform.Find("PickupModel");
+                Vector3 at = model != null ? model.position : p.transform.position;
+                bool wet = WaterVolume.TryGetSurface(at + Vector3.up * 0.2f, out float surface);
+                r.Check(wet, $"{p.name} isn't under swimmable water");
+                if (!wet) continue;
+                float depth = surface - at.y;
+                // Diving at 1.8 m/s down and up with 25 s of breath: keep 40 % spare for finding it.
+                r.Check(depth > 2.5f && depth * 2f / 1.8f < 15f, $"{p.name} is {depth:0.0} m down (needs 2.5-13 m for one breath)");
+                float floor = float.NegativeInfinity;
+                foreach (var h in Physics.RaycastAll(at + Vector3.up * 0.3f, Vector3.down, 1f, ~0, QueryTriggerInteraction.Ignore))
+                    if (!h.collider.transform.IsChildOf(p.transform)) floor = Mathf.Max(floor, h.point.y);
+                r.Check(Mathf.Abs(floor - at.y) < 0.3f, $"{p.name} isn't resting on the boat or the lake bed");
             }
         }
 

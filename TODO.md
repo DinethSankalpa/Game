@@ -88,7 +88,7 @@ Rules for all tasks:
 | A3 | **P0** | **Animation:** the current models are static. Use Mixamo or a quadruped rig, or animated versions (see ASSETS_NEEDED). The minimum is procedural motion (bob, lunge, lean) so attacks read. | Animals visibly move and attack. | Models, Animator | 6 h | |
 | A4 | **P0** | **Eagle:** the model (still missing), flying, dive-swoop attacks (red: dodge, or hit with the bow), health. It attacks on the waterfall descent platform (W1), the bridge (Act VI) and the housing area (Act VII). | The eagle fight on the descent platform can be won. | Creatures, ASSETS_NEEDED | 5 h | |
 | A5 | P1 | **Crocodile Act IV ambush:** it lurks with only its eyes above the water (fixes B14: it sits 1.3 m too high), circles and hits the boat. | The boat break plays with the croc attack. | `PopulateBuilder.Crocodile`, AI | 2 h | Maneesha ✅ |
-| A6 | P1 | **Animal sizes** (B19): wolves ×1.3, alpha ×1.5, dogs ×1.25, bear 2.6 m, crocodile 6 m. | The verifier size checks are updated. | `PopulateBuilder` | 0.5 h | |
+| A6 | P1 | **Animal sizes** (B19): wolves ×1.3, alpha ×1.5, dogs ×1.25, bear 2.6 m, crocodile 6 m. | The verifier size checks are updated. | `PopulateBuilder` | 0.5 h | Maneesha ✅ |
 | A7 | P2 | Rats for the Act I scare, birds and fish (Simple Boids). | — | | 2 h | |
 
 ## 7. Waterfall descent, eagle and grappling hook (Act VI)
@@ -118,7 +118,7 @@ Rules for all tasks:
 | ID | Pri | Bug | Est. |
 |---|---|---|---|
 | B12 | P1 | Maneesha ✅ (a lit lamp in both hatch shafts). Summit bunker: the opening can't be seen when the hatch is opened. Add a lamp in the shaft and check the materials. | 1 h |
-| B10 | P2 | Partly done with S5: C dives, Space rises, 25 s of breath, murky view; the sunken-boat trinkets still need placing. Underwater swimming (dive, breath meter), for the sunken trinket boats. | 3 h |
+| B10 | P2 | Maneesha ✅ (C dives, Space rises, 25 s of breath; the Ironhide and Rad-Shield trinkets on the sunken boats, Stamina on the lower lake bed). Underwater swimming (dive, breath meter), for the sunken trinket boats. | 3 h |
 | B16 | P2 | Remaining square terrain edges (screenshot each). | 1 h |
 | B20 | P2 | Maneesha ✅ (7 m, step 8 moves the lake there). The lake is at 7 m in the scene but 8 m in the code: pick one. | 0.5 h |
 | B26 | P2 | Square notches round island 2's rim. | 1.5 h |

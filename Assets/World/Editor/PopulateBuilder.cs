@@ -248,21 +248,21 @@ namespace Subject22.World
             var alphaMat = CharacterMat("M_AlphaWolf", wolfTex, null, new Color(0.36f, 0.35f, 0.38f));
 
             // Bear boss: ~1.6 m at the shoulder on all fours ("massive"), on the ledge over the cave exit.
-            Spawn("Spawn_BearBoss_Ambush", CharRoot + "/Bear/GrizzlyBear.fbx", "Creature_BearBoss", 1.9f, 0f, Quaternion.identity,
+            Spawn("Spawn_BearBoss_Ambush", CharRoot + "/Bear/GrizzlyBear.fbx", "Creature_BearBoss", CreatureHeights["Creature_BearBoss"], 0f, Quaternion.identity,
                 r => r.name.Contains("Hair") ? furMat : r.name.Contains("Collar") ? collarMat : bearMat);
 
             // Mutated dogs: ~0.8 m tall.
-            Spawn("Spawn_MutatedDog_ActI", CharRoot + "/MutatedDog/MutatedDog.obj", "Creature_MutatedDog", 0.8f, 0f, Quaternion.identity, r => dogMat);
-            Spawn("Spawn_Eagle_And_2Dogs_ActVII", CharRoot + "/MutatedDog/MutatedDog.obj", "Creature_MutatedDog_A", 0.8f, 0f, Quaternion.identity, r => dogMat, new Vector3(-2f, 0f, 1f));
-            Spawn("Spawn_Eagle_And_2Dogs_ActVII", CharRoot + "/MutatedDog/MutatedDog.obj", "Creature_MutatedDog_B", 0.8f, 140f, Quaternion.identity, r => dogMat, new Vector3(2f, 0f, -1.5f));
+            Spawn("Spawn_MutatedDog_ActI", CharRoot + "/MutatedDog/MutatedDog.obj", "Creature_MutatedDog", CreatureHeights["Creature_MutatedDog"], 0f, Quaternion.identity, r => dogMat);
+            Spawn("Spawn_Eagle_And_2Dogs_ActVII", CharRoot + "/MutatedDog/MutatedDog.obj", "Creature_MutatedDog_A", CreatureHeights["Creature_MutatedDog_A"], 0f, Quaternion.identity, r => dogMat, new Vector3(-2f, 0f, 1f));
+            Spawn("Spawn_Eagle_And_2Dogs_ActVII", CharRoot + "/MutatedDog/MutatedDog.obj", "Creature_MutatedDog_B", CreatureHeights["Creature_MutatedDog_B"], 140f, Quaternion.identity, r => dogMat, new Vector3(2f, 0f, -1.5f));
 
             // Act II: the radiation-mutated white wolf guarding the camp (~1.05 m to the ears).
-            Spawn("Spawn_WhiteWolf_ActII", CharRoot + "/Wolf/Wolf.fbx", "Creature_WhiteWolf", 1.05f, 200f, wolfRot, r => whiteWolfMat);
+            Spawn("Spawn_WhiteWolf_ActII", CharRoot + "/Wolf/Wolf.fbx", "Creature_WhiteWolf", CreatureHeights["Creature_WhiteWolf"], 200f, wolfRot, r => whiteWolfMat);
             // Act VII: alpha wolf (bigger, darker) + 3 wolves at the island 2 port.
-            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_AlphaWolf", 1.4f, 210f, wolfRot, r => alphaMat);
-            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_Wolf_A", 0.95f, 170f, wolfRot, r => wolfMat, new Vector3(-3.5f, 0f, 2.5f));
-            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_Wolf_B", 0.95f, 250f, wolfRot, r => wolfMat, new Vector3(3.2f, 0f, 3f));
-            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_Wolf_C", 0.9f, 225f, wolfRot, r => wolfMat, new Vector3(0.5f, 0f, -3.8f));
+            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_AlphaWolf", CreatureHeights["Creature_AlphaWolf"], 210f, wolfRot, r => alphaMat);
+            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_Wolf_A", CreatureHeights["Creature_Wolf_A"], 170f, wolfRot, r => wolfMat, new Vector3(-3.5f, 0f, 2.5f));
+            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_Wolf_B", CreatureHeights["Creature_Wolf_B"], 250f, wolfRot, r => wolfMat, new Vector3(3.2f, 0f, 3f));
+            Spawn("Spawn_AlphaWolf_Pack", CharRoot + "/Wolf/Wolf.fbx", "Creature_Wolf_C", CreatureHeights["Creature_Wolf_C"], 225f, wolfRot, r => wolfMat, new Vector3(0.5f, 0f, -3.8f));
         }
 
         /// <summary>
@@ -349,6 +349,20 @@ namespace Subject22.World
             finally { Object.DestroyImmediate(tmp); }
         }
 
+        /// <summary>
+        /// A6 / B19: how tall each creature stands, in metres, measured on its mesh. Mutated, so bigger than life:
+        /// wolves x1.3, the alpha x1.5, dogs x1.25, the bear 2.6 m (the crocodile is 6 m long, see Crocodile).
+        /// The verifier checks these.
+        /// </summary>
+        public static readonly Dictionary<string, float> CreatureHeights = new Dictionary<string, float>
+        {
+            { "Creature_BearBoss", 2.6f },
+            { "Creature_MutatedDog", 1.0f }, { "Creature_MutatedDog_A", 1.0f }, { "Creature_MutatedDog_B", 1.0f },
+            { "Creature_WhiteWolf", 1.37f },
+            { "Creature_AlphaWolf", 2.1f },
+            { "Creature_Wolf_A", 1.24f }, { "Creature_Wolf_B", 1.24f }, { "Creature_Wolf_C", 1.17f },
+        };
+
         private static void Spawn(string markerName, string modelPath, string instName, float targetHeight, float yaw, Quaternion modelRot,
             System.Func<Renderer, Material> mat, Vector3 offset = default)
         {
@@ -370,7 +384,9 @@ namespace Subject22.World
                 r.sharedMaterials = arr;
             }
 
-            var b = PrefabDressing.Bounds(inst);
+            // Measured from the meshes: a skinned mesh's renderer bounds are a loose box, which made every animal
+            // smaller than its target and left some standing above the ground (B19).
+            var b = PrefabDressing.MeshBounds(inst);
             if (b.size.y > 0.001f) inst.transform.localScale *= targetHeight / b.size.y;
 
             // Stand on whatever is under the marker.
@@ -381,9 +397,9 @@ namespace Subject22.World
             foreach (var h in Physics.RaycastAll(p + Vector3.up * 3f, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore))
                 if (!h.collider.transform.IsChildOf(inst.transform) && h.normal.y > 0.5f && (!found || h.point.y > groundY)) { groundY = h.point.y; found = true; }
             inst.transform.position = new Vector3(p.x, groundY, p.z);
-            b = PrefabDressing.Bounds(inst);
+            b = PrefabDressing.MeshBounds(inst);
             inst.transform.position += Vector3.up * (groundY - b.min.y);
-            b = PrefabDressing.Bounds(inst);
+            b = PrefabDressing.MeshBounds(inst);
 
             CreatureLook.AttachFx(inst.transform, Mathf.Max(b.size.x, b.size.z), groundY);
         }
