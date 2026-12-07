@@ -216,10 +216,13 @@ namespace Subject22.World
         /// Act V shortcut (~55 m): leaves chamber A heading east-north-east and runs
         /// straight to chamber B. The middle dips ~5 m, so when FloodWater_Cave_ActV
         /// (Y 13.5) is enabled it is a ~15 m underwater swim. Played B -> A in Act V.
+        /// It leaves chamber A from a shelf 3 m up behind a sheer lip, so it can't be entered from
+        /// chamber A in Act III; in Act V the player drops off the shelf into chamber A.
         /// </summary>
         public static readonly CaveNode[] CaveShortcut = {
             new CaveNode(-48f, 11.6f, 92f, 5.6f, 3.2f),    // chamber A
-            new CaveNode(-40f, 11.2f, 96f, 2.8f, 2.5f),    // Act III rubble blocker
+            new CaveNode(-42f, 15.2f, 95f, 2.8f, 2.3f),    // high shelf, 3.6 m above chamber A: a ~2.9 m rock lip (Shortcut_HighLip) faces the chamber
+            new CaveNode(-38f, 14.4f, 97.5f, 2.6f, 2.2f),  // shelf end, the tunnel starts down
             new CaveNode(-33f, 10.0f, 102f, 2.6f, 2.2f),   // water line
             new CaveNode(-28f, 7.0f, 108f, 2.6f, 2.2f),    // fully submerged
             new CaveNode(-23f, 7.2f, 114f, 2.6f, 2.2f),    // fully submerged

@@ -32,6 +32,8 @@ namespace Subject22.World
 
             var td = new TerrainData { name = "TerrainData_Island01" };
             td.heightmapResolution = HeightRes;
+            // A grass/detail map (~0.6 m cells over 600 m). Without it (resolution 0) Paint Details did nothing.
+            if (td.detailResolution < 1024) td.SetDetailResolution(1024, 32);
             td.size = new Vector3(WorldLayout.IslandSize, WorldLayout.IslandMaxHeight, WorldLayout.IslandSize);
             AssetDatabase.CreateAsset(td, TerrainDataPath);
 

@@ -52,6 +52,11 @@ Import every package into its default folder. Do not rename or move it.
     Link   : https://assetstore.unity.com/packages/3d/environments/urban/low-poly-street-pack-67475
     (Asset Store product id 67475 - search the id if the link moves)
 
+[9] Conifers [BOTD]  (forst; trees painted on Island 1 by Dineth)
+    Folder : Assets/Forst
+    Link   : https://assetstore.unity.com/packages/3d/vegetation/trees/conifers-botd-142076
+    (Asset Store product id 142076 - REQUIRED: without it the painted trees are missing)
+
 OPTIONAL - the world build uses these automatically if they are imported
 (rubble / dead branches are matched by prefab name), and builds fine without them:
   - Destroyed Building Kit - Demo (Loknar Studio) ..... id 174899  (rubble, debris)
@@ -81,3 +86,6 @@ Each needs an end-credits / licence line. Fill in the author + source link
   Assets/Characters/Crocodile/Alligator.fbx ........ American alligator (Act IV)    Source: TODO link / author (textures were not in the download; hide is generated)
   Assets/Weapons/MakeshiftBow/RecurveBow.fbx ....... recurve bow + arrow            Source: TODO link / author
   Assets/MustUse/* ................................. organizer's 4 must-use props (bridge, crate, power cable, war radio)
+  Assets/Environment/Stones/CaveRockPack1/* ........ cave rock pack (stalagmites)  Source: TODO link / author
+  Assets/Environment/Stones/StoneSmall/* ........... stone_small a/b/c (ledges)    Source: TODO link / author
+  Assets/Weapons/Crowbar/* ......................... crowbar (T1 crowbar pickup)  Source: TODO link / author (cgtrader "optimized crowbar")

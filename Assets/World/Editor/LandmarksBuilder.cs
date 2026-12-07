@@ -162,6 +162,7 @@ namespace Subject22.World
             if (port != null && t2 != null)
             {
                 PrefabDressing.Place(port, PrefabDressing.Prefab("GuardHouse_A"), port.position + new Vector3(-6f, 0f, -12f), 20f, t2, 1f, "Model_PortOffice");
+                PortBuilder.Build(port, t2);   // warehouses and the container yard
             }
         }
 
@@ -515,8 +516,19 @@ namespace Subject22.World
             Vector3 cmid = new Vector3(cx0 - cl * 0.5f, floor, hatch.z);
             Box(b, "Corridor_Floor", cmid + new Vector3(1f, -0.15f, 0f), new Vector3(cl + 2f + shaft, 0.3f, cw + 0.6f), _concrete);
             Box(b, "Corridor_Ceiling", cmid + new Vector3(0f, ch + 0.15f, 0f), new Vector3(cl, 0.3f, cw + 0.6f), _concrete);
-            Box(b, "Corridor_Wall_N", cmid + new Vector3(0f, ch * 0.5f, cw * 0.5f + 0.15f), new Vector3(cl, ch, 0.3f), _concrete);
-            Box(b, "Corridor_Wall_S", cmid + new Vector3(0f, ch * 0.5f, -cw * 0.5f - 0.15f), new Vector3(cl, ch, 0.3f), _concrete);
+            // The side walls run on past the corridor to the shaft's far wall, so the foot of the ladder
+            // is closed in (it used to be open to the void on both sides, bug B13).
+            float wallEnd = hatch.x + shaft * 0.5f + 0.3f, wallStart = cx0 - cl;
+            Vector3 wmid = new Vector3((wallStart + wallEnd) * 0.5f, floor, hatch.z);
+            Box(b, "Corridor_Wall_N", wmid + new Vector3(0f, ch * 0.5f, cw * 0.5f + 0.15f), new Vector3(wallEnd - wallStart, ch, 0.3f), _concrete);
+            Box(b, "Corridor_Wall_S", wmid + new Vector3(0f, ch * 0.5f, -cw * 0.5f - 0.15f), new Vector3(wallEnd - wallStart, ch, 0.3f), _concrete);
+            // Ceiling strips either side of the shaft over that last stretch (the corridor is wider than the shaft,
+            // so without them two slots opened up to the sky beside the ladder).
+            float sideW = cw * 0.5f + 0.3f - (shaft * 0.5f + wallT);
+            for (int sd = -1; sd <= 1; sd += 2)
+                Box(b, sd > 0 ? "Corridor_Ceiling_ShaftN" : "Corridor_Ceiling_ShaftS",
+                    new Vector3((cx0 + wallEnd) * 0.5f, floor + ch + 0.15f, hatch.z + sd * (shaft * 0.5f + wallT + sideW * 0.5f)),
+                    new Vector3(wallEnd - cx0, 0.3f, sideW), _concrete);
             Box(b, "ShaftBase_Wall_E", new Vector3(hatch.x + shaft * 0.5f + 0.15f, floor + ch * 0.5f, hatch.z), new Vector3(0.3f, ch, cw + 0.6f), _concrete);
 
             // Corridor lights: off until powered.
@@ -575,6 +587,7 @@ namespace Subject22.World
             BuildFallingWater(wf, top, lip, dir);
             // Stepping-stone ledges hugging the cliff south of the falls, every ~6 m of height.
             var ledges = Group(wf, "Descent_Ledges", top);
+            var ledgeStones = Group(wf, "Descent_LedgeStones", top);
             var mc = WorldLayout.MountainCenter;
             int idx = 0;
             for (float y = top.y - 5f; y > WorldLayout.LowerLakeWaterY + 3f; y -= 6f, idx++)
@@ -586,6 +599,7 @@ namespace Subject22.World
                 for (int s = 0; s < 400; s++) { var n = p + d * 0.5f; if (G(n.x, n.z) < y) break; p = n; }
                 var ledge = Box(ledges, "Ledge_" + idx, new Vector3(p.x + d.x * 0.8f, y - 0.2f, p.z + d.z * 0.8f), new Vector3(2.6f, 0.5f, 2.2f), _stone);
                 ledge.transform.rotation = Quaternion.LookRotation(d, Vector3.up);
+                StoneLibrary.Skin(ledge, idx, 1.18f, true, ledgeStones, new Color(0.72f, 0.68f, 0.63f));
                 if (Mathf.Abs(y - 65f) < 3.1f)
                     Marker(ledge.transform, "Pickup_GrapplingHook_Y65", Vector3.up * 2f, "Act VI: grappling hook halfway down.");
             }
@@ -756,6 +770,7 @@ namespace Subject22.World
                 // Hand-hold ledges up the wall, one jump apart (~1.9 m), zig-zagging left and right,
                 // so the player climbs ledge to ledge. The last one sits just under the top edge.
                 var holds = Group(wall, "Ledges", wall.position);
+                var holdStones = Group(wall, "LedgeStones", wall.position);   // visuals only; "Ledges" keeps just the grab boxes
                 int li = 0;
                 float lateral = 0f;
                 for (float y = cw.z + 1.7f; y < cw.w + 0.1f; y += 1.9f, li++)
@@ -778,6 +793,18 @@ namespace Subject22.World
                     }
                     var ledge = Box(holds, $"ClimbLedge_{li:00}", new Vector3(p.x, ly - 0.12f, p.z) + ld * 0.15f, new Vector3(1.5f, 0.24f, 0.8f), _stone);
                     ledge.transform.rotation = Quaternion.LookRotation(ld, Vector3.up);
+                    // A real stone slab instead of the grey box: top level with the grab edge, set ~0.45 m back
+                    // into the rock and a bit wider, so it looks like a natural shelf. The box stays as the
+                    // (invisible) collider that PlayerTraversal grabs.
+                    if (StoneLibrary.Available)
+                    {
+                        var size = new Vector3(1.95f, 0.6f, 1.35f);
+                        var c0 = ledge.transform.position + Vector3.up * (0.12f + 0.02f - size.y * 0.5f) - ld * 0.25f;
+                        var srot = ledge.transform.rotation * Quaternion.Euler(0f, (li % 2) * 180f, (li % 3 - 1) * 3f);
+                        var st = StoneLibrary.Place(StoneLibrary.SmallPrefab(li), StoneLibrary.SmallMaterial(li, new Color(0.72f, 0.68f, 0.63f)),
+                            holdStones, $"ClimbLedgeStone_{li:00}", c0, srot, size);
+                        if (st != null) ledge.GetComponent<MeshRenderer>().enabled = false;
+                    }
                     if (ly >= cw.w - 1.7f) break;
                 }
             }

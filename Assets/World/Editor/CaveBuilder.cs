@@ -55,7 +55,7 @@ namespace Subject22.World
 
             BuildMouths(root.transform, rockOuter);
             BuildMarkers(root.transform);
-            BuildShortcutBlocker(root.transform, rock);
+            BuildShortcutHighLip(root.transform, rock);
 
             // Caps over the junction chambers hide the seams where tunnels meet.
             foreach (var ch in new[] { WorldLayout.CaveMainPath[0], WorldLayout.CaveMainPath[WorldLayout.CaveMainPath.Length - 1] })
@@ -63,6 +63,8 @@ namespace Subject22.World
                 var cap = WorldAssets.Box(root.transform, "Cave_ChamberCeilingCap", Vector3.zero, new Vector3(15f, 1.2f, 15f), rock, true);
                 cap.transform.position = new Vector3(ch.p.x, ch.CeilingY + 0.9f, ch.p.z);
             }
+            Physics.SyncTransforms();
+            BuildCaveDressing(root.transform);
             return root;
         }
 
@@ -128,9 +130,12 @@ namespace Subject22.World
                 float rx = halfWidths[s];
                 float ry = halfHeights[s];
 
-                for (int i = 0; i < RingVertices; i++)
+                // One extra column per ring repeats column 0 with u = 3, so the texture doesn't wrap
+                // backwards across one strip (that strip looked like a stretched wooden plank).
+                for (int i = 0; i <= RingVertices; i++)
                 {
-                    float a = Mathf.PI * 2f * i / RingVertices;
+                    int iw = i % RingVertices;
+                    float a = Mathf.PI * 2f * iw / RingVertices;
                     float cx = Mathf.Cos(a);
                     float sy = Mathf.Sin(a);
 
@@ -138,7 +143,7 @@ namespace Subject22.World
                     float py = sy < -0.55f ? -0.72f : sy;
 
                     // Break up the surface so it reads as rock rather than a pipe.
-                    float rough = 1f + (Mathf.PerlinNoise(i * 0.61f + 7.3f, s * 0.27f + 2.1f) - 0.5f) * 0.22f;
+                    float rough = 1f + (Mathf.PerlinNoise(iw * 0.61f + 7.3f, s * 0.27f + 2.1f) - 0.5f) * 0.22f;
                     rough = Mathf.Clamp(rough, 0.78f, 1.22f);
 
                     Vector3 offset = right * (cx * rx * rough) + up * (py * ry * rough);
@@ -147,13 +152,14 @@ namespace Subject22.World
                 }
             }
 
+            const int stride = RingVertices + 1;
             for (int s = 0; s < centres.Count - 1; s++)
             {
-                int rowA = s * RingVertices;
-                int rowB = (s + 1) * RingVertices;
+                int rowA = s * stride;
+                int rowB = (s + 1) * stride;
                 for (int i = 0; i < RingVertices; i++)
                 {
-                    int i2 = (i + 1) % RingVertices;
+                    int i2 = i + 1;
                     int a = rowA + i, b = rowA + i2, c = rowB + i, d = rowB + i2;
                     tris.Add(a); tris.Add(c); tris.Add(b);
                     tris.Add(b); tris.Add(c); tris.Add(d);
@@ -177,6 +183,14 @@ namespace Subject22.World
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
+            // Share the normal across the duplicated seam column so the lighting has no line there.
+            var normals = mesh.normals;
+            for (int r0 = 0; r0 + RingVertices < normals.Length; r0 += stride)
+            {
+                var n = (normals[r0] + normals[r0 + RingVertices]).normalized;
+                normals[r0] = n; normals[r0 + RingVertices] = n;
+            }
+            mesh.normals = normals;
             mesh.RecalculateBounds();
 
             string folder = "Assets/World/Terrain";
@@ -233,11 +247,14 @@ namespace Subject22.World
                 float t = (i + 0.5f) / count;
                 Vector3 p = Vector3.Lerp(from, to, t);
                 p.x += Mathf.Sin(i * 1.9f) * 2.2f;            // zig-zag, gaps 2.5-3.5 m
-                p.y = WorldLayout.RadPondWaterY - 0.6f;
+                // Cylinder primitives are 2 units tall, so the top is 0.75 m above the centre: ~0.35 m above
+                // the water (they used to sit only 0.15 m out of it).
+                p.y = WorldLayout.RadPondWaterY - 0.4f;
                 float d = 1.6f + (i % 3) * 0.35f;
                 var s = WorldAssets.Cylinder(stones, $"Stone_{i}", Vector3.zero, new Vector3(d, 0.75f, d * 0.85f), stoneMat, true);
                 s.transform.position = p;
                 s.transform.rotation = Quaternion.Euler(0f, i * 37f, 0f);
+                StoneLibrary.Skin(s, i, 1.12f, true);
             }
 
             // Rock ledge jutting out of the cliff ~6 m above the exit mouth:
@@ -249,10 +266,12 @@ namespace Subject22.World
             overhang.SetParent(mouths, false);
             overhang.position = exitMouth + Vector3.up * 7.6f + outDir * 5.2f;   // back edge just outside the mouth, never inside the tunnel
             overhang.rotation = Quaternion.LookRotation(outDir, Vector3.up);
-            WorldAssets.Box(overhang, "Overhang_Slab", new Vector3(0f, 0f, 0f), new Vector3(10f, 2.4f, 9f), rock)
-                .transform.localRotation = Quaternion.Euler(-4f, 0f, 3f);
-            WorldAssets.Box(overhang, "Overhang_Lip", new Vector3(0.8f, -0.4f, 2.6f), new Vector3(7f, 1.6f, 3f), rock)
-                .transform.localRotation = Quaternion.Euler(6f, 8f, -5f);
+            var slab = WorldAssets.Box(overhang, "Overhang_Slab", new Vector3(0f, 0f, 0f), new Vector3(10f, 2.4f, 9f), rock);
+            slab.transform.localRotation = Quaternion.Euler(-4f, 0f, 3f);
+            var lipRock = WorldAssets.Box(overhang, "Overhang_Lip", new Vector3(0.8f, -0.4f, 2.6f), new Vector3(7f, 1.6f, 3f), rock);
+            lipRock.transform.localRotation = Quaternion.Euler(6f, 8f, -5f);
+            StoneLibrary.Skin(slab, 1, 1.08f, true, null, CaveTint, true);
+            StoneLibrary.Skin(lipRock, 2, 1.12f, false, null, CaveTint, true);
             var spawn = new GameObject("Spawn_BearBoss_Ambush");
             spawn.transform.SetParent(overhang, false);
             spawn.transform.localPosition = new Vector3(0f, 1.4f, 0f);
@@ -288,6 +307,16 @@ namespace Subject22.World
                 pillar.transform.localPosition = new Vector3(side * (halfW - 0.15f + 1.2f), (top + 1f) * 0.5f - 1f, zc);
                 pillar.transform.localRotation = Quaternion.Euler(0f, 0f, side * 3f);
             }
+
+            // Cover the square frame faces with a rough pile of real stones, so the mouth reads as a rock arch.
+            var face = Quaternion.LookRotation(o, Vector3.up);
+            float faceZ = zc + depth * 0.5f;
+            StoneLibrary.Pile(frame, "Stones_Lintel", frame.TransformPoint(new Vector3(0f, ceil + 2.0f, faceZ)), face,
+                new Vector2(halfW * 2f + 5f, 4.6f), 2.0f, 11, 1.2f, CaveTint, true);
+            for (int side = -1; side <= 1; side += 2)
+                StoneLibrary.Pile(frame, side < 0 ? "Stones_PillarL" : "Stones_PillarR",
+                    frame.TransformPoint(new Vector3(side * (halfW + 1.25f), ceil * 0.5f, faceZ)), face,
+                    new Vector2(2.6f, ceil + 0.6f), 1.7f, 23 + side, 1.0f, CaveTint, true);
         }
 
         private static void BuildPortal(Transform parent, string name, Vector3 mouth, Vector3 outward, Material rock, float length)
@@ -312,6 +341,7 @@ namespace Subject22.World
                 var b = WorldAssets.Sphere(boulders, $"Boulder_{i}", offset + Vector3.up * 0.6f,
                     new Vector3(scale, scale * 0.75f, scale * 1.1f), rock);
                 b.transform.localRotation = Quaternion.Euler(i * 23f, i * 41f, i * 17f);
+                StoneLibrary.Skin(b, i + 3, 1.1f, false, null, CaveTint, true);
             }
         }
 
@@ -334,8 +364,8 @@ namespace Subject22.World
             AddMarker(markers, "Marker_LedgeClimb_1", M[7].p + Vector3.up * 1.7f);
             AddMarker(markers, "Marker_LedgeClimb_2", M[9].p + Vector3.up * 1.7f);
             AddMarker(markers, "Marker_TorchDies_BearRoar", M[10].p + Vector3.up * 1.7f);
-            AddMarker(markers, "Marker_Shortcut_RubbleBlocker_ActIII", S[1].p + Vector3.up * 1.2f);
-            AddMarker(markers, "Marker_FloodLine_ActV", new Vector3(S[3].p.x, WorldLayout.CaveFloodY, S[3].p.z));
+            AddMarker(markers, "Marker_Shortcut_HighLip", S[1].p + Vector3.up * 1.2f);
+            AddMarker(markers, "Marker_FloodLine_ActV", new Vector3(S[4].p.x, WorldLayout.CaveFloodY, S[4].p.z));
             AddMarker(markers, "Marker_ChamberB_Junction", WorldLayout.CaveChamberB + Vector3.up * 1.7f);
             AddMarker(markers, "Marker_CaveMouth_Exit_BearAmbush", WorldLayout.CaveExitMouth + Vector3.up * 1.7f);
 
@@ -354,10 +384,11 @@ namespace Subject22.World
             {
                 float px = (float)(rng.NextDouble() * 5.0 - 2.5);
                 float pz = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float py = (float)(rng.NextDouble() * 1.9);
+                // Rooted on the floor (they used to hang at random heights and looked like floating sticks).
+                float h = 1.4f + (float)rng.NextDouble() * 1.2f;
                 var twig = WorldAssets.Box(brambles, $"Bramble_{i:00}",
-                    new Vector3(px, py, pz),
-                    new Vector3(0.12f, 1.6f + (float)rng.NextDouble() * 1.2f, 0.12f),
+                    new Vector3(px, h * 0.5f - 0.08f, pz),
+                    new Vector3(0.1f, h, 0.1f),
                     brambleMat, false);
                 twig.transform.localRotation = Quaternion.Euler(
                     (float)rng.NextDouble() * 40f - 20f,
@@ -366,28 +397,118 @@ namespace Subject22.World
             }
         }
 
+        /// <summary>Darker stone tint so the slab stones sit with the cave rock.</summary>
+        private static readonly Color CaveTint = new Color(0.62f, 0.58f, 0.54f);
+
         /// <summary>
-        /// Rock-fall that seals the shortcut from chamber A during Act III, so the
-        /// player has to take the main route. Story code disables it for Act V.
+        /// The shortcut leaves chamber A from a shelf 3 m up (see WorldLayout.CaveShortcut[1]). This rock lip
+        /// fills the ramp the tunnel spline would otherwise make, leaving a 2.7 m face towards chamber A:
+        /// higher than a jump (1.1 m) or a mantle (2.1 m), so in Act III the player can only take the main route.
+        /// In Act V the player comes the other way (chamber B -> A) and drops off the shelf into chamber A.
+        /// Replaces the old rubble blocker. The collider is named Cave_* so it counts as cave rock.
         /// </summary>
-        private static void BuildShortcutBlocker(Transform root, Material rock)
+        private static void BuildShortcutHighLip(Transform root, Material rock)
         {
             var S = WorldLayout.CaveShortcut;
-            var blocker = new GameObject("Shortcut_RubbleBlocker_ActIII").transform;
-            blocker.SetParent(root, false);
-            blocker.position = S[1].p;
-            var d = S[2].p - S[0].p; d.y = 0f;
-            blocker.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
-            var wall = WorldAssets.Box(blocker, "Rubble_Collider", new Vector3(0f, 2.2f, 0f), new Vector3(6.5f, 4.6f, 1.6f), rock);
-            wall.GetComponent<MeshRenderer>().enabled = false;
-            for (int i = 0; i < 9; i++)
+            Vector3 a = S[0].p, b = S[1].p;
+            Vector3 dir = b - a; dir.y = 0f;
+            float len = dir.magnitude; dir /= len;
+            const float front = 1.0f;                  // face distance from chamber A's centre (the tunnel floor starts rising here)
+            float back = len - 0.4f;
+            float top = b.y - 0.3f;                     // just under the shelf floor (a small step up at the back)
+            float bottomY = a.y - 1f;
+
+            var lip = new GameObject("Shortcut_HighLip").transform;
+            lip.SetParent(root, false);
+            lip.position = new Vector3(a.x, a.y, a.z) + dir * front;
+            lip.rotation = Quaternion.LookRotation(dir, Vector3.up);
+
+            float h = top - bottomY, d = back - front;
+            var block = WorldAssets.Box(lip, "Cave_ShortcutLip", new Vector3(0f, bottomY - a.y + h * 0.5f, d * 0.5f), new Vector3(7f, h, d), rock, true);
+
+            // Stones over the face and both sides, so it reads as a rock step and not a box.
+            float faceH = top - a.y;
+            var towardChamber = Quaternion.LookRotation(-dir, Vector3.up);
+            StoneLibrary.Pile(lip, "Stones_LipFace", lip.TransformPoint(new Vector3(0f, faceH * 0.5f, -0.15f)), towardChamber,
+                new Vector2(7.4f, faceH + 0.4f), 1.6f, 41, 0.8f, CaveTint);
+            for (int side = -1; side <= 1; side += 2)
             {
-                float sc = 1.1f + (i % 3) * 0.5f;
-                var b = WorldAssets.Sphere(blocker, "Rubble_" + i,
-                    new Vector3((i % 3 - 1) * 1.9f, 0.5f + (i / 3) * 1.25f, (i % 2) * 0.5f - 0.25f),
-                    new Vector3(sc * 1.3f, sc, sc * 1.1f), rock);
-                b.transform.localRotation = Quaternion.Euler(i * 31f, i * 47f, i * 13f);
+                var sideRot = Quaternion.LookRotation(lip.right * side, Vector3.up);
+                StoneLibrary.Pile(lip, side < 0 ? "Stones_LipSideL" : "Stones_LipSideR",
+                    lip.TransformPoint(new Vector3(side * 3.6f, faceH * 0.5f, d * 0.5f)), sideRot,
+                    new Vector2(d, faceH + 0.4f), 1.6f, 50 + side, 0.6f, CaveTint);
             }
+        }
+
+        /// <summary>
+        /// Stalagmites at the foot of the tunnel walls, stalactites on the ceiling and loose stones,
+        /// from the cave rock pack. Kept to the sides (never in the walking line), and away from the
+        /// mouths, the crouch gap and the shortcut lip. No colliders.
+        /// </summary>
+        private static void BuildCaveDressing(Transform root)
+        {
+            if (!StoneLibrary.CaveRocksAvailable) return;
+            var g = new GameObject("Cave_Dressing").transform;
+            g.SetParent(root, false);
+            var caveMat = StoneLibrary.CaveMaterial();
+            int n = 0;
+            var rng = new System.Random(5);
+
+            bool OnCave(RaycastHit h) => h.collider.name.StartsWith("Cave_Path") || h.collider.name.StartsWith("Cave_Shared");
+
+            void Along(CaveNode[] nodes, int skipStart, int skipEnd, System.Func<int, bool> skipNode)
+            {
+                for (int i = skipStart; i < nodes.Length - 1 - skipEnd; i++)
+                {
+                    if (skipNode(i) || skipNode(i + 1)) continue;
+                    var p0 = new Vector3(nodes[i].p.x, nodes[i].CentreY, nodes[i].p.z);
+                    var p1 = new Vector3(nodes[i + 1].p.x, nodes[i + 1].CentreY, nodes[i + 1].p.z);
+                    var fwd = p1 - p0; fwd.y = 0f;
+                    float segLen = fwd.magnitude;
+                    if (segLen < 0.5f) continue;
+                    fwd /= segLen;
+                    var right = Vector3.Cross(Vector3.up, fwd);
+                    for (float t = 1.2f; t < segLen - 0.8f; t += 2.6f)
+                    {
+                        var c = Vector3.Lerp(p0, p1, t / segLen);
+                        float side = ((n + i) % 2 == 0) ? 1f : -1f;
+
+                        // Stalagmite where the floor meets the wall.
+                        if (Physics.Raycast(c, (right * side * 0.85f + Vector3.down * 0.55f).normalized, out var w, 8f) && OnCave(w))
+                        {
+                            float hgt = 0.7f + (float)rng.NextDouble() * 1.1f;
+                            var pos = w.point - right * side * 0.25f;
+                            if (Physics.Raycast(pos + Vector3.up * 1.5f, Vector3.down, out var fl, 4f) && OnCave(fl)) pos = fl.point;
+                            var rot = Quaternion.Euler((float)rng.NextDouble() * 10f - 5f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 10f - 5f);
+                            StoneLibrary.Place(StoneLibrary.CavePrefab(n), caveMat, g, $"Stalagmite_{n}", pos + Vector3.up * (hgt * 0.45f), rot,
+                                new Vector3(hgt * 0.45f, hgt, hgt * 0.4f));
+                        }
+                        // Stalactite hanging from the ceiling, on the other side.
+                        if (n % 2 == 0 && Physics.Raycast(c, (-right * side * 0.5f + Vector3.up).normalized, out var ceil, 8f) && OnCave(ceil))
+                        {
+                            float hgt = 0.5f + (float)rng.NextDouble() * 0.8f;
+                            var rot = Quaternion.Euler(180f + (float)rng.NextDouble() * 8f - 4f, (float)rng.NextDouble() * 360f, 0f);
+                            StoneLibrary.Place(StoneLibrary.CavePrefab(n + 2), caveMat, g, $"Stalactite_{n}", ceil.point + Vector3.down * (hgt * 0.4f), rot,
+                                new Vector3(hgt * 0.4f, hgt, hgt * 0.35f));
+                        }
+                        // A few loose stones on the floor by the wall.
+                        if (StoneLibrary.Available && Physics.Raycast(c, (-right * side * 0.7f + Vector3.down).normalized, out var fl2, 8f) && OnCave(fl2))
+                        {
+                            float sc = 0.3f + (float)rng.NextDouble() * 0.35f;
+                            StoneLibrary.Place(StoneLibrary.SmallPrefab(n), StoneLibrary.SmallMaterial(n, CaveTint), g, $"LooseStone_{n}",
+                                fl2.point - right * side * -0.3f + Vector3.up * sc * 0.15f,
+                                Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), new Vector3(sc, sc * 0.4f, sc * 0.8f));
+                        }
+                        n++;
+                    }
+                }
+            }
+
+            var M = WorldLayout.CaveMainPath;
+            Along(WorldLayout.CaveEntry, 1, 0, i => false);
+            Along(M, 0, 0, i => i == 4 || i == 5);          // crouch gap stays clear
+            Along(WorldLayout.CaveShortcut, 1, 0, i => i <= 1); // keep the lip and shelf clear
+            Along(WorldLayout.CaveExit, 0, 1, i => false);
         }
 
         private static void AddMarker(Transform parent, string name, Vector3 worldPos)

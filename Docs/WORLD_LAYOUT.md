@@ -89,7 +89,7 @@ pond -> ENTRANCE -> chamber A ==== main route (Act III, ~95 m) ==== chamber B ->
   ledge 1 and ledge 2 (+1.2 m each), and the spot where the torch dies and the bear roars.
 - **Shortcut** heads east-north-east, straight to B. Its middle dips ~5 m. `FloodWater_Cave_ActV` (y 13.5, disabled)
   turns that dip into a ~15 m underwater swim. Act V plays it from B to A.
-- `Shortcut_RubbleBlocker_ActIII` seals the shortcut during Act III, so the player must take the main route.
+- The shortcut leaves chamber A from a shelf 3.6 m up behind a ~2.9 m rock lip (`Shortcut_HighLip`), so in Act III the player must take the main route. In Act V the player comes from chamber B and drops off the shelf into chamber A.
   **Disable it in Act V.**
 - The routes have 6–15 m of rock between them and only meet in the two chambers.
 - `Cave_Markers` holds an empty for every beat. Spawn items and triggers there.

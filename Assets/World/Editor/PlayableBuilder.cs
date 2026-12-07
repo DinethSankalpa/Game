@@ -108,6 +108,7 @@ namespace Subject22.World
             player.AddComponent<PlayerDebugHUD>();
             player.AddComponent<PlayerTraversal>();
             player.AddComponent<PlayerDevTools>();
+            player.AddComponent<Survivor>();   // the team's health system (radiation zones and falls hurt through it)
 
             report.Add($"Player at {player.transform.position:F1} (scene camera '{(sceneCam ? sceneCam.name : "none")}' turned off)");
             return player;
@@ -256,12 +257,75 @@ namespace Subject22.World
             {
                 var m = Find(l.marker);
                 if (m == null) { missing.Add(l.marker); continue; }
-                // A collider to aim at: the marker's own model if it has one, else a small stand-in.
+                // A real model where we have one (the crowbar), else the marker's own model, else a small stand-in.
+                if (Models.TryGetValue(l.marker, out var model)) PlaceModel(m, model.path, model.length, model.mat());
                 var target = ColliderTarget(m, l.marker.StartsWith("Pickup_") ? Placeholder.Tool : Placeholder.Box);
                 MakePickup(target, l.items, l.prompt, l.hold);
                 n++;
             }
             report.Add($"{n} story pickups" + (missing.Count > 0 ? " (missing: " + string.Join(", ", missing) + ")" : ""));
+        }
+
+        /// <summary>Downloaded models for story pickups: model path, longest side in metres, material.</summary>
+        static readonly Dictionary<string, (string path, float length, System.Func<Material> mat)> Models =
+            new Dictionary<string, (string, float, System.Func<Material>)>
+            {
+                { "Pickup_Crowbar_T1", ("Assets/Weapons/Crowbar/Crowbar.fbx", 0.8f, () => PbrMaterial("M_Crowbar", "Assets/Weapons/Crowbar/Textures/Crowbar_",
+                    "Base_color.png", "Normal_OpenGL.png", "Mixed_AO.png", 0.45f, 0.8f)) },
+            };
+
+        static Material PbrMaterial(string name, string prefix, string albedo, string normal, string ao, float smooth, float metal)
+        {
+            var mat = WorldAssets.Get(name, Color.white, smooth, metal);
+            var a = AssetDatabase.LoadAssetAtPath<Texture2D>(prefix + albedo);
+            if (a != null) mat.SetTexture("_BaseMap", a);
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(prefix + normal);
+            if (n != null) { mat.SetTexture("_BumpMap", n); mat.EnableKeyword("_NORMALMAP"); }
+            var o = AssetDatabase.LoadAssetAtPath<Texture2D>(prefix + ao);
+            if (o != null) { mat.SetTexture("_OcclusionMap", o); mat.EnableKeyword("_OCCLUSIONMAP"); }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Lays a downloaded model flat on the ground at the marker (replacing the grey stand-in), with a box collider to aim at.</summary>
+        static void PlaceModel(Transform marker, string path, float length, Material mat)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) return;
+            foreach (var n in new[] { "Placeholder", "PickupModel" })
+            {
+                var old = marker.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, marker);
+            go.name = "PickupModel";
+            go.transform.localPosition = Vector3.zero;
+            go.transform.rotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
+            var b = StoneLibrary.RenderBounds(go);
+            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (longest > 1e-4f) go.transform.localScale *= length / longest;
+            go.transform.rotation = Quaternion.Euler(0f, marker.name.Length * 41f % 360f, 0f);
+            b = StoneLibrary.RenderBounds(go);
+            Vector3 ground = Ground(marker.position, 1.0f, 4f);
+            go.transform.position += new Vector3(ground.x - b.center.x, ground.y + 0.01f - b.min.y, ground.z - b.center.z);
+            var col = go.AddComponent<BoxCollider>();
+            var lb = new Bounds();
+            bool first = true;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, ((i & 4) >> 1) - 1));
+                    var lp = go.transform.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (first) { lb = new Bounds(lp, Vector3.zero); first = false; } else lb.Encapsulate(lp);
+                }
+            }
+            col.center = lb.center;
+            col.size = Vector3.Max(lb.size, Vector3.one * 0.05f / Mathf.Max(1e-4f, go.transform.lossyScale.x));
         }
 
         static readonly (string, int)[][] CrateMixes =
@@ -489,7 +553,7 @@ namespace Subject22.World
             Vector3 point = p;
             foreach (var h in hits)
             {
-                if (h.collider.name == "Placeholder" || h.collider.name == "PickupCollider" || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (h.collider.name == "Placeholder" || h.collider.name == "PickupCollider" || h.collider.name == "PickupModel" || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
                 if (h.distance < best) { best = h.distance; point = h.point; }
             }
             return point;

@@ -33,6 +33,8 @@ namespace Subject22.Player
         [Header("Jump & gravity")]
         [SerializeField] float jumpHeight = 1.1f;
         [SerializeField] float gravity = -20f;
+        [Tooltip("W + Space: a forward jump at least this fast (m/s), kept until landing. Clears ~4 m gaps (stepping stones).")]
+        [SerializeField] float frontJumpSpeed = 6f;
 
         [Header("Crouch")]
         [SerializeField] float standingHeight = 1.8f;
@@ -96,8 +98,11 @@ namespace Subject22.Player
         public float StandingHeight => standingHeight;
 
         /// <summary>Stop all momentum, e.g. when handing back control after a climb.</summary>
+        bool _frontJumping;
+
         public void ClearVelocity()
         {
+            _frontJumping = false;
             _horizontalVelocity = Vector3.zero;
             _verticalVelocity = 0f;
         }
@@ -232,6 +237,8 @@ namespace Subject22.Player
             float targetSpeed = _stance == Stance.Prone ? proneSpeed
                               : _stance == Stance.Crouching ? crouchSpeed
                               : IsSprinting ? sprintSpeed : walkSpeed;
+            if (grounded) _frontJumping = false;
+            if (_frontJumping && input.y > 0f) targetSpeed = Mathf.Max(targetSpeed, frontJumpSpeed); // keep the leap's speed in the air
             Vector3 wish = (transform.right * input.x + transform.forward * input.y) * targetSpeed;
             // Less control in the air so jumps keep their arc.
             float accel = grounded ? acceleration : acceleration * 0.3f;
@@ -239,7 +246,16 @@ namespace Subject22.Player
 
             if (grounded && _verticalVelocity < 0f) _verticalVelocity = -2f; // keeps the controller snapped to slopes
             if (jumpPressed && grounded && _stance == Stance.Standing && _stamina.TrySpend(jumpCost))
+            {
                 _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                // W + Space is a front jump: a forward leap, not just the walking speed carried up.
+                if (input.y > 0.5f)
+                {
+                    _frontJumping = true;
+                    Vector3 fwd = transform.forward * Mathf.Max(frontJumpSpeed, Vector3.Dot(_horizontalVelocity, transform.forward));
+                    _horizontalVelocity = fwd + transform.right * Vector3.Dot(_horizontalVelocity, transform.right);
+                }
+            }
             _verticalVelocity += gravity * Time.deltaTime;
 
             _cc.Move((_horizontalVelocity + Vector3.up * _verticalVelocity) * Time.deltaTime);

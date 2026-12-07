@@ -42,21 +42,26 @@ Each bug lists what's wrong, the known or likely cause, and where to fix it. The
 | # | Bug | Cause | Where to fix |
 |---|---|---|---|
 | B12 | **Summit (2nd) bunker: when the hatch opens you can't see an opening**, though you can drop in. | Not yet diagnosed. The terrain hole is cut and the shaft is open. Likely the hatch frame or lid covers the view, the shaft is unlit (black on black), or the hole is hidden by the terrain's base-map distance. | Take a screenshot at the hatch and check the shaft walls' material and lighting. Add a small lamp at the top of the shaft. |
-| B13 | **Summit bunker: a gap between the corridor walls right at the ladder.** | **Confirmed by measuring.** The corridor N/S walls stop at x 181.2, and the shaft walls only start at y 115.1. Between x 181.2 and 182.8, from the floor up to 115.1, the corridor is open to the void on both sides. | `LandmarksBuilder` church bunker: extend `Corridor_Wall_N` and `Corridor_Wall_S` to x 183.1. Add a verifier check that rays out from the corridor always hit a wall. |
+| B13 | ~~**Summit bunker: a gap between the corridor walls right at the ladder.**~~ **Fixed (`feature/stone-ledges-cave`).** | The corridor N/S walls stopped 1.6 m short of the shaft, so the foot of the ladder was open to the void on both sides. Above them, two slots opened up to the sky. | The side walls now run on to the shaft's far wall, and two ceiling strips close the slots. The bunker walls also have a concrete texture now. The verifier casts rays out from the foot of the ladder. |
 
 ### World and level
 
 | # | Bug | Cause | Where to fix |
 |---|---|---|---|
 | B14 | **Crocodile sits on top of the water instead of lurking.** | **Confirmed.** It's placed with its top at `GreatLakeWaterY + 0.3` = 8.3 m. The lake object was moved 1 m down in the scene, so the water shows at 7 m and the croc sits 1.3 m above it. | `PopulateBuilder.Crocodile`: read the surface from the water renderer (as `WaterVolume` does). Only the eyes and back ridge above water: top at about surface + 0.15. Also decide whether the lake should be at 7 or 8 m and make the builder match. |
-| B15 | **Wooden beams and logs in the cave float and look badly placed.** | Not yet diagnosed. Probably placed from tunnel-node heights instead of ray-cast onto the tunnel mesh. | `CaveBuilder` dressing: raycast each piece onto the floor or wall, align it to the surface normal, and only place supports at bends. |
-| B16 | **Some terrain edges are still square.** | Likely the terrain holes, which are cut on the heightmap grid and so are always square (cave mouths, bunker hatches). Possibly also an `OrganicRect` zone with too little edge noise. | Cover hole edges with rock meshes or collars (as done for the hatches). Needs a screenshot of each place to confirm. |
+| B15 | ~~**Wooden beams and logs in the cave float and look badly placed.**~~ **Fixed (`feature/stone-ledges-cave`).** | Two causes. (1) The "plank" along every tunnel wall was a texture seam: the tunnel mesh wrapped its texture backwards across one strip. (2) The bramble twigs were boxes at random heights, so some floated. | `CaveBuilder.BuildTunnel` now duplicates the seam column. The brambles stand on the floor. |
+| B16 | **Some terrain edges are still square.** Cave mouths **fixed (`feature/stone-ledges-cave`).** | The cave mouths had rectangular box frames (lintel and pillars) covering the square terrain holes. | The frames are now covered by a rough arch of real stones. Other square edges still need a screenshot of each place. |
 | B17 | **The waterfall descent can't really be played:** you can't jump down ledge to ledge, there are no flat places to stand, and there's no grappling or rappel. | The descent has only the climb ledges (built for going up) and two `RappelAnchor_*` markers with no logic. | See D14 below. |
 | B18 | **The map feels empty.** | Building interiors are sparse, the town, housing and port have few buildings, and there are few effects. | See section 2. |
 | B19 | **Animals are too small.** | Current sizes: white wolf 1.1 m high, alpha wolf 1.4 m, dog 0.8 m, bear 1.9 m, crocodile 4.8 m long. | `PopulateBuilder.Creatures` size arguments. Suggestion: wolves ×1.3, alpha ×1.5 (mutated), dogs ×1.25, bear 2.6 m, crocodile 6 m. |
 | B20 | **Lake water is 1 m lower in the scene than the builder makes it** (`Water_GreatLake` local y = −1). | A hand edit in the scene. Rebuilding step 1 will undo it. | Decide which height is right, then put it in `WorldLayout.GreatLakeWaterY`. |
 | B21 | One climb ledge (`ClimbWall_East_SouthOfFalls/ClimbLedge_46`) had been moved 0.9 m in the saved scene. | A hand edit. Fixed by rebuilding step 4. | Don't move generated objects by hand. |
 | B22 | ~~**Everything in shadow renders pure black** (e.g. the west climb wall at F9, which the sun never reaches).~~ **Fixed (Maneesha, `fix/climb-camera-clip`).** | `SampleScene` takes its ambient light from the skybox, which Unity keeps in a generated `LightingData.asset`. The scene pointed at one that was never committed, so the ambient light was zero. | New menu **Subject 22 → Generate Sky Lighting (fixes black shadows)** generates only the sky light (no lightmaps, takes seconds) with `Assets/_Project/Lighting/SkyOnly.lighting`. The result in `Assets/Scenes/SampleScene/` is committed. Run it again after changing the skybox (Build Steps 7 or Rebuild Atmosphere) and commit that folder. |
+| B23 | ~~**Falling leaves in the town showed a grey box round every leaf.**~~ **Fixed (`feature/stone-ledges-cave`).** | Flooded Grounds' `ATM_Leaves_A` particles use an opaque Lit material after the URP upgrade. The indoor dust had the same problem. | Leaves are off (as asked). The dust uses a soft particle material. The verifier fails if any leaf system comes back. |
+| B24 | ~~**The stones outside the cave mouths had no collision.**~~ **Fixed.** | The stone arch was visual only. | The mouth stones, boulders and bear overhang now have mesh colliders. The ledge stones and the chamber-A lip stay collider-free, so they can't be used as extra footholds. |
+| B25 | ~~**The stepping stones in the radioactive pond were almost under the water.**~~ **Fixed.** | They stuck out only 0.15 m. | Now about 0.35 m above the water; the verifier checks at least 0.25 m. |
+| B26 | **Island 2's edge has square stair-step notches all the way round** (very visible from the port). | Island 2's terrain rim is cut on the heightmap grid (terrain holes or a stepped edge), so it's square. | `OuterIslandsBuilder`: cover the rim with rock meshes (`StoneLibrary.Pile` or the cave rocks), or smooth the edge mask. Island 2 is the teammates' builder, so check with them first. |
+| B27 | **No knife or sword model.** The rusty sword at the camp is still a grey box, and there's no knife in the world. | Neither is in My Assets (no pack with "knife", "sword", "machete" or "blade"), nor anywhere in the project. | Download a free knife or sword pack, or add a zip, then map it in `PlayableBuilder.Models`, as was done for the crowbar. |
 
 ---
 
@@ -105,11 +110,12 @@ Each bug lists what's wrong, the known or likely cause, and where to fix it. The
 - The white wolf fight arena: clear the ground, and add a few rocks to use as cover.
 
 ### Cave (Act III and Act V)
-- Fix the floating wood (B15).
+- ~~Fix the floating wood (B15).~~ Done, along with stalagmites, stalactites and loose stones from the cave rock pack (`feature/stone-ledges-cave`).
+- ~~Stop players taking the shortcut in Act III.~~ Done: the shortcut now starts from a shelf 3.6 m up behind a ~2.9 m rock lip (`Shortcut_HighLip`), too high to jump or mantle. In Act V the player comes from chamber B and drops off the shelf into chamber A. The old rubble blocker is gone.
 - ~~Prone sections (B9).~~ Prone added; the player can crawl through.
 - Torch-lit sections: the player's torch (B3) plus a few fixed light sources.
 - **Act V flood:**
-  - `FloodWater_Cave_ActV` rising, then switch on `Shortcut_RubbleBlocker_ActIII`.
+  - The shortcut is **not flooded yet**. `FloodWater_Cave_ActV` exists but is switched off, and nothing switches it on. The story code must enable it in Act V (no blocker to remove any more).
   - Make the flood water swimmable: add a `WaterVolume`, and allow underwater swimming (D2).
 - Bear boss arena at the cave exit.
 
@@ -221,3 +227,113 @@ The plan (D9):
 - **Connecting:** at the electrical box in the lower bunker (B5), E plugs it in. The cable then stays laid along the path the player took, and the corridor lights come on.
 - **Length:** a limit (e.g. 25 m) keeps the route meaningful. Show a warning near the limit.
 - **The coil model** keeps its use as the "cable coiled at the generator" look, and as the inventory icon.
+
+---
+
+## 5. Asset pass: Dineth's instructions (7 December 2026)
+
+The goal is to replace grey boxes and placeholders with realistic objects from the packs Dineth owns, the stones in `3dmodels`, and the Flooded Grounds props.
+
+### 5.1 Done on `feature/stone-ledges-cave`
+- **Climb ledges** (both climb walls) and **waterfall-descent ledges** are now real stone slabs (`stone_small` a/b/c).
+  - The grey box is still there as an invisible collider, so climbing and the verifier work as before.
+  - The stones sit in separate `LedgeStones` / `Descent_LedgeStones` groups.
+- **Cave looks:**
+  - the texture-seam "plank" is fixed
+  - stalagmites, stalactites and loose stones (`CaveRockPack1`) line the tunnels
+  - stone arches cover the square mouth frames
+  - real stones replace the sphere boulders, the cylinder stepping stones in the rad pond, and the bear overhang
+  - the bramble twigs stand on the floor
+- **Cave second path:** it can't be chosen in Act III, and is the drop-down way back in Act V (see the Cave section).
+- New helper `Assets/World/Editor/StoneLibrary.cs`. `StoneLibrary.Skin(box, …)` puts a stone over any grey-box cube, sphere or cylinder and hides the box.
+
+### 5.1b Done on `feature/stone-ledges-cave` (second batch)
+- **Crowbar:**
+  - The downloaded model now lies in the summit bunker room as the T1 crowbar pickup (`Assets/Weapons/Crowbar`, textures shrunk to 2048).
+  - Any downloaded model can be placed as a pickup through `PlayableBuilder.Models`.
+- **Bow:** already a model, lying at the mountain boat landing (`Pickup_MakeshiftBow_ShoreCorpse`).
+- **3dmodels cleaned up:** everything already imported was sent to the Recycle Bin. Only `militaryradioue_preset.blend` is left, because it needs Blender to export.
+- **Falling leaves off, dust fixed** (B23). **Cave-mouth stones are solid** (B24).
+- **Summit bunker:**
+  - the walls at the foot of the ladder are closed (B13)
+  - concrete texture on both bunkers (Flooded Grounds `DET_Concrete1`)
+- **Radioactive water** (`RadPondBuilder`, step 6):
+  - **Main pond:** faint low green fog, rising green motes, bubbles, a faint green light, and murkier water. The stepping stones are raised (B25).
+  - **4 new radioactive pools** round island 1, on flat clear ground near the woods, town, housing and bunker, with a stone rim and the same effects.
+  - A `RadiationZone` on each costs about 4 health per second while standing in the water (stepping stones are safe). It uses the team's `Survivor` health, which is now added to the generated world's Player too.
+- **W + Space front jump:**
+  - A forward leap at least 6 m/s, kept until landing. It clears about 4 m, which is enough for the stepping stones.
+  - Space alone still jumps straight up. At an obstacle, W + Space still vaults or mantles.
+- **Port** (`PortBuilder`, step 4):
+  - 3 warehouses (Flooded Grounds industrial buildings and a cabin) round the apron.
+  - 10 container spots: a generated 20 ft / 40 ft container with corrugated sides, doors and locking bars, in rust-tinted paint colours, some stacked two high.
+  - The wolf-fight circle, office and steel box are kept clear.
+  - Swap in the *Shipping Container PBR* pack once it's downloaded.
+
+### 5.2 Still to do (in order)
+1. **Military radio.** The bunker doesn't show the given radio.
+   - **Cause:** `Assets/MustUse/WarRadio/SM_Radio.fbx` imports at 1/100 scale (5 cm), so it's invisible (B2).
+   - **Fix:** scale it from its bounds. Also place `SM_Headphones` and `SM_RadioBattery`.
+   - The re-added `3dmodels/militaryradioue_preset.blend` can't be imported without Blender. Export it to FBX first.
+2. **Bunker lighting:** ceiling and wall lights in both bunkers, plus a bunch of **glowsticks** lying on the floor and shelves.
+   - Lights: use *Awesome Lamps and Light Pack* or *Street Lights Pack 01* for bulbs and cages.
+   - Glowsticks: if no pack has one, use a small emissive cylinder (green or orange) with a short-range point light.
+3. **Placeholders → real objects.** Replace every grey box listed in section 3, using:
+   - **Flooded Grounds:**
+     - furniture: `Prop_Bed_A/B`, `Prop_Chair_A/B`, `Prop_Cabinet_A/B`, `Prop_LargeTable_A`, `Prop_SmallTable_A/B`, `Prop_Sofa_A`
+     - lamps and wall items: `Prop_Lamp_A–E`, `Prop_Clock_A` (the wall clock), `Prop_Painting_A–D`, `Prop_Vase_A/B`
+     - rugs: `Prop_Rug_A–D`
+     - church: `Prop_ChurchBench_A`, `Prop_Pulpit_A`, `Prop_Gravestone_A–E`
+     - outdoor: `Struct_Docking_A/B`, `Struct_Kiosk_A`, `Struct_Fence*`, `Prop_Car_A`, `Prop_Car1_DM`, `Prop_Ship_A`
+   - **Crates and containers:** fix the must-use `Crate.fbx` scale (B1); *Shipping Container PBR*; *Post-Apocalyptic Barrels*.
+   - **Torch, lighter, lantern:** *Old Torch*, *Electric Torch*, *Free Sci Fi Torch – Explorers Lights Sample*, *Cigarette Lighter PBR*.
+   - **Crowbar:** `3dmodels/crowbar` (FBX and textures; the normal map is 58 MB, so downscale it to 2048).
+   - **Rowing boat:** *Wooden row boat – Game Asset* or *Old Rowboat*. These replace the 11 m pack boat at the dock.
+4. **Populate buildings with household items.** Every enterable building in the town, housing and port gets:
+   - a bed, a table with chairs, a cabinet or shelf, a lamp, a rug, a painting or clock
+   - some items knocked over
+   - Use the Flooded Grounds props above; extend `PopulateBuilder.FurnishInteriors`.
+5. **More abandoned buildings:**
+   - **Town:** 6–10 more Flooded Grounds buildings (`Villa1/2`, `BrickHouse`, `Cabin1/2`, `Barn1/2`), keeping the street clear.
+   - **Port (island 2):** warehouses (`IndBuilding1/2`, *Old Building*, *Old sheds*), shipping containers, barrels, a crane and a fuel tank, rusty vehicles (*Abandoned Rusty Vehicles and Props*), the docks (`Struct_Docking_A/B`).
+   - Apply the abandoned look (`AbandonedDressing`) to all of them.
+6. **Cave stones elsewhere:**
+   - *Rock and Boulders 2* and the `CaveRockPack1` stalagmites around the cave mouths and the cliff foot
+   - *Stone Tiles Material Pack* for bunker and church floors
+7. **Life:** *Simple Boids* (birds over the lake and the woods, fish in the ponds) and *Fish Schools – Boids VFX Lite*.
+
+### 5.3 Packs Dineth owns that must be downloaded first
+These are owned but **not downloaded**. They can't be imported until someone clicks **Download** in *Window → Package Manager → My Assets*. After importing, follow AGENTS.md section 4: gitignore the folder and add it to `REQUIREMENTS.txt` with its link.
+
+| Pack | Asset Store id | For |
+|---|---|---|
+| Shipping Container PBR (Unity 6 sample) | 153468 | Port containers |
+| Post-Apocalyptic Barrels | 398634 | Port, town, bunker |
+| Abandoned Rusty Vehicles and Props | 364602 | Town, port |
+| Old Building | 70659 | Town and port buildings |
+| Old sheds | 304824 | Port, housing |
+| Safehouse Towers Free | 310934 | Port |
+| Medieval Village Building Kit | 116540 | Extra building parts |
+| Cozy Mountain Cabin PBR | 156755 | Housing area |
+| Apocalypse: Playground Environment | 352674 | Housing area |
+| Awesome Lamps and Light Pack | 264218 | Bunker and interior lights |
+| Street Lights Pack 01 | 309482 | Town streets, port |
+| Old Torch | 203664 | Torch pickup (B3) |
+| Electric Torch | 224071 | Torch pickup (B3) |
+| Free Sci Fi Torch – Explorers Lights Sample | 318861 | Torch / glowstick candidates |
+| Cigarette Lighter PBR | 106937 | Lighter pickup (cave corpse) |
+| Wooden row boat – Game Asset | 304388 | Act IV boat |
+| Old Rowboat | 31917 | Act IV boat (alternative) |
+| Rock and Boulders 2 | 6947 | Cliffs, cave mouths |
+| Stone Tiles Material Pack | 381878 | Bunker and church floors |
+| Stone Graves | 292570 | Church graveyard |
+| Colonial City LittlePack – Church Graveyard | 163089 | Church graveyard |
+| Simple Boids | 164188 | Birds and fish |
+| Fish Schools – Boids VFX Lite | 424642 | Fish in the lake |
+| OH-1 Ninja (helicopter) | 351626 | Ending |
+| FastSky / True Clouds / TENKOKU | 209857 / 107379 / 34435 | Optional sky upgrade |
+
+### 5.4 Downloaded models in the repo that still need credits
+Committed under `Assets/Environment/Stones/` (from `3dmodels/stones`). The source links are **unknown**: please add them to `REQUIREMENTS.txt` section 4.
+- `CaveRockPack1`: 5 cave rocks, `.3ds`, PBR textures
+- `stone_small` a/b/c: FBX with LODs and 4K textures (imported at 2048)

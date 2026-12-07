@@ -23,11 +23,25 @@ namespace Subject22.World
             }
 
             SetColor(mat, color);
+            // The bunker concrete gets Flooded Grounds' concrete texture (it was plain flat grey).
+            if (name == "M_Concrete" || name == "M_ConcreteDark") UseConcreteTexture(mat, name == "M_ConcreteDark");
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
             if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        /// <summary>Flooded Grounds' concrete texture and normal map, tiled about every 2 m on a 4 m box face.</summary>
+        public static void UseConcreteTexture(Material mat, bool dark = false)
+        {
+            var a = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Flooded_Grounds/Content/Textures/DET_Concrete1_A.tif");
+            if (a == null || !mat.HasProperty("_BaseMap")) return;
+            mat.SetTexture("_BaseMap", a);
+            mat.SetTextureScale("_BaseMap", new Vector2(2f, 2f));
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Flooded_Grounds/Content/Textures/DET_Concrete1_N.tif");
+            if (n != null) { mat.SetTexture("_BumpMap", n); mat.EnableKeyword("_NORMALMAP"); }
+            SetColor(mat, dark ? new Color(0.27f, 0.27f, 0.26f) : new Color(0.46f, 0.45f, 0.43f));   // the detail texture is near-white; tint it to concrete grey
         }
 
         public static Material GetTransparent(string name, Color color, float smoothness = 0.9f)
