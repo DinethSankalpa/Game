@@ -648,17 +648,9 @@ namespace Subject22.World
                 var lower = steps[i + 1];
                 float drop = upper.bounds.max.y - lower.bounds.max.y;
                 r.Check(drop <= 5f, $"descent: a {drop:0.0} m drop from {Name(upper)} to {Name(lower)} (max 5 m)");
-                // Off either end (stopping at the edge, or walking off: 0.4 to 2.4 m past it), or off the front.
-                var ut = upper.transform;
-                float halfW = upper.size.x * 0.5f * ut.lossyScale.x, halfD = upper.size.z * 0.5f * ut.lossyScale.z;
-                bool lands = false;
-                foreach (float side in new[] { -1f, 1f })
-                    foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
-                        foreach (float k in new[] { -0.5f, 0f, 0.5f })
-                            lands |= HitsDown(ut.position + ut.right * side * (halfW + past) + ut.forward * k, upper.bounds.max.y, lower);
-                foreach (float past in new[] { 0.4f, 1.4f })
-                    lands |= HitsDown(ut.position + ut.forward * (halfD + past), upper.bounds.max.y, lower);
-                r.Check(lands, $"descent: walking off {Name(upper)} doesn't land on {Name(lower)} below it");
+                // Off either end (stopping at the edge or walking off), or off a ledge's front: the same test the builder places them with.
+                bool lands = LandmarksBuilder.DropLands(upper, lower, upper.name.StartsWith("Ledge_"));
+                r.Check(lands, $"descent: walking off {Name(upper)} doesn't land on {Name(lower)} below it (step 4)");
             }
 
             // Ropes: the two descent anchors and the lighthouse.
@@ -738,10 +730,6 @@ namespace Subject22.World
         }
 
         private static string Name(Collider c) => c.name == "Floor" ? c.transform.parent.name : c.name;
-
-        /// <summary>A ray straight down from a point beside the step at <paramref name="fromY"/> hits <paramref name="target"/> first.</summary>
-        private static bool HitsDown(Vector3 p, float fromY, Collider target)
-            => RayDown(p, fromY + 0.3f, out var h, fromY - target.bounds.max.y + 1f) && h.collider == target;
 
         /// <summary>The marker belongs to the platform and stands on it (or on the pickup lying on it).</summary>
         private static bool OnPlatform(Transform platform, string marker)
