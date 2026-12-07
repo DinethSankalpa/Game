@@ -650,7 +650,8 @@ namespace Subject22.World
                 r.Check(drop <= 5f, $"descent: a {drop:0.0} m drop from {Name(upper)} to {Name(lower)} (max 5 m)");
                 // Off either end (stopping at the edge or walking off), or off a ledge's front: the same test the builder places them with.
                 bool lands = LandmarksBuilder.DropLands(upper, lower, upper.name.StartsWith("Ledge_"));
-                r.Check(lands, $"descent: walking off {Name(upper)} doesn't land on {Name(lower)} below it (step 4)");
+                r.Check(lands, $"descent: walking off {Name(upper)} doesn't land on {Name(lower)} below it (step 4; details in Logs/DescentDebug.txt)");
+                if (!lands) LandmarksBuilder.WriteDropReport(upper, lower.bounds.max.y, 0);
             }
 
             // Ropes: the two descent anchors and the lighthouse.

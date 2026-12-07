@@ -612,7 +612,10 @@ namespace Subject22.World
             // the step above, partly beside it, or in front of and below it, with deeper ledges where needed) and
             // keeping the first one that walking off the step above really lands on (DropLands, the same test the
             // verifier runs). Beside is preferred: the trail then switches back and forth along the cliff.
-            const float ledgeWidth = 3.6f, gap = 0.3f, maxDrop = 4.5f;
+            // gap < 0: a ledge's near end tucks 0.4 m under the end of the step above, so there is ledge right under the
+            // edge however the cliff curves (with a 0.3 m gap the curve opened it up and stepping off missed, as
+            // Logs/DescentDebug.txt showed under the eagle platform). There's 4 m of head room over the tucked part.
+            const float ledgeWidth = 3.6f, gap = -0.4f, maxDrop = 4.5f;
             float[] ledgeFronts = { 1.9f, 2.6f, 3.3f, 4.0f };   // how far a ledge reaches out past the rock face
             float ang = Mathf.Atan2(dir.z, dir.x) - 0.25f;   // where the trail is round the mountain: starts just south of the falls
             float sign = -1f;      // which way the next step goes along the cliff: +1 south (smaller angle), -1 back north
@@ -651,7 +654,8 @@ namespace Subject22.World
                     Object.DestroyImmediate(go);
                 }
                 var first = spots[0];
-                Debug.LogWarning($"Waterfall descent: no spot at y {h:0.0} that the step above drops onto; run Verify World for details.");
+                Debug.LogWarning($"Waterfall descent: no spot at y {h:0.0} that the step above drops onto; details in Logs/DescentDebug.txt.");
+                WriteDropReport(prev, h, spots.Count);
                 ang = AngleFor(first.along, first.s, h);
                 sign = switchBack ? -first.s : first.s;
                 return make(ang, first.front);
@@ -766,6 +770,45 @@ namespace Subject22.World
             foreach (float r in reaches)
                 if (result.Count < 2 && (result.Count == 0 || r > result[0] + 0.4f)) result.Add(r);
             return result;
+        }
+
+        /// <summary>
+        /// For working out why no step could be placed: what is beside each end of the step above, down to height h.
+        /// Appends to Logs/DescentDebug.txt (Logs is not in git).
+        /// </summary>
+        public static void WriteDropReport(BoxCollider upper, float h, int tried)
+        {
+            var t = upper.transform;
+            Vector3 c = t.TransformPoint(upper.center);
+            Vector3 right = t.right, fwd = t.forward;
+            right.y = 0f; fwd.y = 0f; right.Normalize(); fwd.Normalize();
+            float halfW = upper.size.x * 0.5f * t.lossyScale.x, halfD = upper.size.z * 0.5f * t.lossyScale.z;
+            float top = upper.bounds.max.y;
+            var mc = WorldLayout.MountainCenter;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"=== {System.DateTime.Now:HH:mm:ss} no step at y {h:0.00} under {(t.name == "Floor" ? t.parent.name : t.name)} ({tried} spots tried)");
+            sb.AppendLine($"upper: centre {c:F2} top {top:0.00} halfW {halfW:0.00} halfD {halfD:0.00} fwd {fwd:F3} right {right:F3} " +
+                          $"radius {Vector2.Distance(new Vector2(c.x, c.z), new Vector2(mc.x, mc.z)):0.00}");
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float ang = Mathf.Atan2(c.z - mc.z, c.x - mc.x);
+                sb.AppendLine($"side {side:+0;-0}:");
+                for (float k = -halfD + 0.3f; k <= halfD - 0.3f + 1e-3f; k += 0.5f)
+                {
+                    sb.Append($"  k {k,5:0.0}:");
+                    foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
+                    {
+                        var p = c + right * side * (halfW + past) + fwd * k;
+                        string hit = Physics.Raycast(new Vector3(p.x, top + 0.3f, p.z), Vector3.down, out var rh, 30f, ~0, QueryTriggerInteraction.Ignore)
+                            ? $"{rh.collider.name}@{rh.point.y:0.0}" : "none";
+                        float r = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(mc.x, mc.z));
+                        sb.Append($"  [{past}: G {G(p.x, p.z):0.0} r {r:0.0} hit {hit}]");
+                    }
+                    sb.AppendLine();
+                }
+            }
+            System.IO.Directory.CreateDirectory("Logs");
+            System.IO.File.AppendAllText("Logs/DescentDebug.txt", sb.ToString());
         }
 
         /// <summary>The solid top of a descent step: a ledge's own box, or a platform's Floor.</summary>
