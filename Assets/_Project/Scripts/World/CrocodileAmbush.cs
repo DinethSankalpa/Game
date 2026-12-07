@@ -1,0 +1,187 @@
+using Subject22.Player;
+using Subject22.UI;
+using UnityEngine;
+
+namespace Subject22.World
+{
+    /// <summary>
+    /// The Act IV crocodile (TODO A5). It lurks near the boat-break point with only its eyes above the water.
+    /// When the rowing boat comes close it starts circling the boat, and at the break point it lunges and hits
+    /// the hull. <see cref="Boat"/> waits for that hit, then breaks. Afterwards it circles the swimming player
+    /// at a distance and sinks out of sight once they are on land (there's no damage until combat, F5).
+    ///
+    /// It moves itself (no NavMesh): just around the lake surface, turning back when there's no water ahead.
+    /// Built by Subject 22 > Build Steps > 6 (PopulateBuilder), linked to the boat by step 8.
+    /// </summary>
+    public class CrocodileAmbush : MonoBehaviour
+    {
+        enum Mode { Lurk, Circle, Lunge, Stalk, Gone }
+
+        [Header("Built by step 6")]
+        [SerializeField] float surfaceY = 7f;
+        [Tooltip("The root's height that leaves only the eyes and back ridge above the water.")]
+        [SerializeField] float lurkY = 6.5f;
+        [Tooltip("Yaw added so the model faces where it swims (the model faces -Z).")]
+        [SerializeField] float modelYaw = 180f;
+
+        [Header("Behaviour")]
+        [Tooltip("Starts circling once the rowing boat is this much closer than its break distance.")]
+        [SerializeField] float noticeExtra = 30f;
+        [SerializeField] float circleRadius = 9f;
+        [SerializeField] float swimSpeed = 4.5f;
+        [SerializeField] float lungeSeconds = 0.7f;
+        [SerializeField] float lungeRise = 0.6f;
+        [SerializeField] float stalkRadius = 10f;
+
+        Mode _mode = Mode.Lurk;
+        Boat _boat;
+        Transform _player;
+        PlayerTraversal _traversal;
+        System.Action _onHit;
+        Vector3 _lungeFrom, _lungeTo;
+        float _t, _dir = 1f, _dryTime, _sinkT;
+
+        public float SurfaceY => surfaceY;
+        public float LurkY => lurkY;
+
+        /// <summary>Used by the world build (step 6).</summary>
+        public void Configure(float surfaceY, float lurkY, float modelYaw)
+        {
+            this.surfaceY = surfaceY;
+            this.lurkY = lurkY;
+            this.modelYaw = modelYaw;
+        }
+
+        /// <summary>Called by the boat at its break point: lunge at it, then call <paramref name="onHit"/>.</summary>
+        public bool Strike(Boat boat, System.Action onHit)
+        {
+            if (_mode == Mode.Gone || _mode == Mode.Lunge || boat == null) return false;
+            _boat = boat;
+            _onHit = onHit;
+            Vector3 b = boat.transform.position;
+            Vector3 from = Flat(transform.position - b);
+            if (from.sqrMagnitude < 1f) from = boat.transform.right;
+            from.Normalize();
+            // Come in from wherever it is now, ending against the hull's side.
+            _lungeFrom = transform.position;
+            if (Flat(_lungeFrom - b).magnitude > circleRadius + 2f) _lungeFrom = new Vector3(b.x, lurkY, b.z) + from * circleRadius;
+            _lungeTo = new Vector3(b.x, lurkY + lungeRise, b.z) + from * (boat.HalfWidth + 1.2f);
+            _t = 0f;
+            _mode = Mode.Lunge;
+            return true;
+        }
+
+        void Update()
+        {
+            switch (_mode)
+            {
+                case Mode.Lurk: Lurk(); break;
+                case Mode.Circle: Circle(); break;
+                case Mode.Lunge: Lunge(); break;
+                case Mode.Stalk: Stalk(); break;
+                case Mode.Gone: Sink(); break;
+            }
+        }
+
+        void Lurk()
+        {
+            Bob();
+            if (_boat == null) _boat = FindAnyObjectByType<Boat>();
+            if (_boat == null || !_boat.Aboard || _boat.Broken) return;
+            if (Flat(_boat.transform.position - _boat.Landing).magnitude < _boat.BreakDistance + noticeExtra)
+            {
+                _mode = Mode.Circle;
+                ScreenUI.Hint("Something is moving in the water...", 3f);
+            }
+        }
+
+        void Circle()
+        {
+            if (_boat == null || _boat.Broken) { BeginStalk(); return; }
+            if (!_boat.Aboard) { _mode = Mode.Lurk; return; }
+            SwimAround(_boat.transform.position, circleRadius);
+        }
+
+        void Lunge()
+        {
+            _t += Time.deltaTime / lungeSeconds;
+            float s = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, _t));
+            Vector3 p = Vector3.Lerp(_lungeFrom, _lungeTo, s);
+            p.y += Mathf.Sin(s * Mathf.PI) * 0.3f;
+            Face(_lungeTo - _lungeFrom);
+            transform.position = p;
+            if (_t < 1f) return;
+            var hit = _onHit;
+            _onHit = null;
+            hit?.Invoke();
+            BeginStalk();
+        }
+
+        void BeginStalk()
+        {
+            var fpc = FindAnyObjectByType<FirstPersonController>();
+            _player = fpc != null ? fpc.transform : null;
+            _traversal = fpc != null ? fpc.GetComponent<PlayerTraversal>() : null;
+            _dryTime = 0f;
+            _mode = Mode.Stalk;
+        }
+
+        void Stalk()
+        {
+            if (_player == null) { _mode = Mode.Gone; return; }
+            bool swimming = _traversal != null && _traversal.Current == PlayerTraversal.State.Swimming;
+            _dryTime = swimming ? 0f : _dryTime + Time.deltaTime;
+            if (_dryTime > 2f) { _mode = Mode.Gone; _sinkT = 0f; return; }
+            SwimAround(_player.position, stalkRadius);
+        }
+
+        void Sink()
+        {
+            if (_sinkT < 0f) return;
+            _sinkT += Time.deltaTime;
+            var p = transform.position;
+            p.y = Mathf.MoveTowards(p.y, lurkY - 3f, Time.deltaTime * 0.8f);
+            transform.position = p;
+            if (_sinkT > 4f)
+            {
+                _sinkT = -1f;
+                foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+            }
+        }
+
+        /// <summary>Swim round a centre at a radius, eyes above water, turning back when the way ahead is dry.</summary>
+        void SwimAround(Vector3 centre, float radius)
+        {
+            Vector3 off = Flat(transform.position - centre);
+            if (off.sqrMagnitude < 0.25f) off = Vector3.forward * radius;
+            float r = off.magnitude;
+            Vector3 radial = off / r;
+            Vector3 tangent = Vector3.Cross(Vector3.up, radial) * _dir;
+            // Close in or back off to the radius while going round.
+            Vector3 want = (tangent + radial * Mathf.Clamp((radius - r) * 0.3f, -1f, 1f)).normalized;
+            Vector3 next = transform.position + want * (swimSpeed * Time.deltaTime);
+            Vector3 probe = next + want * 2.5f;
+            if (!WaterVolume.TryGetSurface(new Vector3(probe.x, surfaceY - 0.5f, probe.z), out _)) { _dir = -_dir; return; }
+            next.y = Mathf.MoveTowards(transform.position.y, lurkY, Time.deltaTime);
+            transform.position = next;
+            Face(want);
+        }
+
+        void Bob()
+        {
+            var p = transform.position;
+            p.y = lurkY + Mathf.Sin(Time.time * 0.7f) * 0.03f;
+            transform.position = p;
+        }
+
+        void Face(Vector3 dir)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 1e-4f) return;
+            var want = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0f, modelYaw, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, want, Mathf.Min(1f, 4f * Time.deltaTime));
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+    }
+}

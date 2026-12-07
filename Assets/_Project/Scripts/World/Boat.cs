@@ -53,6 +53,7 @@ namespace Subject22.World
         bool _broken;
         float _speed;
         float _sinkT = -1f;
+        bool _striking;
         Vector3 _hullPos;
         Quaternion _hullRot;
         float _nextBlockedHint;
@@ -155,6 +156,7 @@ namespace Subject22.World
 
             // Moved away some other way (a dev teleport, a checkpoint load): just let go.
             if (_player == null || (_player.position - SeatWorld).sqrMagnitude > 16f) { Release(); return; }
+            if (_striking) return;   // the crocodile is coming in: hold still until it hits
 
             var kb = Keyboard.current;
             bool input = kb != null && _fpc.InputEnabled && Cursor.lockState == CursorLockMode.Locked;
@@ -188,7 +190,13 @@ namespace Subject22.World
                 else transform.position += transform.forward * (_speed * dt);
             }
 
-            if (breaks && !_broken && Flat(transform.position - landing).magnitude < breakDistance) Break();
+            if (breaks && !_broken && Flat(transform.position - landing).magnitude < breakDistance)
+            {
+                // The crocodile (A5) lunges first and the hull breaks when it hits; without one it just breaks.
+                var croc = FindAnyObjectByType<CrocodileAmbush>();
+                if (croc != null && croc.isActiveAndEnabled && croc.Strike(this, Break)) { _striking = true; _speed = 0f; }
+                else Break();
+            }
         }
 
         void LateUpdate()

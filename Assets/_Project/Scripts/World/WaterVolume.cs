@@ -18,6 +18,9 @@ namespace Subject22.World
         public bool footprintFromMesh;
         [Tooltip("Grid size used for the mesh footprint, in metres. Match the mesh's vertex spacing.")]
         public float cellSize = 2f;
+        [Tooltip("Water under the terrain (the flooded cave): depth is measured down to the floor below the point, " +
+                 "not to the terrain surface far above.")]
+        public bool underground;
 
         static readonly List<WaterVolume> Active = new List<WaterVolume>();
 
@@ -89,7 +92,19 @@ namespace Subject22.World
                 if (dx * dx + dz * dz > 1f) return false;
             }
             // Shallows and banks are walked on, not swum in.
-            return !needDepth || GroundHeight(p) < surfaceY - 0.15f;
+            if (!needDepth) return true;
+            return (underground ? FloorHeight(p, surfaceY) : GroundHeight(p)) < surfaceY - 0.15f;
+        }
+
+        /// <summary>The first floor under a point (from the surface down, or from the point if it is lower).</summary>
+        static float FloorHeight(Vector3 p, float surfaceY)
+        {
+            var from = new Vector3(p.x, Mathf.Min(p.y + 0.5f, surfaceY), p.z);
+            float best = float.NegativeInfinity;   // the nearest floor below (RaycastAll isn't sorted)
+            foreach (var h in Physics.RaycastAll(from, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+                if (!h.collider.CompareTag("Player") && h.collider.GetComponent<CharacterController>() == null)
+                    best = Mathf.Max(best, h.point.y);
+            return best;
         }
 
         static float GroundHeight(Vector3 p)

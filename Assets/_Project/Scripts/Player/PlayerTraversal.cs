@@ -66,6 +66,10 @@ namespace Subject22.Player
         [SerializeField] float maxSwimSeconds = 30f;
         [Tooltip("Space while swimming climbs onto a bank, dock or boat this high above the water at most.")]
         [SerializeField] float bankAboveWater = 1.9f;
+        [Tooltip("Up and down speed under water (C dives, Space rises).")]
+        [SerializeField] float diveSpeed = 1.8f;
+        [Tooltip("Seconds the player can stay under water before being put back on land.")]
+        [SerializeField] float maxBreathSeconds = 25f;
 
         [Header("Grappling-hook rope")]
         [SerializeField] float ropeDownSpeed = 2.6f;
@@ -108,6 +112,8 @@ namespace Subject22.Player
         bool _ladderNeedsFreshUp;
 
         float _swimTime;
+        float _breath;
+        bool _underwater;
         float _climbOutUntil;
         bool _rescuing;
 
@@ -165,7 +171,7 @@ namespace Subject22.Player
                 case State.Moving: UpdateMove(); break;
                 case State.Hanging: UpdateHang(mv, jump, input && kb[letGoKey].wasPressedThisFrame); break;
                 case State.OnLadder: UpdateLadder(mv, jump); break;
-                case State.Swimming: UpdateSwim(mv, input && kb[sprintKey].isPressed, jump); break;
+                case State.Swimming: UpdateSwim(mv, input && kb[sprintKey].isPressed, jump, input && kb[letGoKey].isPressed, input && kb[jumpKey].isPressed); break;
                 case State.OnRope: UpdateRope(mv, input && kb[sprintKey].isPressed, jump || (input && kb[letGoKey].wasPressedThisFrame)); break;
             }
         }
@@ -589,10 +595,14 @@ namespace Subject22.Player
             _fpc.MovementSuspended = true;
             _fpc.ClearVelocity();
             _swimTime = 0f;
+            _breath = maxBreathSeconds;
+            _underwater = false;
             _rescuing = false;
         }
 
-        void UpdateSwim(Vector2 mv, bool sprint, bool jump)
+        /// <param name="down">C held: dive.</param>
+        /// <param name="up">Space held: swim up (under water).</param>
+        void UpdateSwim(Vector2 mv, bool sprint, bool jump, bool down, bool up)
         {
             Vector3 p = transform.position;
             if (!WaterVolume.TryGetSurface(p + Vector3.up * 0.1f, out float surface)) { EndControl(); return; }
@@ -605,23 +615,47 @@ namespace Subject22.Player
                 return;
             }
 
+            float floatY = surface - swimFloatDepth;
+            // Eyes under the surface: dived with C, or held down by a ceiling (the flooded cave shortcut, Act V).
+            _underwater = p.y < floatY - 0.35f;
+
             // Keep a Space press alive briefly, so it still works as the swimmer reaches the edge.
-            if (jump) _climbOutUntil = Time.time + 0.6f;
-            if (Time.time < _climbOutUntil && TryVaultOrMantle(true, surface)) { _climbOutUntil = 0f; return; }
+            if (!_underwater)
+            {
+                if (jump) _climbOutUntil = Time.time + 0.6f;
+                if (Time.time < _climbOutUntil && TryVaultOrMantle(true, surface)) { _climbOutUntil = 0f; return; }
+            }
 
             bool fast = sprint && mv.y > 0f && !_stamina.IsExhausted && _stamina.Current > 0f;
             if (fast) _stamina.Drain(swimSprintDrainPerSecond * Time.deltaTime);
             var cam = Camera.main != null ? Camera.main.transform : transform;
-            Vector3 dir = Flat(cam.forward) * mv.y + Flat(cam.right) * mv.x;
-            float targetY = surface - swimFloatDepth;
-            float vy = Mathf.Clamp((targetY - p.y) * 3f, -3f, 2f);
-            _cc.Move((dir * (fast ? swimSprintSpeed : swimSpeed) + Vector3.up * vy) * Time.deltaTime);
+            Vector3 dir;
+            float vy;
+            if (_underwater || down)
+            {
+                // Under water W swims where you look (up and down too); C dives, Space rises, otherwise drift up slowly.
+                dir = (_underwater ? cam.forward : Flat(cam.forward)) * mv.y + Flat(cam.right) * mv.x;
+                vy = (down ? -diveSpeed : 0f) + (up ? diveSpeed : 0f);
+                if (!down && !up && Mathf.Abs(mv.y) < 0.01f) vy = 0.35f;
+            }
+            else
+            {
+                dir = Flat(cam.forward) * mv.y + Flat(cam.right) * mv.x;
+                vy = Mathf.Clamp((floatY - p.y) * 3f, -3f, 2f);
+            }
+            Vector3 move = (dir * (fast ? swimSprintSpeed : swimSpeed) + Vector3.up * vy) * Time.deltaTime;
+            if (p.y + move.y > floatY && vy >= 0f) move.y = Mathf.Max(0f, floatY - p.y);   // never rise out of the water
+            _cc.Move(move);
 
             _swimTime += Time.deltaTime;
-            if (_swimTime > maxSwimSeconds && !_rescuing)
+            if (_underwater) _breath -= Time.deltaTime;
+            else _breath = Mathf.Min(maxBreathSeconds, _breath + Time.deltaTime * 4f);
+
+            bool tired = _swimTime > maxSwimSeconds, drowning = _breath <= 0f;
+            if ((tired || drowning) && !_rescuing)
             {
                 _rescuing = true;
-                UI.ScreenUI.Hint("You can't stay afloat any longer...", 3f);
+                UI.ScreenUI.Hint(drowning ? "Out of breath..." : "You can't stay afloat any longer...", 3f);
                 UI.ScreenUI.FadeThrough(Color.black, 0.8f, () =>
                 {
                     EndControl();
@@ -630,6 +664,10 @@ namespace Subject22.Player
                 }, 0.5f, 1f);
             }
         }
+
+        /// <summary>True while swimming with the eyes under the surface.</summary>
+        public bool Underwater => _state == State.Swimming && _underwater;
+        public float BreathLeft => Mathf.Max(0f, _breath);
 
         // ------------------------------------------------------------------ grappling-hook rope
 
@@ -829,7 +867,17 @@ namespace Subject22.Player
                     text = "Ladder   W/S: climb   Space: jump off";
                     break;
                 case State.Swimming:
-                    text = $"Swimming   {SwimSecondsLeft:0} s before you tire   Shift: swim faster   Space: climb out onto a low bank or dock";
+                    if (_underwater)
+                    {
+                        // Murky water over the view while the eyes are under.
+                        var tint = GUI.color;
+                        GUI.color = new Color(0.04f, 0.16f, 0.17f, 0.55f);
+                        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+                        GUI.color = tint;
+                        text = $"Under water   {BreathLeft:0} s of breath   W: swim where you look   Space: up   C: down";
+                    }
+                    else
+                        text = $"Swimming   {SwimSecondsLeft:0} s before you tire   Shift: swim faster   C: dive   Space: climb out onto a low bank or dock";
                     break;
                 case State.OnRope:
                     text = "Rope   S: rope down (Shift: slide faster)   W: climb up   C or Space: let go";

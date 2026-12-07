@@ -163,6 +163,33 @@ namespace Subject22.World
             }
         }
 
+        /// <summary>
+        /// World bounds from each mesh's own bounds (the rest pose for a skinned mesh), turned by its transform.
+        /// Renderer.bounds of a skinned mesh is a loose box (the crocodile's reached ~0.85 m above its real back).
+        /// Doesn't read vertices, so it works on meshes imported without Read/Write. Particles are left out.
+        /// </summary>
+        public static Bounds MeshBounds(GameObject go, System.Func<Renderer, bool> include = null)
+        {
+            bool any = false;
+            var b = new Bounds(go.transform.position, Vector3.zero);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (include != null && !include(r)) continue;
+                Mesh mesh = r is SkinnedMeshRenderer smr ? smr.sharedMesh
+                          : r is MeshRenderer && r.GetComponent<MeshFilter>() is MeshFilter mf ? mf.sharedMesh : null;
+                if (mesh == null) continue;
+                var mb = mesh.bounds;
+                var m = r.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, ((i & 4) >> 1) - 1));
+                    var w = m.MultiplyPoint3x4(corner);
+                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
+                }
+            }
+            return b;
+        }
+
         public static Bounds Bounds(GameObject go)
         {
             var rs = go.GetComponentsInChildren<Renderer>();

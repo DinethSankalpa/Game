@@ -38,7 +38,7 @@ Rules for all tasks:
 | S2 | **P0** | **Act state machine:** current act, objectives, and act start/end events, using the team's `StoryState` / `ActJourney` / `ActCheckpoint`. | Each act starts, shows its objective, and ends at its trigger. Debug keys jump to any act. | `Assets/_Project/Scripts/Story` | 4 h | |
 | S3 | **P0** | **Act gates:** invisible colliders that keep the player out of places before their act starts (for example the boat or mountain before Act IV, island 2 before Act VII, the summit bunker before Act V). Each one says why, e.g. "I should check the camp first." | An `ActGate` component (collider plus act range plus message) is placed by a builder step. Playing out of order is impossible, and the verifier checks every gate. | New `ActGate.cs` + a builder step | 3 h | Maneesha ✅ |
 | S4 | **P0** | **Objective HUD:** the current objective text and a marker/compass pointer. | Each act's objective shows and updates. | UI (see U1) | 2 h | |
-| S5 | P1 | **Act V flood:** switch on `FloodWater_Cave_ActV` and give it a `WaterVolume`. The shortcut is already closed in Act III by its high lip. | In Act V the shortcut dip is water, and the player swims it from chamber B. | `CaveBuilder`, story code | 1.5 h | |
+| S5 | P1 | **Act V flood:** switch on `FloodWater_Cave_ActV` and give it a `WaterVolume`. The shortcut is already closed in Act III by its high lip. | In Act V the shortcut dip is water, and the player swims it from chamber B. | `CaveBuilder`, story code | 1.5 h | Maneesha ✅ |
 | S6 | P1 | **Checkpoints and save/load** for every act: extend the team's Act I checkpoints. | Quitting and reloading in any act resumes at its last checkpoint with the inventory. | `ActCheckpoint` | 3 h | |
 
 ## 2. Cutscenes
@@ -87,8 +87,8 @@ Rules for all tasks:
 | A2 | **P0** | **Movesets with telegraph tags (F3):** wolf (bite = red, lunge = yellow), dog (bite = red), bear (paw strike = yellow, charge/bull rush = red, bite = red), crocodile (lunge bite = red). | Each animal uses its moves, and the colours match F3. | Per-animal stats assets | 4 h | |
 | A3 | **P0** | **Animation:** the current models are static. Use Mixamo or a quadruped rig, or animated versions (see ASSETS_NEEDED). The minimum is procedural motion (bob, lunge, lean) so attacks read. | Animals visibly move and attack. | Models, Animator | 6 h | |
 | A4 | **P0** | **Eagle:** the model (still missing), flying, dive-swoop attacks (red: dodge, or hit with the bow), health. It attacks on the waterfall descent platform (W1), the bridge (Act VI) and the housing area (Act VII). | The eagle fight on the descent platform can be won. | Creatures, ASSETS_NEEDED | 5 h | |
-| A5 | P1 | **Crocodile Act IV ambush:** it lurks with only its eyes above the water (fixes B14: it sits 1.3 m too high), circles and hits the boat. | The boat break plays with the croc attack. | `PopulateBuilder.Crocodile`, AI | 2 h | |
-| A6 | P1 | **Animal sizes** (B19): wolves ×1.3, alpha ×1.5, dogs ×1.25, bear 2.6 m, crocodile 6 m. | The verifier size checks are updated. | `PopulateBuilder` | 0.5 h | |
+| A5 | P1 | **Crocodile Act IV ambush:** it lurks with only its eyes above the water (fixes B14: it sits 1.3 m too high), circles and hits the boat. | The boat break plays with the croc attack. | `PopulateBuilder.Crocodile`, AI | 2 h | Maneesha ✅ |
+| A6 | P1 | **Animal sizes** (B19): wolves ×1.3, alpha ×1.5, dogs ×1.25, bear 2.6 m, crocodile 6 m. | The verifier size checks are updated. | `PopulateBuilder` | 0.5 h | Maneesha ✅ |
 | A7 | P2 | Rats for the Act I scare, birds and fish (Simple Boids). | — | | 2 h | |
 
 ## 7. Waterfall descent, eagle and grappling hook (Act VI)
@@ -107,7 +107,7 @@ Rules for all tasks:
 | P2 | **P0** | **Fix the invisible crates and radio** (B1, B2): both models import at 1/100 scale. Scale them from their bounds, and place the radio's headphones and battery. | The verifier checks the crates are 0.4 m or larger and the radio 0.3 m or larger. | `MustUsePropsPlacer` | 1 h | Maneesha ✅ |
 | P3 | **P0** | **Boat (Act IV):** board at the dock, row (W/S, A/D), lantern; it breaks at `Trigger_BoatBreak_9sFromEastShore` (plus the crocodile, A5). *Wooden row boat* pack (download it). | The mountain can be reached as designed. | New `Boat.cs` | 4 h | Maneesha ✅ |
 | P4 | P1 | **Power cable and electrical box** (B4, B5): carry the cable (a rope drawn from the generator, about 25 m limit) to a new junction box in the summit bunker; the corridor lights come on. | The cable puzzle can be solved. | Interaction + `LandmarksBuilder` | 4 h | |
-| P5 | P1 | **Torch and lantern** pickups (B3), with a light when equipped; torch-lit cave sections. | The player can light the cave. | `PlayableBuilder.Models` | 2 h | |
+| P5 | P1 | **Torch and lantern** pickups (B3), with a light when equipped; torch-lit cave sections. | The player can light the cave. | `PlayableBuilder.Models` | 2 h | Maneesha ✅ |
 | P6 | P1 | **Knife and sword models** (B27): get a pack and map it in `PlayableBuilder.Models`. | No grey-box weapons. | | 1 h | |
 | P7 | P2 | **More buildings and interiors:** town (6–10 more), housing (about 6), port extras (crane, fuel tank, boats), household items in every enterable building (Flooded Grounds beds, chairs, cabinets, tables, lamps, rugs). | — | `PopulateBuilder`, `PortBuilder` | 6 h | |
 | P8 | P2 | Church interior (pews, altar, candles) and the burial interaction. | — | | 2 h | |
@@ -117,10 +117,10 @@ Rules for all tasks:
 
 | ID | Pri | Bug | Est. |
 |---|---|---|---|
-| B12 | P1 | Summit bunker: the opening can't be seen when the hatch is opened. Add a lamp in the shaft and check the materials. | 1 h |
-| B10 | P2 | Underwater swimming (dive, breath meter), for the sunken trinket boats. | 3 h |
+| B12 | P1 | Maneesha ✅ (a lit lamp in both hatch shafts). Summit bunker: the opening can't be seen when the hatch is opened. Add a lamp in the shaft and check the materials. | 1 h |
+| B10 | P2 | Maneesha ✅ (C dives, Space rises, 25 s of breath; the Ironhide and Rad-Shield trinkets on the sunken boats, Stamina on the lower lake bed). Underwater swimming (dive, breath meter), for the sunken trinket boats. | 3 h |
 | B16 | P2 | Remaining square terrain edges (screenshot each). | 1 h |
-| B20 | P2 | The lake is at 7 m in the scene but 8 m in the code: pick one. | 0.5 h |
+| B20 | P2 | Maneesha ✅ (7 m, step 8 moves the lake there). The lake is at 7 m in the scene but 8 m in the code: pick one. | 0.5 h |
 | B26 | P2 | Square notches round island 2's rim. | 1.5 h |
 | — | P2 | The verifier walks the cave with the real capsule sizes (standing, crouching, prone). | 1 h |
 
