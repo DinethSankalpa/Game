@@ -43,6 +43,7 @@ namespace Subject22.World
             AddPickups(report);
             AddLootCrates(report);
             AddStoryInteractions(report);
+            AddGrappleRopes(report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
         }
@@ -443,6 +444,93 @@ namespace Subject22.World
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        // ------------------------------------------------------------------ grappling-hook ropes (TODO W2)
+
+        /// <summary>The rope anchors: two on the waterfall descent, and the lighthouse gallery on island 2.</summary>
+        static readonly string[] RopeAnchors = { "RappelAnchor_1", "RappelAnchor_2", "Grapple_Anchor_Top" };
+
+        static void AddGrappleRopes(List<string> report)
+        {
+            var hook = Item("GrapplingHook");
+            var mat = WorldAssets.Get("M_Rope", new Color(0.46f, 0.37f, 0.24f), 0.05f);
+
+            // The lighthouse rope climbs onto the gallery deck. Scenes built before step 3 gave it a mesh collider have
+            // a 5.5 m dome there (a flattened primitive's capsule collider): swap it here so step 3 needn't be re-run.
+            var deck = Find("Gallery_Deck");
+            if (deck != null && deck.GetComponent<CapsuleCollider>() is CapsuleCollider cap)
+            {
+                Object.DestroyImmediate(cap);
+                deck.gameObject.AddComponent<MeshCollider>().sharedMesh = deck.GetComponent<MeshFilter>().sharedMesh;
+            }
+            var made = new List<string>();
+            foreach (var name in RopeAnchors)
+            {
+                var m = Find(name);
+                if (m == null) { made.Add(name + " missing"); continue; }
+                bool lighthouse = name == "Grapple_Anchor_Top";
+                // The descent anchors face out from the cliff. The lighthouse one sits on the gallery rail: out is away
+                // from the tower, and the rope hangs 0.6 m out so it clears the gallery deck.
+                Vector3 outward = lighthouse ? m.position - m.parent.position : m.forward;
+                outward.y = 0f;
+                outward = outward.sqrMagnitude < 1e-6f ? Vector3.forward : outward.normalized;
+                m.rotation = Quaternion.LookRotation(outward, Vector3.up);
+                Vector3 top = m.position + outward * (lighthouse ? 0.6f : LandmarksBuilder.RopeOut);
+
+                // The rope's foot: the first floor or ground under the top, or the water surface over it.
+                foreach (var old in m.GetComponentsInChildren<Collider>()) old.enabled = false;   // not its own post or coil
+                Physics.SyncTransforms();
+                bool hit = RopeFloor(top, out Vector3 floor);
+                foreach (var old in m.GetComponentsInChildren<Collider>(true)) old.enabled = true;
+                if (!hit) { made.Add(name + ": nothing under it"); continue; }
+                Vector3 bottom = floor;
+                bool water = WaterVolume.TryGetSurface(floor + Vector3.up * 0.1f, out float surface) && surface > floor.y;
+                if (water) bottom.y = surface;
+                Vector3 shore = water ? NearestShore(bottom, surface) : bottom;
+
+                var rope = GetOrAdd<GrappleRope>(m.gameObject);
+                rope.Configure(top, bottom, water, shore, hook, lighthouse, mat);
+                EditorUtility.SetDirty(rope);
+                made.Add($"{name} {top.y - bottom.y:0} m" + (water ? " into water" : ""));
+            }
+            report.Add("ropes: " + string.Join(", ", made));
+        }
+
+        static bool RopeFloor(Vector3 top, out Vector3 floor)
+        {
+            floor = top;
+            float best = float.MaxValue;
+            foreach (var h in Physics.RaycastAll(top + Vector3.down * 0.2f, Vector3.down, 400f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (h.distance < best) { best = h.distance; floor = h.point; }
+            }
+            return best < float.MaxValue;
+        }
+
+        /// <summary>The nearest dry, walkable ground to a point in the water, for a swimmer who tires.</summary>
+        static Vector3 NearestShore(Vector3 from, float waterY)
+        {
+            for (float r = 2f; r <= 120f; r += 2f)
+            {
+                int steps = Mathf.Max(12, Mathf.RoundToInt(r * 1.5f));
+                for (int i = 0; i < steps; i++)
+                {
+                    float a = i * Mathf.PI * 2f / steps;
+                    var p = from + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
+                    foreach (var t in Terrain.activeTerrains)
+                    {
+                        var o = t.transform.position;
+                        var s = t.terrainData.size;
+                        if (p.x < o.x || p.z < o.z || p.x > o.x + s.x || p.z > o.z + s.z) continue;
+                        float y = t.SampleHeight(p) + o.y;
+                        var normal = t.terrainData.GetInterpolatedNormal((p.x - o.x) / s.x, (p.z - o.z) / s.z);
+                        if (y > waterY + 0.3f && normal.y > 0.8f) return new Vector3(p.x, y + 0.05f, p.z);
+                    }
+                }
+            }
+            return from;
+        }
+
         // ------------------------------------------------------------------ teleports
 
         static void AddTeleports(GameObject player, List<string> report)
@@ -479,6 +567,16 @@ namespace Subject22.World
             Add("Housing area", Marker("Zone07_UnexploredHousing"));
             var port = Find("Zone08_AbandonedPort");
             Add("Island 2: port", port != null ? Ground(port.position, 60f, 140f) : Marker("Spawn_AlphaWolf_Pack"));
+            // Shift + F2 onwards (PlayerDevTools): the waterfall descent and the lighthouse rope.
+            foreach (var (label, platform) in new[] { ("Descent: eagle platform (y 95)", "Descent_Platform_EagleFight"),
+                                                      ("Descent: grappling hook platform (y 65)", "Descent_Platform_GrapplingHook") })
+            {
+                var t = Find(platform);
+                if (t != null) Add(label, Ground(t.position + t.forward * -1f, 1f, 3f), Quaternion.LookRotation(t.forward).eulerAngles.y);
+            }
+            var lhRope = Find("Grapple_Anchor_Top")?.GetComponent<GrappleRope>();
+            if (lhRope != null)
+                Add("Island 2: lighthouse rope", lhRope.Bottom + lhRope.Outward * 1.5f, Quaternion.LookRotation(-lhRope.Outward).eulerAngles.y);
 
             var so = new SerializedObject(tools);
             var prop = so.FindProperty("destinations");

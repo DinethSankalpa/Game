@@ -95,9 +95,9 @@ Rules for all tasks:
 
 | ID | Pri | Task | Done when | Where | Est. | Who |
 |---|---|---|---|---|---|---|
-| W1 | **P0** | **At least 2 real ground platforms** on the descent, not just stone ledges: (1) **about y 95, an eagle-fight platform** of at least 6 × 5 m, flat and walkable with room to dodge; (2) **about y 65, the grappling hook platform** of at least 4 × 4 m, with `Pickup_GrapplingHook_Y65` on it. Stone-dressed (`StoneLibrary`) with colliders, and a safe drop or path between them. | Both platforms are walkable, and the verifier checks their size, flatness and solid ground. Move `Spawn_Eagle_Descent` onto platform 1. | `LandmarksBuilder` (descent section) | 3 h | |
-| W2 | **P0** | **Grappling hook / rappel mechanic:** pick up the hook. At a `RappelAnchor_*`, hold E to attach and rope down (W/S for speed) to the next platform. Also use `Grapple_Anchor_Top` on island 2 to pull up. Draw the rope with a LineRenderer. | The descent can be finished top to bottom with the hook after platform 2. Without the hook, the rope prompt says "Need a grappling hook". | New `GrappleRope.cs` in `PlayerTraversal` style | 5 h | |
-| W3 | P1 | Waterfall effects: spray on the ledges, a splash ring and foam at the lower lake, mist on the path, sound that gets louder. | — | `LandmarksBuilder`, FX | 3 h | |
+| W1 | **P0** | **At least 2 real ground platforms** on the descent, not just stone ledges: (1) **about y 95, an eagle-fight platform** of at least 6 × 5 m, flat and walkable with room to dodge; (2) **about y 65, the grappling hook platform** of at least 4 × 4 m, with `Pickup_GrapplingHook_Y65` on it. Stone-dressed (`StoneLibrary`) with colliders, and a safe drop or path between them. | Both platforms are walkable, and the verifier checks their size, flatness and solid ground. Move `Spawn_Eagle_Descent` onto platform 1. | `LandmarksBuilder` (descent section) | 3 h | Maneesha ✅ |
+| W2 | **P0** | **Grappling hook / rappel mechanic:** pick up the hook. At a `RappelAnchor_*`, hold E to attach and rope down (W/S for speed) to the next platform. Also use `Grapple_Anchor_Top` on island 2 to pull up. Draw the rope with a LineRenderer. | The descent can be finished top to bottom with the hook after platform 2. Without the hook, the rope prompt says "Need a grappling hook". | New `GrappleRope.cs` in `PlayerTraversal` style | 5 h | Maneesha ✅ |
+| W3 | P1 | Waterfall effects: spray on the ledges, a splash ring and foam at the lower lake, mist on the path, sound that gets louder. | — | `LandmarksBuilder`, FX | 3 h | Maneesha ✅ |
 
 ## 8. Places and props
 

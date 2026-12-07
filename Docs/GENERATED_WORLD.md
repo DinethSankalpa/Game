@@ -26,7 +26,9 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | Space at a stone ledge | Grab a `ClimbLedge_*`. While hanging: Space climbs up, A/D + Space jumps sideways, S + Space drops down, A/D shimmies, C lets go. Space on the top ledge climbs over the rim. |
 | W into a ladder | Climb with W/S, Space jumps off. Both bunker shafts have one; open the hatch with E first. |
 | Deep water | You swim (Shift faster). After 30 s you tire and are put back on the last solid ground. Space climbs onto a bank or dock up to 1.9 m above the water. |
+| Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
+| Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
 | V | Fly mode (Space up, C down, Shift fast) |
 
 Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory` and `Pickup` under `Assets/_Project`, copied in from main. On top of them:
@@ -52,7 +54,7 @@ Menu **Subject 22 > Build Steps** runs the steps one at a time. On a slow PC, ru
 | 1 | Island 1: terrain, moat and lakes, rock underside, zone markers, lighting, sky, clouds and distant peaks. Wipes `World_Root`. | `Island01Builder.cs`, `SkyBuilder.cs` |
 | 2 | Starting bunker and the two-route cave | `BunkerBuilder.cs`, `CaveBuilder.cs` |
 | 3 | Island 2 (lighthouse and port), island 3 (backdrop) and the bridge | `OuterIslandsBuilder.cs` |
-| 4 | Landmarks and asset-pack dressing: town, camp, church, bunker 3, waterfall, mountain routes, climb ledges, housing | `LandmarksBuilder.cs` |
+| 4 | Landmarks and asset-pack dressing: town, camp, church, bunker 3, waterfall (with its splash, foam, spray, mist and sound), mountain routes, climb ledges, housing | `LandmarksBuilder.cs`, `WaterfallFx.cs` |
 | 5 | The 4 organizer must-use props: bridge, crates, cable, radio | `MustUsePropsPlacer.cs` |
 | 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs` |
 | 7 | Sky only: rebuilds the clouds, skybox and peaks | `SkyBuilder.cs` |

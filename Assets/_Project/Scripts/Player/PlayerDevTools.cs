@@ -57,8 +57,10 @@ namespace Subject22.Player
             if (kb[Key.V].wasPressedThisFrame) SetFlying(!(_flying && !_ghost), false);
             if (kb[Key.G].wasPressedThisFrame) SetFlying(!(_flying && _ghost), true);
 
-            for (int i = 0; i < TeleportKeys.Length && i < destinations.Count; i++)
-                if (kb[TeleportKeys[i]].wasPressedThisFrame) GoTo(destinations[i]);
+            // F2-F12 for the first 11 destinations, Shift + F2-F12 for the next 11.
+            int page = kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed ? TeleportKeys.Length : 0;
+            for (int i = 0; i < TeleportKeys.Length && page + i < destinations.Count; i++)
+                if (kb[TeleportKeys[i]].wasPressedThisFrame) GoTo(destinations[page + i]);
 
             if (_flying) Fly(kb);
         }
@@ -114,12 +116,13 @@ namespace Subject22.Player
                 "W + Space at a crate, car or low wall: vault over or climb onto it",
                 "Jump at a stone ledge on the mountain to grab it, then Space to climb ledge to ledge",
                 "Walk into a ladder holding W    Deep water: you swim (30 s before you tire)",
+                "Hold E at a rope anchor (needs the grappling hook): S rope down, W climb, C let go",
                 "V fly mode (Space up, C down, Shift fast)    G ghost fly: through walls, for testing",
                 "",
                 "TELEPORTS"
             };
-            for (int i = 0; i < TeleportKeys.Length && i < destinations.Count; i++)
-                lines.Add($"{TeleportKeys[i]}  {destinations[i].label}");
+            for (int i = 0; i < destinations.Count && i < TeleportKeys.Length * 2; i++)
+                lines.Add($"{(i >= TeleportKeys.Length ? "Shift+" : "")}{TeleportKeys[i % TeleportKeys.Length]}  {destinations[i].label}");
 
             float h = 20f * lines.Count + 16f;
             var box = new Rect(Screen.width - 560f, 20f, 540f, h);

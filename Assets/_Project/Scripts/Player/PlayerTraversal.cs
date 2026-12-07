@@ -20,12 +20,15 @@ namespace Subject22.Player
     /// - Ladders: walk into one holding W (or fall into its shaft). W/S climb, Space jumps off.
     /// - Swimming: starts in water deeper than your chest. WASD swims where you look, Shift swims faster.
     ///   After 30 s in a row the player tires and is put back on the last solid ground (GDD swim limit).
+    /// - Grappling-hook ropes (<see cref="GrappleRope"/>, started by holding E at one): S rappels down (Shift slides
+    ///   faster), W climbs up (costs stamina), C or Space lets go. The bottom steps off onto the floor (or into the
+    ///   water); the top climbs onto the ledge the rope hangs from.
     /// </summary>
     [DefaultExecutionOrder(-50)] // runs before the controller so a vault can swallow the jump
     [RequireComponent(typeof(FirstPersonController))]
     public class PlayerTraversal : MonoBehaviour
     {
-        public enum State { Normal, Moving, Hanging, OnLadder, Swimming }
+        public enum State { Normal, Moving, Hanging, OnLadder, Swimming, OnRope }
 
         [Header("Vault and mantle")]
         [SerializeField] float minVaultHeight = 0.5f;
@@ -64,6 +67,14 @@ namespace Subject22.Player
         [Tooltip("Space while swimming climbs onto a bank, dock or boat this high above the water at most.")]
         [SerializeField] float bankAboveWater = 1.9f;
 
+        [Header("Grappling-hook rope")]
+        [SerializeField] float ropeDownSpeed = 2.6f;
+        [SerializeField] float ropeSlideSpeed = 6f;
+        [SerializeField] float ropeUpSpeed = 1.6f;
+        [SerializeField] float ropeUpDrainPerSecond = 4f;
+        [Tooltip("Feet this far under the anchor when hooking on at the top (about the floor the anchor post stands on).")]
+        [SerializeField] float ropeTopDrop = 1.15f;
+
         [Header("Input")]
         [SerializeField] Key jumpKey = Key.Space;
         [SerializeField] Key letGoKey = Key.C;
@@ -100,6 +111,10 @@ namespace Subject22.Player
         float _climbOutUntil;
         bool _rescuing;
 
+        GrappleRope _rope;
+        float _ropeDown;   // how far below the rope's top the feet are
+        bool _ropeTired;
+
         readonly List<Collider> _ledges = new List<Collider>();
         readonly Collider[] _overlap = new Collider[16];
 
@@ -133,6 +148,7 @@ namespace Subject22.Player
         {
             _rescuing = false;
             _hasNextLeg = false;
+            _rope = null;
             EndControl();
         }
 
@@ -150,6 +166,7 @@ namespace Subject22.Player
                 case State.Hanging: UpdateHang(mv, jump, input && kb[letGoKey].wasPressedThisFrame); break;
                 case State.OnLadder: UpdateLadder(mv, jump); break;
                 case State.Swimming: UpdateSwim(mv, input && kb[sprintKey].isPressed, jump); break;
+                case State.OnRope: UpdateRope(mv, input && kb[sprintKey].isPressed, jump || (input && kb[letGoKey].wasPressedThisFrame)); break;
             }
         }
 
@@ -614,6 +631,118 @@ namespace Subject22.Player
             }
         }
 
+        // ------------------------------------------------------------------ grappling-hook rope
+
+        /// <summary>Take hold of a rope: at its top (to rope down) or at its foot (to climb up).</summary>
+        public void BeginRope(GrappleRope rope, bool fromTop)
+        {
+            if (rope == null) return;
+            _fpc.StandUpNow();
+            _rescuing = false;
+            _hasNextLeg = false;
+            _rope = rope;
+            _ropeTired = false;
+            _ropeDown = fromTop ? Mathf.Min(ropeTopDrop, rope.Length) : rope.Length;
+            LastAction = (fromTop ? "rope down from " : "climb rope to ") + rope.name;
+            Vector3 target = RopeFeet(_ropeDown);
+            Vector3 mid = Vector3.Lerp(transform.position, target, 0.5f) + Vector3.up * 0.25f;
+            StartMove(mid, target, 0.45f, State.OnRope, Quaternion.LookRotation(-rope.Outward));
+        }
+
+        /// <summary>Where the feet go for a point on the rope: just on the open side of it, facing the wall.</summary>
+        Vector3 RopeFeet(float down) => _rope.PointAt(down) + _rope.Outward * (_cc.radius + 0.12f);
+
+        void UpdateRope(Vector2 mv, bool sprint, bool letGo)
+        {
+            if (_rope == null) { EndControl(); return; }
+            if (letGo)
+            {
+                // Falls from where it is. A long fall puts the player back on the last stable ground (the top).
+                LastAction = "let go of " + _rope.name;
+                transform.position += _rope.Outward * 0.2f;
+                _rope = null;
+                EndControl();
+                return;
+            }
+
+            float minDown = Mathf.Min(ropeTopDrop, _rope.Length);
+            if (mv.y > 0.1f)
+            {
+                if (_stamina.IsExhausted || _stamina.Current <= 0f)
+                {
+                    if (!_ropeTired) UI.ScreenUI.Hint("Too tired to climb. Hang on and wait for your stamina.", 2f);
+                    _ropeTired = true;
+                }
+                else
+                {
+                    _ropeTired = false;
+                    _stamina.Drain(ropeUpDrainPerSecond * Time.deltaTime);
+                    _ropeDown -= ropeUpSpeed * mv.y * Time.deltaTime;
+                }
+            }
+            else if (mv.y < -0.1f)
+                _ropeDown += (sprint ? ropeSlideSpeed : ropeDownSpeed) * -mv.y * Time.deltaTime;
+
+            if (_ropeDown <= minDown)
+            {
+                _ropeDown = minDown;
+                if (mv.y > 0.1f && TryLeaveRopeAtTop()) return;
+            }
+            if (_ropeDown >= _rope.Length)
+            {
+                _ropeDown = _rope.Length;
+                LeaveRopeAtBottom();
+                return;
+            }
+
+            transform.position = RopeFeet(_ropeDown);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(-_rope.Outward), Mathf.Min(1f, 6f * Time.deltaTime));
+        }
+
+        /// <summary>Climb off the top onto the ledge or deck behind the anchor.</summary>
+        bool TryLeaveRopeAtTop()
+        {
+            Vector3 top = _rope.Top;
+            Vector3 inward = -_rope.Outward;
+            foreach (float k in new[] { 0.7f, 1.0f, 1.4f, 1.8f, 2.3f, 3.0f })
+            {
+                Vector3 p = top + inward * k + Vector3.up * 1.2f;
+                if (!Physics.Raycast(p, Vector3.down, out var floor, 3.5f, mask, QueryTriggerInteraction.Ignore)) continue;
+                if (floor.normal.y < 0.6f || !Fits(floor.point)) continue;
+                LastAction = "climb off the top of " + _rope.name;
+                _rope = null;
+                Vector3 up = new Vector3(transform.position.x, floor.point.y + 0.4f, transform.position.z);
+                StartMove(up, floor.point + Vector3.up * 0.02f, 0.6f, State.Normal, null);
+                return true;
+            }
+            return false;
+        }
+
+        void LeaveRopeAtBottom()
+        {
+            var rope = _rope;
+            _rope = null;
+            LastAction = "reach the foot of " + rope.name;
+            Vector3 feet = RopeFeet(rope.Length);
+
+            if (rope.BottomInWater)
+            {
+                // Into the water: swim from here. If the swimmer tires, they're put back on the nearest shore
+                // (not at the top of the rope, and not here in the water).
+                transform.position = feet + Vector3.down * (swimFloatDepth + 0.05f);
+                EndControl();
+                _fpc.SetStableGround(rope.ShoreFallback);
+                BeginSwim();
+                return;
+            }
+
+            EndControl();
+            if (Physics.Raycast(feet + Vector3.up * 1f, Vector3.down, out var floor, 3f, mask, QueryTriggerInteraction.Ignore))
+                feet = floor.point + Vector3.up * 0.02f;
+            // Teleport also makes this the new stable ground, so the long way down isn't taken for a fall.
+            _fpc.Teleport(feet);
+        }
+
         // ------------------------------------------------------------------ scripted moves
 
         void StartMove(Vector3 via, Vector3 to, float seconds, State after, Quaternion? face)
@@ -647,7 +776,7 @@ namespace Subject22.Player
                 StartMove(_nextVia, _nextTo, _nextSeconds, _after, _faceTo);
                 return;
             }
-            if (_after == State.Hanging) { _state = State.Hanging; return; } // the capsule stays off while hanging
+            if (_after == State.Hanging || _after == State.OnRope) { _state = _after; return; } // the capsule stays off while hanging
             EndControl();
         }
 
@@ -701,6 +830,9 @@ namespace Subject22.Player
                     break;
                 case State.Swimming:
                     text = $"Swimming   {SwimSecondsLeft:0} s before you tire   Shift: swim faster   Space: climb out onto a low bank or dock";
+                    break;
+                case State.OnRope:
+                    text = "Rope   S: rope down (Shift: slide faster)   W: climb up   C or Space: let go";
                     break;
             }
             if (text == null) return;

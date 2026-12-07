@@ -584,28 +584,375 @@ namespace Subject22.World
             Vector3 dir = bottom - top; dir.y = 0f; dir.Normalize();
             Vector3 lip = top;
             for (int i = 0; i < 60; i++) { var n = lip + dir * 0.5f; if (G(n.x, n.z) < top.y - 2f) break; lip = n; }
-            BuildFallingWater(wf, top, lip, dir);
-            // Stepping-stone ledges hugging the cliff south of the falls, every ~6 m of height.
+            var pts = BuildFallingWater(wf, top, lip, dir);
+            BuildDescent(wf, top, dir);
+            WaterfallFx.Build(wf, pts, dir);
+        }
+
+        static readonly Color DescentStoneTint = new Color(0.72f, 0.68f, 0.63f);
+
+        /// <summary>
+        /// The Act VI way down the waterfall cliff (TODO W1, W2), south of the falls:
+        /// - a switchback trail of stone ledges, each beside the one above and at most 4.5 m lower (walk off the end, land on the next);
+        /// - at y 95 the eagle-fight platform (Descent_Platform_EagleFight, at least 6 x 5 m, Spawn_Eagle_Descent on it);
+        /// - more ledges down to y 65, the grappling-hook platform (Descent_Platform_GrapplingHook) with the hook pickup
+        ///   and RappelAnchor_1 on its outer edge. Below it there are no ledges: the rest needs the hook;
+        /// - rope 1 drops to Descent_Platform_RappelLanding (with RappelAnchor_2), and rope 2 to the foot of the cliff.
+        /// The ropes themselves (GrappleRope) are added by step 8 at the RappelAnchor_* markers.
+        /// </summary>
+        private static void BuildDescent(Transform wf, Vector3 top, Vector3 dir)
+        {
             var ledges = Group(wf, "Descent_Ledges", top);
             var ledgeStones = Group(wf, "Descent_LedgeStones", top);
-            var mc = WorldLayout.MountainCenter;
+            var platforms = Group(wf, "Descent_Platforms", top);
+            float eagleY = WorldLayout.DescentEaglePlatformY, hookY = WorldLayout.DescentHookPlatformY;
+
+            // A trail of stone ledges down the cliff (B17: the old ledges sat almost straight under each other, so there
+            // was nothing to drop onto). Each step is 4-4.5 m under the one above. The cliff leans out as it drops, so
+            // where the next step can go depends on the rock there: each one is placed by trying spots in turn (beside
+            // the step above, partly beside it, or in front of and below it, with deeper ledges where needed) and
+            // keeping the first one that walking off the step above really lands on (DropLands, the same test the
+            // verifier runs). Beside is preferred: the trail then switches back and forth along the cliff.
+            // gap < 0: a ledge's near end tucks 0.4 m under the end of the step above, so there is ledge right under the
+            // edge however the cliff curves (with a 0.3 m gap the curve opened it up and stepping off missed, as
+            // Logs/DescentDebug.txt showed under the eagle platform). There's 4 m of head room over the tucked part.
+            const float ledgeWidth = 3.6f, gap = -0.4f, maxDrop = 4.5f;
+            float[] ledgeFronts = { 1.9f, 2.6f, 3.3f, 4.0f };   // how far a ledge reaches out past the rock face
+            float ang = Mathf.Atan2(dir.z, dir.x) - 0.25f;   // where the trail is round the mountain: starts just south of the falls
+            float sign = -1f;      // which way the next step goes along the cliff: +1 south (smaller angle), -1 back north
+            float prevHalf = 0f;   // half the length of the last step placed
+            BoxCollider prev = null;
+            bool prevIsLedge = true;
             int idx = 0;
-            for (float y = top.y - 5f; y > WorldLayout.LowerLakeWaterY + 3f; y -= 6f, idx++)
+            Vector3 Dir(float a) => new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            float AngleFor(float metres, float s, float h) => ang - s * metres / Mathf.Max(10f, CliffDistance(Dir(ang), h, Vector3.zero));
+
+            GameObject MakeLedge(float a, float h, float front)
             {
-                // Spiral slowly south as we go down so it reads as a trail.
-                float ang = Mathf.Atan2(dir.z, dir.x) - 0.25f - idx * 0.045f;
-                Vector3 d = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                Vector3 p = new Vector3(mc.x, 0f, mc.z);
-                for (int s = 0; s < 400; s++) { var n = p + d * 0.5f; if (G(n.x, n.z) < y) break; p = n; }
-                var ledge = Box(ledges, "Ledge_" + idx, new Vector3(p.x + d.x * 0.8f, y - 0.2f, p.z + d.z * 0.8f), new Vector3(2.6f, 0.5f, 2.2f), _stone);
-                ledge.transform.rotation = Quaternion.LookRotation(d, Vector3.up);
-                StoneLibrary.Skin(ledge, idx, 1.18f, true, ledgeStones, new Color(0.72f, 0.68f, 0.63f));
-                if (Mathf.Abs(y - 65f) < 3.1f)
-                    Marker(ledge.transform, "Pickup_GrapplingHook_Y65", Vector3.up * 2f, "Act VI: grappling hook halfway down.");
+                var d = Dir(a);
+                var go = Box(ledges, "Ledge_" + idx, CliffPoint(d, h) + d * ((front - 0.3f) * 0.5f) + Vector3.down * 0.25f,
+                    new Vector3(ledgeWidth, 0.5f, front + 0.3f), _stone);   // the back is 0.3 m into the rock
+                go.transform.rotation = Quaternion.LookRotation(d, Vector3.up);
+                return go;
             }
-            Marker(wf, "RappelAnchor_1", new Vector3(dir.x * 6f, -50f, dir.z * 6f - 6f), "Act VI rappel anchor.");
-            Marker(wf, "RappelAnchor_2", new Vector3(dir.x * 8f, -80f, dir.z * 8f - 8f), "Act VI rappel anchor.");
-            Marker(wf, "Spawn_Eagle_Descent", new Vector3(dir.x * 15f, -40f, dir.z * 15f), "Act VI eagle.");
+
+            // Tries each (direction, distance along the cliff, ledge reach) in order and keeps the first that the step
+            // above drops onto. If none does, it keeps the first and the verifier names it.
+            GameObject Place(float h, List<(float s, float along, float front)> spots, System.Func<float, float, GameObject> make, bool switchBack)
+            {
+                foreach (var spot in spots)
+                {
+                    float a = AngleFor(spot.along, spot.s, h);
+                    var go = make(a, spot.front);
+                    Physics.SyncTransforms();
+                    var col = StepCollider(go);
+                    if (prev == null || (col != null && !Buried(col) && DropLands(prev, col, prevIsLedge)))
+                    {
+                        ang = a;
+                        sign = switchBack && spot.along > 0f ? -spot.s : spot.s;
+                        return go;
+                    }
+                    Object.DestroyImmediate(go);
+                }
+                var first = spots[0];
+                Debug.LogWarning($"Waterfall descent: no spot at y {h:0.0} that the step above drops onto; details in Logs/DescentDebug.txt.");
+                WriteDropReport(prev, h, spots.Count);
+                ang = AngleFor(first.along, first.s, h);
+                sign = switchBack ? -first.s : first.s;
+                return make(ang, first.front);
+            }
+
+            void Ledge(float h)
+            {
+                var spots = new List<(float, float, float)>();
+                if (prev == null) spots.Add((sign, 0f, ledgeFronts[0]));
+                else
+                {
+                    float beside = prevHalf + gap + ledgeWidth * 0.5f;
+                    // First, ledges sized from the rock itself: beside the end of the step above, find where there is
+                    // open air down to this height, and reach the ledge out to there (the cliff bulges differently
+                    // at every spot, so fixed reaches can all miss, as off the eagle platform's far end).
+                    foreach (float s in new[] { sign, -sign })
+                        foreach (float front in MeasuredReaches(prev, s, h, AngleFor(beside, s, h)))
+                            spots.Add((s, beside, front));
+                    foreach (float s in new[] { sign, -sign })
+                        foreach (float along in new[] { beside, beside + 1.2f, beside * 0.6f, 0f })
+                            foreach (float front in ledgeFronts)
+                                spots.Add((s, along, front));
+                }
+                var ledge = Place(h, spots, (a, front) => MakeLedge(a, h, front), true);
+                StoneLibrary.Skin(ledge, idx, 1.12f, true, ledgeStones, DescentStoneTint);
+                prev = ledge.GetComponent<BoxCollider>();
+                prevIsLedge = true;
+                prevHalf = ledgeWidth * 0.5f;
+                idx++;
+            }
+
+            // Platforms carry on south (away from the falls and the east climb wall), and the trail leaves them past
+            // their far end. The guard stones block their front, so only their ends count for dropping off.
+            Transform PlatformStep(string name, float h, Vector2 size, string anchor)
+            {
+                float half = size.x * 0.5f, beside = prevHalf + gap + half;
+                var spots = new List<(float, float, float)>();
+                foreach (float along in new[] { beside, half, 0f, beside + 1.5f })
+                    spots.Add((1f, along, 0f));
+                var p = Place(h, spots, (a, unusedFront) => Platform(platforms, name, Dir(a), h, size, idx, anchor, out float unusedRadius).gameObject, false).transform;
+                prev = StepCollider(p.gameObject);
+                prevIsLedge = false;
+                prevHalf = half;
+                idx++;
+                return p;
+            }
+
+            // Ledges evenly down to the next platform, no drop more than maxDrop.
+            float y = top.y - 5f;
+            void LedgesDownTo(float platformY)
+            {
+                int n = Mathf.CeilToInt((y - platformY) / maxDrop);
+                float step = (y - platformY) / n;
+                for (int k = 0; k < n; k++) Ledge(y - k * step);
+                y = platformY;
+            }
+
+            LedgesDownTo(eagleY);
+            var eagle = PlatformStep("Descent_Platform_EagleFight", eagleY, WorldLayout.DescentEaglePlatformSize, null);
+            Marker(eagle, "Spawn_Eagle_Descent", new Vector3(0f, 0.5f, 0f), "Act VI: the eagle attacks on this platform (TODO A4).");
+
+            y -= (eagleY - hookY) / Mathf.CeilToInt((eagleY - hookY) / maxDrop);   // the first ledge under the eagle platform
+            LedgesDownTo(hookY);
+            var hookSize = WorldLayout.DescentHookPlatformSize;
+            var hookPlatform = PlatformStep("Descent_Platform_GrapplingHook", hookY, hookSize, "RappelAnchor_1");
+            Vector3 hookDir = hookPlatform.forward;
+            Marker(hookPlatform, "Pickup_GrapplingHook_Y65", new Vector3(-hookSize.x * 0.25f, 0.3f, -hookSize.y * 0.15f), "Act VI: grappling hook halfway down.");
+            // Below here there are no ledges: the rest of the way needs the hook.
+
+            // Rope 1 hangs straight down from RappelAnchor_1. Where it meets the rock, a small landing platform
+            // carries RappelAnchor_2 for rope 2 down to the foot of the cliff (or into the lower lake).
+            var anchor1 = hookPlatform.Find("RappelAnchor_1");
+            Vector3 ropeFoot = anchor1.position + hookDir * RopeOut;
+            float rockUnder = G(ropeFoot.x, ropeFoot.z);
+            if (rockUnder > WorldLayout.LowerLakeWaterY + 6f && rockUnder < hookY - 6f)
+                Platform(platforms, "Descent_Platform_RappelLanding", hookDir, rockUnder + 0.4f, WorldLayout.DescentLandingSize, idx + 7, "RappelAnchor_2", out _);
+        }
+
+        /// <summary>
+        /// Ledge reaches (how far out past the rock face, at angle <paramref name="ang"/> and height h) that put a ledge
+        /// under the spots beside one end of <paramref name="upper"/> where the drop is open air all the way down:
+        /// the terrain under the 0.4, 1.4 and 2.4 m spots past the end is below h. Best (shortest) first, at most two.
+        /// Side <paramref name="s"/> +1 is the south end (the step's +right), -1 the north end.
+        /// </summary>
+        private static List<float> MeasuredReaches(BoxCollider upper, float s, float h, float ang)
+        {
+            var result = new List<float>();
+            var t = upper.transform;
+            Vector3 c = t.TransformPoint(upper.center);
+            Vector3 right = t.right, fwd = t.forward;
+            right.y = 0f; fwd.y = 0f; right.Normalize(); fwd.Normalize();
+            float halfW = upper.size.x * 0.5f * t.lossyScale.x, halfD = upper.size.z * 0.5f * t.lossyScale.z;
+            var mc = WorldLayout.MountainCenter;
+            var d = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+            float cliff = CliffDistance(d, h, Vector3.zero);
+            var reaches = new List<float>();
+            for (float k = -halfD + 0.3f; k <= halfD - 0.3f + 1e-3f; k += 0.5f)
+            {
+                bool air = true;
+                float furthest = 0f;
+                foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
+                {
+                    var p = c + right * s * (halfW + past) + fwd * k;
+                    if (G(p.x, p.z) > h - 0.25f) { air = false; break; }
+                    furthest = Mathf.Max(furthest, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(mc.x, mc.z)));
+                }
+                if (!air) continue;
+                float reach = furthest + 1.2f - cliff;   // the ledge reaches 1.2 m past the furthest landing spot
+                if (reach >= 1.9f && reach <= 9f) reaches.Add(reach);
+            }
+            reaches.Sort();
+            foreach (float r in reaches)
+                if (result.Count < 2 && (result.Count == 0 || r > result[0] + 0.4f)) result.Add(r);
+            return result;
+        }
+
+        /// <summary>
+        /// For working out why no step could be placed: what is beside each end of the step above, down to height h.
+        /// Appends to Logs/DescentDebug.txt (Logs is not in git).
+        /// </summary>
+        public static void WriteDropReport(BoxCollider upper, float h, int tried)
+        {
+            var t = upper.transform;
+            Vector3 c = t.TransformPoint(upper.center);
+            Vector3 right = t.right, fwd = t.forward;
+            right.y = 0f; fwd.y = 0f; right.Normalize(); fwd.Normalize();
+            float halfW = upper.size.x * 0.5f * t.lossyScale.x, halfD = upper.size.z * 0.5f * t.lossyScale.z;
+            float top = upper.bounds.max.y;
+            var mc = WorldLayout.MountainCenter;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"=== {System.DateTime.Now:HH:mm:ss} no step at y {h:0.00} under {(t.name == "Floor" ? t.parent.name : t.name)} ({tried} spots tried)");
+            sb.AppendLine($"upper: centre {c:F2} top {top:0.00} halfW {halfW:0.00} halfD {halfD:0.00} fwd {fwd:F3} right {right:F3} " +
+                          $"radius {Vector2.Distance(new Vector2(c.x, c.z), new Vector2(mc.x, mc.z)):0.00}");
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float ang = Mathf.Atan2(c.z - mc.z, c.x - mc.x);
+                sb.AppendLine($"side {side:+0;-0}:");
+                for (float k = -halfD + 0.3f; k <= halfD - 0.3f + 1e-3f; k += 0.5f)
+                {
+                    sb.Append($"  k {k,5:0.0}:");
+                    foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
+                    {
+                        var p = c + right * side * (halfW + past) + fwd * k;
+                        string hit = Physics.Raycast(new Vector3(p.x, top + 0.3f, p.z), Vector3.down, out var rh, 30f, ~0, QueryTriggerInteraction.Ignore)
+                            ? $"{rh.collider.name}@{rh.point.y:0.0}" : "none";
+                        float r = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(mc.x, mc.z));
+                        sb.Append($"  [{past}: G {G(p.x, p.z):0.0} r {r:0.0} hit {hit}]");
+                    }
+                    sb.AppendLine();
+                }
+            }
+            System.IO.Directory.CreateDirectory("Logs");
+            System.IO.File.AppendAllText("Logs/DescentDebug.txt", sb.ToString());
+        }
+
+        /// <summary>The solid top of a descent step: a ledge's own box, or a platform's Floor.</summary>
+        private static BoxCollider StepCollider(GameObject go)
+        {
+            var own = go.GetComponent<BoxCollider>();
+            if (own != null) return own;
+            var floor = go.transform.Find("Floor");
+            return floor != null ? floor.GetComponent<BoxCollider>() : null;
+        }
+
+        /// <summary>True if the terrain comes up through the outer part of the step's top (it would be buried in the rock).</summary>
+        private static bool Buried(BoxCollider step)
+        {
+            float top = step.bounds.max.y;
+            foreach (float x in new[] { -0.35f, 0f, 0.35f })
+                foreach (float z in new[] { 0.2f, 0.4f })
+                {
+                    var p = step.transform.TransformPoint(step.center + new Vector3(x, 0.5f, z));
+                    if (G(p.x, p.z) > top - 0.05f) return true;
+                }
+            return false;
+        }
+
+        /// <summary>
+        /// True if walking off the step above lands on the one below: off either end, the drop lands on it whether
+        /// the player stops at the edge or walks off at speed (0.4, 1.4 and 2.4 m past the end); or, for a ledge,
+        /// off its front (0.4 and 1.4 m past it). Straight-down rays, so terrain or anything else in between blocks
+        /// it. Used to place the waterfall descent, and by the verifier to check it.
+        /// </summary>
+        public static bool DropLands(BoxCollider upper, Collider lower, bool allowFront)
+        {
+            var t = upper.transform;
+            Vector3 c = t.TransformPoint(upper.center);
+            Vector3 right = t.right, fwd = t.forward;
+            right.y = 0f; fwd.y = 0f; right.Normalize(); fwd.Normalize();
+            float halfW = upper.size.x * 0.5f * t.lossyScale.x, halfD = upper.size.z * 0.5f * t.lossyScale.z;
+            float top = upper.bounds.max.y;
+            foreach (float side in new[] { -1f, 1f })
+                for (int i = 0; i <= 4; i++)
+                {
+                    float k = Mathf.Lerp(-halfD + 0.3f, halfD - 0.3f, i / 4f);
+                    bool all = true;
+                    foreach (float past in new[] { 0.4f, 1.4f, 2.4f })
+                        if (!HitsFirst(c + right * side * (halfW + past) + fwd * k, top, lower)) { all = false; break; }
+                    if (all) return true;
+                }
+            if (allowFront)
+                foreach (float lat in new[] { -1f, 0f, 1f })
+                    if (HitsFirst(c + fwd * (halfD + 0.4f) + right * lat, top, lower) && HitsFirst(c + fwd * (halfD + 1.4f) + right * lat, top, lower))
+                        return true;
+            return false;
+        }
+
+        private static bool HitsFirst(Vector3 p, float fromY, Collider target)
+            => Physics.Raycast(new Vector3(p.x, fromY + 0.3f, p.z), Vector3.down, out var h, fromY + 1.3f - target.bounds.max.y, ~0, QueryTriggerInteraction.Ignore)
+               && h.collider == target;
+
+        /// <summary>How far out past its post a rope hangs (GrappleRope.Top is this far in front of the marker).</summary>
+        public const float RopeOut = 0.35f;
+
+        /// <summary>Where the cliff face is at height y, going out from the mountain's middle along d.</summary>
+        private static Vector3 CliffPoint(Vector3 d, float y, Vector3 sideOffset = default)
+        {
+            var mc = WorldLayout.MountainCenter;
+            return new Vector3(mc.x, y, mc.z) + sideOffset + d * CliffDistance(d, y, sideOffset);
+        }
+
+        private static float CliffDistance(Vector3 d, float y, Vector3 sideOffset)
+        {
+            var mc = WorldLayout.MountainCenter;
+            Vector3 p = new Vector3(mc.x, 0f, mc.z) + sideOffset;
+            float s = 0f;
+            for (int i = 0; i < 800; i++)
+            {
+                var n = p + d * (s + 0.25f);
+                if (G(n.x, n.z) < y) break;
+                s += 0.25f;
+            }
+            return s;
+        }
+
+        /// <summary>
+        /// A flat stone platform jutting out of the cliff with its top at <paramref name="topY"/>: size.x wide along
+        /// the cliff and size.y of open, walkable floor out from the rock. Its back is sunk into the cliff wherever the
+        /// rock face is, so there is no gap behind it. A low row of stones guards the outer edge; the side ends stay
+        /// open so the trail can carry on. With an <paramref name="anchor"/> name there is a gap in the middle of the
+        /// row for a rappel anchor post: a marker of that name, at the top of the post.
+        /// Returns the group: at the middle of the walkable floor, facing out (+Z), unscaled.
+        /// </summary>
+        private static Transform Platform(Transform parent, string name, Vector3 d, float topY, Vector2 size, int seed, string anchor, out float radius)
+        {
+            var mc = WorldLayout.MountainCenter;
+            Vector3 side = Vector3.Cross(Vector3.up, d).normalized;
+            // How far out the rock face is at this height, along lines across the platform's width.
+            float minOut = float.MaxValue, maxOut = 0f;
+            for (int i = -2; i <= 2; i++)
+            {
+                float o = CliffDistance(d, topY + 0.05f, side * (i * 0.25f * size.x));
+                minOut = Mathf.Min(minOut, o);
+                maxOut = Mathf.Max(maxOut, o);
+            }
+            float front = maxOut + 0.15f + size.y;   // the walkable floor starts just past the furthest-out rock
+            float back = minOut - 0.8f;              // and the slab reaches into the rock everywhere
+            float depth = front - back;
+            Vector3 axis = new Vector3(mc.x, topY, mc.z);
+            Quaternion rot = Quaternion.LookRotation(d, Vector3.up);
+            radius = front - size.y * 0.5f;
+
+            var g = new GameObject(name).transform;
+            g.SetParent(parent, false);
+            g.SetPositionAndRotation(axis + d * radius, rot);
+
+            const float thick = 1.2f;
+            var floor = Box(g, "Floor", axis + d * ((front + back) * 0.5f) + Vector3.down * (thick * 0.5f), new Vector3(size.x, thick, depth),
+                StoneLibrary.Available ? StoneLibrary.SmallMaterial(seed, DescentStoneTint) : _stone);
+            floor.transform.rotation = rot;
+
+            // A rock buttress under the back half, so it reads as part of the cliff and not a floating board.
+            var buttress = Box(g, "Buttress", axis + d * (back + depth * 0.35f) + Vector3.down * (thick + 1.7f), new Vector3(size.x * 0.85f, 3.4f, depth * 0.6f), _stone, false);
+            buttress.transform.rotation = rot;
+            StoneLibrary.Skin(buttress, seed + 3, 1.1f, false, g, DescentStoneTint);
+
+            // Guard stones along the outer edge (solid, about knee high).
+            int n = Mathf.Max(2, Mathf.RoundToInt(size.x / 1.5f));
+            for (int i = 0; i < n; i++)
+            {
+                float lat = (i + 0.5f) / n * size.x - size.x * 0.5f;
+                if (anchor != null && Mathf.Abs(lat) < 0.9f) continue;   // the gap for the rope
+                var rim = Box(g, "Rim_" + i, axis + d * (front - 0.3f) + side * lat + Vector3.up * 0.22f, new Vector3(Mathf.Min(1.1f, size.x / n - 0.15f), 0.45f, 0.55f), _stone);
+                rim.transform.rotation = rot;
+                StoneLibrary.Skin(rim, seed * 7 + i, 1.15f, false, g, DescentStoneTint);
+            }
+
+            if (anchor != null)
+            {
+                var a = Marker(g, anchor, new Vector3(0f, 1.1f, size.y * 0.5f - 0.05f), "Act VI: hold E here with the grappling hook to rope down.");
+                a.localRotation = Quaternion.identity;   // faces out, the way the rope drops
+                var post = WorldAssets.Box(a, "Anchor_Post", new Vector3(0f, -0.55f, 0f), new Vector3(0.22f, 1.1f, 0.22f), _rust);
+                post.transform.localRotation = Quaternion.identity;
+                WorldAssets.Box(a, "Anchor_Ring", new Vector3(0f, 0f, 0.13f), new Vector3(0.3f, 0.3f, 0.06f), _metal, false);
+            }
+            return g;
         }
 
         /// <summary>
@@ -613,7 +960,7 @@ namespace Subject22.World
         /// lip to the lower lake (widening as it falls), the stream feeding it from the
         /// ledge pond, and mist where it lands.
         /// </summary>
-        private static void BuildFallingWater(Transform wf, Vector3 top, Vector3 lip, Vector3 dir)
+        private static List<Vector3> BuildFallingWater(Transform wf, Vector3 top, Vector3 lip, Vector3 dir)
         {
             var mc = WorldLayout.MountainCenter;
             var side = Vector3.Cross(Vector3.up, dir).normalized;
@@ -708,6 +1055,7 @@ namespace Subject22.World
             var pr = mist.GetComponent<ParticleSystemRenderer>();
             pr.sharedMaterial = CreatureLook.ParticleMaterial("M_FX_Mist", CreatureLook.FogTexture(), false);
             pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return pts;
         }
 
         // ------------------------------------------------------------------

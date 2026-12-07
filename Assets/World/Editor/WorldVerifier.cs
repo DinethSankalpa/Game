@@ -46,6 +46,7 @@ namespace Subject22.World
             CheckDressing(r);
             CheckPopulation(r);
             CheckPlayable(r);
+            CheckDescent(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -187,6 +188,40 @@ namespace Subject22.World
             r.Check(!s3[g.Index(Island01Builder.BoatLandingPoint())], "summit connects to the shore on foot - there must be no walk-down path (step 1)");
         }
 
+        /// <summary>W3: splash, foam, spray and mist on the descent, and the roar, all where they should be.</summary>
+        private static void CheckWaterfallFx(Report r, Transform wf)
+        {
+            var fx = wf.Find("Waterfall_FX");
+            r.Check(fx != null, "waterfall FX missing (run step 4)");
+            if (fx == null) return;
+            float waterY = WorldLayout.LowerLakeWaterY;
+            foreach (var n in new[] { "Splash_Ring", "Splash_Spray", "Foam" })
+            {
+                var ps = fx.Find(n)?.GetComponent<ParticleSystem>();
+                r.Check(ps != null && ps.main.loop && ps.GetComponent<ParticleSystemRenderer>().sharedMaterial != null, $"waterfall FX: {n} missing or has no material");
+                if (ps != null) r.Check(Mathf.Abs(ps.transform.position.y - waterY) < 0.5f, $"waterfall FX: {n} at y {ps.transform.position.y:0.0}, not on the lower lake ({waterY})");
+            }
+            int spray = fx.Find("Spray")?.childCount ?? 0, mist = fx.Find("Mist_Path")?.childCount ?? 0;
+            r.Check(spray >= 2, $"waterfall FX: spray on only {spray} descent steps (needs the steps near the falls)");
+            r.Check(mist >= 4, $"waterfall FX: mist over only {mist} descent steps");
+
+            var sound = fx.Find("Sound");
+            var sources = sound != null ? sound.GetComponentsInChildren<AudioSource>() : new AudioSource[0];
+            r.Check(sources.Length >= 2, $"waterfall sound: {sources.Length} sources (expected the splash, face and lip)");
+            foreach (var a in sources)
+                r.Check(a.clip != null && a.loop && a.playOnAwake && a.spatialBlend > 0.99f && a.maxDistance > a.minDistance,
+                    $"waterfall sound {a.name}: needs a clip, loop, play on awake, full 3D and max > min distance");
+            // Louder nearer: the splash source reaches furthest and is the loudest.
+            var splash = sound?.Find("Roar_Splash")?.GetComponent<AudioSource>();
+            r.Check(splash != null, "waterfall sound: Roar_Splash missing");
+            if (splash != null)
+            {
+                var curve = splash.GetCustomCurve(AudioSourceCurveType.CustomRolloff);
+                r.Check(splash.rolloffMode == AudioRolloffMode.Custom && curve.Evaluate(0.05f) > curve.Evaluate(0.5f) && curve.Evaluate(1f) < 0.01f,
+                    "waterfall sound: Roar_Splash should get quieter with distance and be silent at its max distance");
+            }
+        }
+
         private static void CheckMountainFeatures(Report r)
         {
             var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
@@ -206,6 +241,7 @@ namespace Subject22.World
                 r.Check(buried <= mesh.vertexCount / 10, $"waterfall is inside the cliff ({buried}/{mesh.vertexCount} points buried)");
                 var fb = fall.GetComponent<Renderer>().bounds;
                 r.Check(fb.size.y > 90f, $"waterfall only {fb.size.y:0} m tall - should run from the ledge pond to the lower lake");
+                CheckWaterfallFx(r, fall.transform.parent);
             }
 
             // Church stands on the summit, not sunk into it.
@@ -360,6 +396,22 @@ namespace Subject22.World
             {
                 bool hit = RayDown(WorldLayout.Island2Center, 300f, out var h);
                 r.Check(hit, "island 2 ground not solid at its centre");
+            }
+
+            // The lighthouse gallery is a flat deck to walk round (it used to be a 5.5 m dome of a collider).
+            var gallery = GameObject.Find("Zone09_LighthouseCompound/Gallery_Deck");
+            if (gallery != null)
+            {
+                var gb = gallery.GetComponent<Renderer>().bounds;
+                int domed = 0;
+                foreach (float rad in new[] { 2.4f, 3.6f, 4.6f, 5.0f })
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float a = k * Mathf.PI / 4f;
+                        var q = gb.center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rad;
+                        if (!RayDown(q, gb.max.y + 3f, out var gh, 4f) || Mathf.Abs(gh.point.y - gb.max.y) > 0.1f) domed++;
+                    }
+                r.Check(domed == 0, $"lighthouse gallery: {domed}/32 spots on the deck aren't flat floor at its top (run step 3)");
             }
 
             var br = GameObject.Find("Bridge_OrganizerAsset_PLACEHOLDER");
@@ -611,6 +663,132 @@ namespace Subject22.World
             int ledges = 0;
             foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
             r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
+        }
+
+        // Act VI waterfall descent (TODO W1, W2): the platforms are real, flat, open floors fixed to the cliff,
+        // the trail reaches them, and the grappling-hook ropes hang clear and end somewhere the player can stand or swim.
+        private static void CheckDescent(Report r)
+        {
+            var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t == null) return;
+            float G(Vector3 p) => t.SampleHeight(p) + t.transform.position.y;
+
+            var eagle = CheckPlatform(r, G, "Descent_Platform_EagleFight", WorldLayout.DescentEaglePlatformY, new Vector2(6f, 5f));
+            var hook = CheckPlatform(r, G, "Descent_Platform_GrapplingHook", WorldLayout.DescentHookPlatformY, new Vector2(4f, 4f));
+            if (GameObject.Find("Descent_Platform_RappelLanding") is GameObject landing)
+                CheckPlatform(r, G, landing.name, landing.transform.position.y, new Vector2(3.5f, 3.5f), false);
+
+            r.Check(OnPlatform(eagle, "Spawn_Eagle_Descent"), "Spawn_Eagle_Descent isn't on the eagle-fight platform (step 4)");
+            r.Check(OnPlatform(hook, "Pickup_GrapplingHook_Y65"), "the grappling hook pickup isn't on the y 65 platform (step 4)");
+            var hookPickup = GameObject.Find("Pickup_GrapplingHook_Y65");
+            r.Check(hookPickup != null && hookPickup.GetComponentInChildren<Subject22.Items.Pickup>() != null, "the grappling hook can't be picked up (step 8)");
+
+            // The trail from the top ledge down to the hook platform: every step (ledge or platform floor) has the next
+            // one below it within a 5 m drop, and walking off one of its ends lands on it (B17).
+            var steps = new List<BoxCollider>();
+            if (GameObject.Find("Descent_Ledges") is GameObject ledges)
+                foreach (Transform l in ledges.transform)
+                    if (l.GetComponent<BoxCollider>() is BoxCollider bc) steps.Add(bc);
+            foreach (var plat in new[] { eagle, hook })
+                if (plat != null && plat.Find("Floor")?.GetComponent<BoxCollider>() is BoxCollider pf) steps.Add(pf);
+            steps.Sort((a, b) => b.bounds.max.y.CompareTo(a.bounds.max.y));
+            r.Check(steps.Count >= 8, $"only {steps.Count} steps on the waterfall descent (step 4)");
+            for (int i = 0; i + 1 < steps.Count; i++)
+            {
+                var upper = steps[i];
+                var lower = steps[i + 1];
+                float drop = upper.bounds.max.y - lower.bounds.max.y;
+                r.Check(drop <= 5f, $"descent: a {drop:0.0} m drop from {Name(upper)} to {Name(lower)} (max 5 m)");
+                // Off either end (stopping at the edge or walking off), or off a ledge's front: the same test the builder places them with.
+                bool lands = LandmarksBuilder.DropLands(upper, lower, upper.name.StartsWith("Ledge_"));
+                r.Check(lands, $"descent: walking off {Name(upper)} doesn't land on {Name(lower)} below it (step 4; details in Logs/DescentDebug.txt)");
+                if (!lands) LandmarksBuilder.WriteDropReport(upper, lower.bounds.max.y, 0);
+            }
+
+            // Ropes: the two descent anchors and the lighthouse.
+            var ropes = Object.FindObjectsByType<GrappleRope>(FindObjectsSortMode.None);
+            int descentRopes = 0;
+            foreach (var rope in ropes)
+            {
+                if (rope.name.StartsWith("RappelAnchor_")) descentRopes++;
+                r.Check(rope.Length > 3f, $"{rope.name}: the rope is only {rope.Length:0.0} m long (step 8)");
+                r.Check(rope.Top.y > rope.Bottom.y, $"{rope.name}: the rope's foot is above its top (step 8)");
+                // Clear of the rock all the way down (the heightmap has no overhangs, so this is enough for the cliff).
+                int buried = 0;
+                for (int i = 1; i < 20; i++)
+                {
+                    var p = Vector3.Lerp(rope.Top, rope.Bottom, i / 20f);
+                    if (G(p) > p.y + 0.3f) buried++;
+                }
+                r.Check(buried == 0, $"{rope.name}: {buried}/19 points of the rope are inside the rock (step 4 or 8)");
+                if (rope.BottomInWater)
+                    r.Check(rope.ShoreFallback.y > WorldLayout.LowerLakeWaterY && (rope.ShoreFallback - rope.Bottom).sqrMagnitude > 1f,
+                        $"{rope.name}: ends in water with no shore to swim to (step 8)");
+                else
+                    r.Check(RayDown(rope.Bottom, rope.Bottom.y + 0.5f, out _, 1.5f), $"{rope.name}: no floor at the rope's foot (step 8)");
+            }
+            r.Check(descentRopes >= 1, $"{descentRopes} grappling-hook ropes on the descent, expected RappelAnchor_1 at least (steps 4 and 8)");
+            r.Check(System.Array.Exists(ropes, x => x.name == "Grapple_Anchor_Top"), "no grappling-hook rope at the lighthouse gallery (step 8)");
+
+            // Rope 1 lands on the landing platform, when there is one.
+            var a1 = System.Array.Find(ropes, x => x.name == "RappelAnchor_1");
+            var landingT = GameObject.Find("Descent_Platform_RappelLanding")?.transform;
+            if (a1 != null && landingT != null)
+                r.Check(RayDown(a1.Bottom, a1.Bottom.y + 0.5f, out var lh, 1.5f) && lh.collider.transform.IsChildOf(landingT),
+                    "RappelAnchor_1's rope doesn't land on Descent_Platform_RappelLanding (step 4)");
+        }
+
+        /// <summary>
+        /// Checks one descent platform: its top is near the given height and at least minSize, flat and walkable,
+        /// with head room, not under the terrain, and with rock behind it. Returns its transform, or null.
+        /// </summary>
+        private static Transform CheckPlatform(Report r, System.Func<Vector3, float> G, string name, float y, Vector2 minSize, bool required = true)
+        {
+            var go = GameObject.Find(name);
+            if (required) r.Check(go != null, $"{name} missing (run step 4)");
+            if (go == null) return null;
+            var p = go.transform;
+            var floor = p.Find("Floor")?.GetComponent<BoxCollider>();
+            r.Check(floor != null, $"{name}: no solid floor");
+            if (floor == null) return p;
+
+            float top = floor.bounds.max.y;
+            r.Check(Mathf.Abs(top - y) < 3f, $"{name}: floor at y {top:0.0}, expected about {y:0}");
+            r.Check(Vector3.Dot(floor.transform.up, Vector3.up) > 0.999f, $"{name}: floor isn't level");
+
+            // The walkable floor: the part in front of the rock, from the group's centre.
+            Vector3 f = p.forward, s = p.right;
+            float halfW = minSize.x * 0.5f, halfD = minSize.y * 0.5f;
+            int open = 0, total = 0, buried = 0;
+            for (int i = 0; i <= 4; i++)
+                for (int j = 0; j <= 4; j++)
+                {
+                    var q = p.position + s * Mathf.Lerp(-halfW + 0.3f, halfW - 0.3f, i / 4f) + f * Mathf.Lerp(-halfD + 0.3f, halfD - 0.6f, j / 4f);
+                    total++;
+                    if (G(q) > top - 0.05f) buried++;
+                    // Lands on this floor from above, with 2.2 m of head room.
+                    // (A pickup lying on it doesn't count as in the way.)
+                    if (RayDown(q, top + 2.2f, out var h, 2.4f) && ((h.collider == floor && Mathf.Abs(h.point.y - top) < 0.05f)
+                        || h.collider.GetComponentInParent<Subject22.Items.Pickup>() != null
+                        || h.collider.GetComponentInParent<GrappleRope>() != null)) open++;
+                }
+            r.Check(buried == 0, $"{name}: {buried}/{total} points of the floor are under the terrain");
+            r.Check(open == total, $"{name}: only {open}/{total} points of a {minSize.x} x {minSize.y} m floor are open to stand on");
+
+            // Fixed to the cliff: the back of the slab is in the rock.
+            var back = floor.transform.position - f * (floor.transform.lossyScale.z * 0.5f - 0.3f);
+            r.Check(G(back) >= top, $"{name}: the back of the floor isn't in the rock, it hangs in the air");
+            return p;
+        }
+
+        private static string Name(Collider c) => c.name == "Floor" ? c.transform.parent.name : c.name;
+
+        /// <summary>The marker belongs to the platform and stands on it (or on the pickup lying on it).</summary>
+        private static bool OnPlatform(Transform platform, string marker)
+        {
+            var m = GameObject.Find(marker);
+            if (platform == null || m == null || !m.transform.IsChildOf(platform)) return false;
+            return RayDown(m.transform.position, m.transform.position.y + 0.5f, out var h, 3f) && h.collider.transform.IsChildOf(platform);
         }
 
         // 7 Dec asset pass: radioactive ponds, no grey leaf squares, bunker walls, port, crowbar.
