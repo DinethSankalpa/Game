@@ -50,11 +50,12 @@ namespace Subject22.World
         public const float CloudSeaY = -90f;
 
         // Water surfaces
-        public const float GreatLakeWaterY = 8f;
+        // B20: 7 m, where the team had moved the lake by hand (it was built at 8 m); step 8 puts the lake mesh here.
+        public const float GreatLakeWaterY = 7f;
         public const float GreatLakeBedY = 0.6f;
         public const float RadPondWaterY = 10.6f;
         public const float LedgePondWaterY = 118f;
-        public const float LowerLakeWaterY = 8f;   // the lower lake is the east end of the mountain moat (same water as the Great Lake)
+        public const float LowerLakeWaterY = GreatLakeWaterY;   // the lower lake is the east end of the mountain moat (same water as the Great Lake)
         public const float CaveFloodY = 13.5f;
 
         // ------------------------------------------------------------------

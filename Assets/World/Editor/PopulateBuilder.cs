@@ -320,12 +320,20 @@ namespace Subject22.World
             var toDock = trigger.position - new Vector3(landing.x, trigger.position.y, landing.z);
             toDock.y = 0f; toDock.Normalize();
             inst.transform.rotation = Quaternion.LookRotation(toDock, Vector3.up) * faceZ;
-            var b = PrefabDressing.Bounds(inst);
-            inst.transform.localScale *= 4.8f / Mathf.Max(b.size.x, b.size.z);   // mutated: ~5 m long
-            b = PrefabDressing.Bounds(inst);
+            // Measured from the mesh itself: a skinned mesh's renderer bounds are a loose box.
+            var b = PrefabDressing.MeshBounds(inst);
+            inst.transform.localScale *= 6f / Mathf.Max(b.size.x, b.size.z);   // mutated: 6 m long (B19)
+            b = PrefabDressing.MeshBounds(inst);
             var pos = trigger.position - toDock * 4f;
             float waterY = WorldLayout.GreatLakeWaterY;
-            inst.transform.position += new Vector3(pos.x - b.center.x, waterY + 0.3f - b.max.y, pos.z - b.center.z);
+            // A5 / B14: lurking, so only the eyes break the surface; the back stays awash. Whichever is higher, the
+            // eyes or the top of the head and back, sits 0.12 m above the water.
+            float lift = waterY + 0.12f - b.max.y;   // b holds every part, the eyes included
+            inst.transform.position += new Vector3(pos.x - b.center.x, lift, pos.z - b.center.z);
+            // No colliders: it swims through the boat's path and must not stop it (no combat yet).
+            foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            var ambush = inst.AddComponent<CrocodileAmbush>();
+            ambush.Configure(waterY, inst.transform.position.y, 180f);
             b = PrefabDressing.Bounds(inst);
             CreatureLook.AttachFx(inst.transform, Mathf.Max(b.size.x, b.size.z) * 0.7f, waterY);
         }

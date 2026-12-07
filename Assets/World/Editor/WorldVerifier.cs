@@ -49,6 +49,7 @@ namespace Subject22.World
             CheckDescent(r);
             CheckActGates(r);
             CheckBoat(r);
+            CheckHandLights(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -368,6 +369,29 @@ namespace Subject22.World
             r.Check(GameObject.Find("Shortcut_RubbleBlocker_ActIII") == null, "old Act III rubble blocker still in the scene");
             var flood = GameObject.Find("Water_Bodies")?.transform.Find("FloodWater_Cave_ActV");
             r.Check(flood != null && !flood.gameObject.activeSelf, "Act V cave flood plane missing or already enabled");
+            // S5: the flood is swimmable cave water switched on by CaveFlood in Act V, and the underwater stretch
+            // (where the ceiling is under the water) can be swum on one breath.
+            if (flood != null)
+            {
+                var fw = flood.GetComponent<WaterVolume>();
+                r.Check(fw != null && fw.underground && Mathf.Abs(fw.surfaceY - WorldLayout.CaveFloodY) < 0.01f,
+                    "the Act V flood isn't swimmable underground water at the flood line (run step 8)");
+                var sw = Object.FindObjectsByType<CaveFlood>(FindObjectsInactive.Include);
+                r.Check(sw.Length == 1 && sw[0].Water == flood.gameObject && sw[0].Act == 5, "no CaveFlood switch for the Act V flood (run step 8)");
+                var s = WorldLayout.CaveShortcut;
+                float under = 0f, longest = 0f, deepest = float.MaxValue;
+                for (int i = 0; i + 1 < s.Length; i++)
+                    for (float t = 0f; t < 1f; t += 0.05f)
+                    {
+                        float seg = Vector3.Distance(s[i].p, s[i + 1].p) * 0.05f;
+                        float ceiling = Mathf.Lerp(s[i].CeilingY, s[i + 1].CeilingY, t);
+                        deepest = Mathf.Min(deepest, Mathf.Lerp(s[i].p.y, s[i + 1].p.y, t));
+                        if (ceiling < WorldLayout.CaveFloodY - 0.2f) { under += seg; longest = Mathf.Max(longest, under); }
+                        else under = 0f;
+                    }
+                r.Check(deepest < WorldLayout.CaveFloodY - 1.5f, "the flood doesn't make the shortcut dip a swim");
+                // Diving at 2.4 m/s with 25 s of breath; leave half of it spare.
+                r.Check(longest / 2.4f < 12.5f, $"the flooded shortcut has {longest:0} m under the ceiling: too long for one breath");            }
             var stones = GameObject.Find("RadPond_SteppingStones");
             r.Check(stones != null && stones.transform.childCount >= 6, "radioactive pond stepping stones missing");
         }
@@ -573,8 +597,15 @@ namespace Subject22.World
             r.Check(croc != null, "Act IV crocodile missing at the boat-break point (run step 6)");
             if (croc != null)
             {
-                var cb = PrefabDressing.Bounds(croc);
-                r.Check(cb.max.y > WorldLayout.GreatLakeWaterY && cb.min.y < WorldLayout.GreatLakeWaterY, "crocodile isn't lurking at the lake surface");
+                // A5 / B14: only the eyes and back ridge above the water (the mutation FX particles don't count).
+                var cb = PrefabDressing.MeshBounds(croc);   // the real mesh: skinned renderer bounds are loose
+                float wy = WorldLayout.GreatLakeWaterY;
+                r.Check(cb.max.y > wy + 0.03f && cb.max.y < wy + 0.45f && cb.min.y < wy - 0.3f,
+                    $"crocodile isn't lurking eyes-up at the lake surface (top {cb.max.y - wy:+0.00;-0.00} m from the water)");
+                r.Check(Mathf.Max(cb.size.x, cb.size.z) > 5.5f, $"crocodile is {Mathf.Max(cb.size.x, cb.size.z):0.0} m long (6 m wanted, B19)");
+                r.Check(croc.GetComponent<CrocodileAmbush>() != null, "crocodile has no CrocodileAmbush (run step 6)");
+                r.Check(croc.GetComponentsInChildren<Collider>().Length == 0, "crocodile has colliders that would stop the boat");
+                r.Check(WaterVolume.TryGetSurface(new Vector3(croc.transform.position.x, wy - 1f, croc.transform.position.z), out _), "crocodile lurks outside the swimmable lake");
             }
             // No imported model may bring its own scene lights (one downloaded model had two 100000-lux suns).
             int dirLights = 0;
@@ -726,6 +757,55 @@ namespace Subject22.World
             // From the break the player swims (2.4 m/s, 30 s limit) to the landing.
             r.Check(boat.BreakDistance / 2.4f < 25f, $"the swim from the break to the landing is {boat.BreakDistance:0} m, too far for the 30 s swim limit");
             r.Check(RayDown(boat.Landing, waterY + 20f, out var lh, 40f) && lh.point.y > waterY - 0.2f, "the mountain boat landing isn't dry ground");
+        }
+
+        /// <summary>
+        /// P5 / B3: the player carries a HandLight, and the lantern, firetorch and lighter can be picked up where the
+        /// story needs them, resting on something solid. B12: both bunker shafts have a lit lamp under the hatch.
+        /// </summary>
+        private static void CheckHandLights(Report r)
+        {
+            var hand = Object.FindAnyObjectByType<Subject22.Player.HandLight>(FindObjectsInactive.Include);
+            r.Check(hand != null, "the player has no HandLight (run step 8)");
+            if (hand != null)
+            {
+                var so = new UnityEditor.SerializedObject(hand);
+                foreach (var f in new[] { "lantern", "firetorch", "lighter" })
+                    r.Check(so.FindProperty(f).objectReferenceValue != null, $"HandLight has no {f} item (is Data/Items/Lantern.asset imported?)");
+            }
+            foreach (var (marker, item) in new[] { ("Pickup_Lantern", "lantern"), ("Pickup_Firetorch", "firetorch"), ("Marker_SurvivorCorpse_Lighter", "lighter") })
+            {
+                var go = GameObject.Find(marker);
+                var p = go != null ? go.GetComponent<Subject22.Items.Pickup>() : null;
+                bool gives = false;
+                if (p != null) foreach (var a in p.Items) if (a.item != null && a.item.Id == item) gives = true;
+                r.Check(gives, $"no {item} pickup at {marker} (run step 8)");
+                if (!gives) continue;
+                var model = go.transform.Find("PickupModel");
+                var mb = model != null ? PrefabDressing.Bounds(model.gameObject) : new Bounds(go.transform.position, Vector3.zero);
+                float floor = float.NegativeInfinity;   // the first surface under it that isn't its own collider
+                foreach (var h in Physics.RaycastAll(mb.center + Vector3.up * 0.3f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+                    if (!h.collider.transform.IsChildOf(go.transform)) floor = Mathf.Max(floor, h.point.y);
+                bool rests = Mathf.Abs(floor - mb.min.y) < 0.25f;
+                r.Check(rests, $"the {item} at {marker} isn't resting on anything");
+                r.Check(!WaterVolume.TryGetSurface(mb.center, out _), $"the {item} at {marker} is in the water");
+            }
+            var dies = GameObject.Find("Marker_TorchDies_BearRoar");
+            r.Check(dies != null && dies.GetComponent<Subject22.Story.StoryTrigger>() != null, "no torch-dies trigger in the cave (run step 8)");
+
+            foreach (var bunker in new[] { "Zone01_StartingBunker", "Zone06_ChurchBunker_Campsite3" })
+            {
+                var root = GameObject.Find(bunker);
+                var lamp = root != null ? FindDeep(root.transform, "Shaft_Lamp") : null;
+                var light = lamp != null ? lamp.GetComponentInChildren<Light>() : null;
+                r.Check(light != null && light.enabled && light.range > 3f, $"{bunker}: no lit lamp in the hatch shaft (B12, run step 8)");
+            }
+        }
+
+        static Transform FindDeep(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
         }
 
         private static void CheckActGates(Report r)

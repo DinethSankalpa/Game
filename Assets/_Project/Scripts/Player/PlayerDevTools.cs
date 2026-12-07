@@ -61,6 +61,11 @@ namespace Subject22.Player
                 Story.ActGate.Enforced = !Story.ActGate.Enforced;
                 UI.ScreenUI.Hint(Story.ActGate.Enforced ? "Act gates on" : "Act gates off: every place is open", 2.5f);
             }
+            if (kb[Key.K].wasPressedThisFrame)
+            {
+                World.CaveFlood.DevFlood = !World.CaveFlood.DevFlood;
+                UI.ScreenUI.Hint(World.CaveFlood.DevFlood ? "Cave flooded (Act V)" : "Cave flood off (back to its act)", 2.5f);
+            }
 
             // F2-F12 for the first 11 destinations, Shift + F2-F12 for the next 11.
             int page = kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed ? TeleportKeys.Length : 0;
@@ -120,10 +125,11 @@ namespace Subject22.Player
                 "E interact (hold E for some things)    Esc free the mouse, click to look again",
                 "W + Space at a crate, car or low wall: vault over or climb onto it",
                 "Jump at a stone ledge on the mountain to grab it, then Space to climb ledge to ledge",
-                "Walk into a ladder holding W    Deep water: you swim (30 s before you tire)",
+                "Walk into a ladder holding W    Deep water: you swim (30 s before you tire), C dives, Space rises (25 s of breath)",
                 "Hold E at a rope anchor (needs the grappling hook): S rope down, W climb, C let go",
                 "V fly mode (Space up, C down, Shift fast)    G ghost fly: through walls, for testing",
                 "O opens / closes every act gate (the invisible walls that keep you out of later acts' places; also lets you take the Act IV boat early)",
+                "K floods the cave shortcut now (Act V)",
                 "",
                 "TELEPORTS"
             };

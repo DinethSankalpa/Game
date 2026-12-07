@@ -47,7 +47,7 @@ Without the pack, the grey boxes stay and the build still works.
 | Cave entrance mouth | (-55, 11, 70) | III |
 | Cave exit mouth + bear ledge | (-5, 11, 127) | III |
 | Rock shelter campsite #2 (just outside the exit) | (0.5, 11, 123.5) | IV–V |
-| Great Lake (water y 8, ~100 m across) + dock/boat (`Boat_ActIV`, rowable, breaks 31 m from the landing) | (50, 8, 108) | IV–V |
+| Great Lake (water y 7, ~100 m across) + dock/boat (`Boat_ActIV`, rowable, breaks 31 m from the landing) | (50, 8, 108) | IV–V |
 | Mountain summit plateau (r 28 m), in its moat | (175, 120, 95) | IV–VI |
 | Boat landing on the mountain (foot of road A) | (~88, 9, ~70) | IV |
 | Church (door faces west), graveyard | (167, 120, 92), (172, 120, 111) | IV–V |
@@ -60,7 +60,7 @@ Without the pack, the grey boxes stay and the build still works.
 The island has a broken, irregular rim with a generated rock underside that hangs down into the clouds (y -90).
 ## The mountain: only by boat, one route up
 
-The massif stands in a **moat** that opens into the Great Lake (one water surface, y 8), so there is no walkable way onto it:
+The massif stands in a **moat** that opens into the Great Lake (one water surface, y 7), so there is no walkable way onto it:
 the boat (Act IV) lands at `BoatLanding_MountainShore`. Every side is sheer cliff except the stepped **west face**:
 
 ```

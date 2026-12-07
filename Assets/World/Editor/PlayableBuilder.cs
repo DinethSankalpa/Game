@@ -42,11 +42,13 @@ namespace Subject22.World
             AddLadderAndHatch(report, "Zone01_StartingBunker", "Bunker_Ladder", "Bunker_LadderShaft");
             AddLadderAndHatch(report, "Zone06_ChurchBunker_Campsite3", "Ladder", "Zone06_ChurchBunker_Campsite3");
             AddPickups(report);
+            AddLightPickups(report);
             AddLootCrates(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
             AddActGates(report);
             AddBoat(report);
+            AddCaveFlood(report);
             FixParticleVelocityModes(report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
@@ -112,6 +114,7 @@ namespace Subject22.World
             player.AddComponent<PickupFeedUI>();
             player.AddComponent<PlayerDebugHUD>();
             player.AddComponent<PlayerTraversal>();
+            player.AddComponent<HandLight>().Configure(Item("ElectricTorch"), Item("Lantern"), Item("Firetorch"), Item("Lighter"));
             player.AddComponent<PlayerDevTools>();
             player.AddComponent<Survivor>();   // the team's health system (radiation zones and falls hurt through it)
 
@@ -129,6 +132,14 @@ namespace Subject22.World
                 if (!r.name.StartsWith("Water_") || r.GetComponentInParent<FirstPersonController>() != null) continue;
                 var mf = r.GetComponent<MeshFilter>();
                 if (mf == null || mf.sharedMesh == null) continue;
+                // B20: the Great Lake (with the moat and lower lake) sits at WorldLayout.GreatLakeWaterY. Older scenes have
+                // the mesh built at 8 m, some moved down by hand: move the object so the surface is at the layout height.
+                if (r.name == "Water_GreatLake" && Mathf.Abs(r.bounds.max.y - WorldLayout.GreatLakeWaterY) > 0.01f)
+                {
+                    float shift = WorldLayout.GreatLakeWaterY - r.bounds.max.y;
+                    r.transform.position += Vector3.up * shift;
+                    report.Add($"lake moved {shift:+0.0;-0.0} m to y {WorldLayout.GreatLakeWaterY}");
+                }
                 var w = GetOrAdd<WaterVolume>(r.gameObject);
                 w.surfaceY = r.bounds.max.y;
                 w.footprintFromMesh = mf.sharedMesh.vertexCount > 200 && mf.sharedMesh.isReadable;
@@ -195,7 +206,39 @@ namespace Subject22.World
             so.ApplyModifiedPropertiesWithoutUndo();
             var wallT = FindUnder(root, "Shaft_W");
             AddHatchCollar(root, lidB, top - 0.05f, wallT);
+            AddShaftLamp(root, lidB, top, facing);
             report.Add($"{rootName}: ladder {bottom:0.0}-{top:0.0} m facing {facing}, hatch opens");
+        }
+
+        /// <summary>
+        /// B12: an open hatch showed only black (an unlit shaft against dark walls). A caged bulb on the shaft wall
+        /// opposite the ladder, 1 m under the hatch, so the opening reads from above and the ladder can be seen.
+        /// </summary>
+        static void AddShaftLamp(Transform root, Bounds lid, float top, Vector3 facing)
+        {
+            var old = FindUnder(root, "Shaft_Lamp");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var lamp = new GameObject("Shaft_Lamp").transform;
+            lamp.SetParent(root, true);
+            lamp.position = new Vector3(lid.center.x, top - 1f, lid.center.z) - facing * 0.9f;
+            lamp.rotation = Quaternion.LookRotation(facing);
+            var glow = WorldAssets.Get("M_ShaftBulb", new Color(1f, 0.85f, 0.55f), 0.6f);
+            glow.EnableKeyword("_EMISSION");
+            glow.SetColor("_EmissionColor", new Color(2.2f, 1.6f, 0.8f));
+            EditorUtility.SetDirty(glow);
+            var metal = WorldAssets.Get("M_MetalDark", new Color(0.18f, 0.18f, 0.18f), 0.4f, 0.7f);
+            Part(lamp, PrimitiveType.Cube, new Vector3(0f, 0f, -0.04f), new Vector3(0.14f, 0.14f, 0.04f), metal);   // wall plate
+            Part(lamp, PrimitiveType.Sphere, new Vector3(0f, 0f, 0.06f), new Vector3(0.09f, 0.09f, 0.09f), glow);
+            Part(lamp, PrimitiveType.Cube, new Vector3(0f, 0f, 0.06f), new Vector3(0.13f, 0.012f, 0.13f), metal);  // cage bar
+            var lightGo = new GameObject("Shaft_Lamp_Light");
+            lightGo.transform.SetParent(lamp, false);
+            lightGo.transform.localPosition = new Vector3(0f, 0f, 0.25f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.82f, 0.55f);
+            light.range = 7f;
+            light.intensity = 2.5f;
+            light.shadows = LightShadows.None;
         }
 
         /// <summary>
@@ -269,6 +312,110 @@ namespace Subject22.World
                 n++;
             }
             report.Add($"{n} story pickups" + (missing.Count > 0 ? " (missing: " + string.Join(", ", missing) + ")" : ""));
+        }
+
+        // ------------------------------------------------------------------ hand lights (TODO P5, B3)
+
+        enum LightModel { Lantern, Firetorch, Lighter }
+
+        /// <summary>
+        /// The lights the player carries (HandLight, F): the lantern on the dock (Act IV), the firetorch at the woods
+        /// camp (Act II, for the Act III cave) and the lighter on the cave's survivor corpse. A trigger at the cave's
+        /// "torch dies" spot burns the firetorch out. Small grey-box models until real ones are downloaded.
+        /// </summary>
+        static void AddLightPickups(List<string> report)
+        {
+            var made = new List<string>();
+
+            var lantern = Find("Pickup_Lantern");
+            var deck = Find("Dock_Deck");
+            if (lantern != null && deck != null)
+            {
+                // The step 3 marker hangs over the water where the old stand-in boat was: put it on the deck's end.
+                var db = deck.GetComponent<Collider>().bounds;
+                lantern.position = new Vector3(db.max.x - 1.2f, db.max.y + 0.3f, db.center.z - 0.6f);
+            }
+            if (LightPickup(lantern, LightModel.Lantern, "Lantern", "Take the lantern")) made.Add("lantern (dock)");
+
+            var camp = Find("Camp_ActII");
+            if (camp != null)
+            {
+                var torch = FindUnder(camp, "Pickup_Firetorch");
+                if (torch == null) { torch = new GameObject("Pickup_Firetorch").transform; torch.SetParent(camp, false); }
+                torch.position = Ground(camp.position + new Vector3(2.2f, 0f, -1.4f), 3f, 8f) + Vector3.up * 0.3f;
+                if (LightPickup(torch, LightModel.Firetorch, "Firetorch", "Take the torch")) made.Add("firetorch (camp)");
+            }
+
+            if (LightPickup(Find("Marker_SurvivorCorpse_Lighter"), LightModel.Lighter, "Lighter", "Take the lighter")) made.Add("lighter (cave corpse)");
+
+            var dies = Find("Marker_TorchDies_BearRoar");
+            if (dies != null)
+            {
+                var box = GetOrAdd<BoxCollider>(dies.gameObject);
+                box.isTrigger = true;
+                box.size = new Vector3(5f, 3.5f, 5f);
+                var t = GetOrAdd<Subject22.Story.StoryTrigger>(dies.gameObject);
+                var so = new SerializedObject(t);
+                so.FindProperty("setsFlag").stringValue = "act3_torch_died";
+                so.FindProperty("skipIfFlag").stringValue = "act3_torch_died";
+                var say = so.FindProperty("sayLines");
+                say.arraySize = 2;
+                say.GetArrayElementAtIndex(0).stringValue = "The torch... it's burning out.";
+                say.GetArrayElementAtIndex(1).stringValue = "What was that? Something big, up ahead.";
+                so.ApplyModifiedPropertiesWithoutUndo();
+                made.Add("torch-dies trigger");
+            }
+            report.Add("hand lights: " + string.Join(", ", made));
+        }
+
+        static bool LightPickup(Transform marker, LightModel kind, string item, string prompt)
+        {
+            if (marker == null || Item(item) == null) return false;
+            foreach (var n in new[] { "Placeholder", "PickupModel", "PickupCollider" })
+            {
+                var old = marker.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            var model = new GameObject("PickupModel").transform;
+            model.SetParent(marker, false);
+            Vector3 ground = Ground(marker.position, 1f, 4f);
+            model.SetPositionAndRotation(ground, Quaternion.Euler(0f, marker.name.Length * 41f % 360f, 0f));
+            var wood = WorldAssets.Get("M_Rope", new Color(0.46f, 0.37f, 0.24f), 0.05f);
+            var metal = WorldAssets.Get("M_MetalDark", new Color(0.18f, 0.18f, 0.18f), 0.4f, 0.7f);
+            switch (kind)
+            {
+                case LightModel.Lantern:
+                    var glass = WorldAssets.Get("M_LanternGlass", new Color(0.95f, 0.85f, 0.6f), 0.8f);
+                    Part(model, PrimitiveType.Cube, new Vector3(0f, 0.03f, 0f), new Vector3(0.2f, 0.06f, 0.2f), metal);
+                    Part(model, PrimitiveType.Cube, new Vector3(0f, 0.17f, 0f), new Vector3(0.15f, 0.22f, 0.15f), glass);
+                    Part(model, PrimitiveType.Cube, new Vector3(0f, 0.31f, 0f), new Vector3(0.18f, 0.05f, 0.18f), metal);
+                    Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.38f, 0f), new Vector3(0.02f, 0.05f, 0.02f), metal);
+                    break;
+                case LightModel.Firetorch:
+                    var cloth = WorldAssets.Get("M_TorchHead", new Color(0.12f, 0.1f, 0.08f), 0.05f);
+                    Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.035f, 0f), new Vector3(0.05f, 0.3f, 0.05f), wood).localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    Part(model, PrimitiveType.Cylinder, new Vector3(0.3f, 0.05f, 0f), new Vector3(0.09f, 0.08f, 0.09f), cloth).localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    break;
+                case LightModel.Lighter:
+                    var red = WorldAssets.Get("M_LighterRed", new Color(0.55f, 0.08f, 0.06f), 0.6f);
+                    Part(model, PrimitiveType.Cube, new Vector3(0f, 0.0075f, 0f), new Vector3(0.035f, 0.015f, 0.06f), red);
+                    Part(model, PrimitiveType.Cube, new Vector3(0f, 0.0075f, 0.035f), new Vector3(0.033f, 0.013f, 0.012f), metal);
+                    break;
+            }
+            ColliderTarget(marker, Placeholder.Tool);
+            MakePickup(marker.gameObject, new[] { (item, 1) }, prompt, 0f);
+            return true;
+        }
+
+        static Transform Part(Transform parent, PrimitiveType type, Vector3 local, Vector3 scale, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = local;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go.transform;
         }
 
         /// <summary>Downloaded models for story pickups: model path, longest side in metres, material.</summary>
@@ -510,6 +657,32 @@ namespace Subject22.World
         /// - the island 1 end of the bridge, until Act VII (island 2).
         /// The mountain itself needs the boat anyway (moat, swim limit); road A is the backstop.
         /// </summary>
+        // ------------------------------------------------------------------ Act V cave flood (TODO S5)
+
+        public const string CaveFloodName = "CaveFlood_ActV";
+
+        /// <summary>
+        /// Makes FloodWater_Cave_ActV (step 1, switched off) swimmable cave water, and adds the CaveFlood switch that
+        /// turns it on in Act V. The water stays off in the saved scene.
+        /// </summary>
+        static void AddCaveFlood(List<string> report)
+        {
+            var old = Find(CaveFloodName);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var bodies = Find("Water_Bodies");
+            var flood = bodies != null ? bodies.Find("FloodWater_Cave_ActV") : null;
+            if (flood == null) { report.Add("cave flood: FloodWater_Cave_ActV missing (run step 1)"); return; }
+            flood.gameObject.SetActive(false);
+            var w = GetOrAdd<WaterVolume>(flood.gameObject);
+            w.surfaceY = WorldLayout.CaveFloodY;
+            w.footprintFromMesh = false;   // the ellipse inside the box: the shortcut's dip, not chamber A or B
+            w.underground = true;
+            EditorUtility.SetDirty(w);
+            var go = new GameObject(CaveFloodName);
+            go.AddComponent<CaveFlood>().Configure(flood.gameObject, 5);
+            report.Add($"cave flood at y {WorldLayout.CaveFloodY} (on in Act V)");
+        }
+
         // ------------------------------------------------------------------ boat (TODO P3)
 
         public const string BoatName = "Boat_ActIV";
@@ -533,8 +706,8 @@ namespace Subject22.World
             }
             if (model == null) model = Find("Model_Boat");
             if (model == null) { report.Add("boat: Model_Boat missing (run step 3)"); return; }
-            // The lake's real surface, not WorldLayout.GreatLakeWaterY: the scene's lake sits 1 m lower (B20), and
-            // rowing checks the water ahead against the swimmable water, so the two must agree.
+            // The lake's real surface (AddWater puts it at WorldLayout.GreatLakeWaterY): rowing checks the water ahead
+            // against the swimmable water, so the two must agree.
             var lake = Find("Water_GreatLake")?.GetComponent<WaterVolume>();
             float waterY = lake != null ? lake.surfaceY : WorldLayout.GreatLakeWaterY;
             var landingT = Find("BoatLanding_MountainShore");
@@ -810,6 +983,10 @@ namespace Subject22.World
             var lhRope = Find("Grapple_Anchor_Top")?.GetComponent<GrappleRope>();
             if (lhRope != null)
                 Add("Island 2: lighthouse rope", lhRope.Bottom + lhRope.Outward * 1.5f, Quaternion.LookRotation(-lhRope.Outward).eulerAngles.y);
+            // Act V: chamber B, facing the shortcut (K floods it).
+            var sc = WorldLayout.CaveShortcut;
+            var toShortcut = sc[sc.Length - 2].p - sc[sc.Length - 1].p; toShortcut.y = 0f;
+            Add("Cave chamber B: Act V flooded shortcut (K floods)", Ground(sc[sc.Length - 1].p, 1f, 3f), Quaternion.LookRotation(toShortcut).eulerAngles.y);
 
             var so = new SerializedObject(tools);
             var prop = so.FindProperty("destinations");
