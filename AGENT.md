@@ -21,6 +21,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | WASD, mouse | Move, look. **Esc** frees the mouse; click to look again. |
 | Shift / Space / C | Sprint / jump / crouch (sprint and jump use stamina) |
 | E (or hold E) | Use, open, pick up, search (crates take a 1.2 s hold) |
+| W + Space | A forward leap (about 4 m) for gaps and stepping stones. |
 | W + Space at an obstacle | Vault over low, thin things (up to 1.35 m); climb onto anything up to 2.1 m. Terrain is never mantled, so routes stay honest. |
 | Space at a stone ledge | Grab a `ClimbLedge_*`. While hanging: Space climbs up, A/D + Space jumps sideways, S + Space drops down, A/D shimmies, C lets go. Space on the top ledge climbs over the rim. |
 | W into a ladder | Climb with W/S, Space jumps off. Both bunker shafts have one; open the hatch with E first. |
@@ -138,7 +139,7 @@ Static models at their spawn markers; there's no AI yet. All share the mutated l
    - the **boat**: row it, the lantern, `Trigger_BoatBreak_9sFromEastShore` and the crocodile ambush
    - climbing and hanging animations, and footstep audio
    - health and fall damage
-2. **Story and act flow:** an act state machine driven by the `ZoneMarker` objects. Each one carries its act and notes; markers are named `Pickup_*`, `Spawn_*`, `Trigger_*`, `Interact_*` and `FastTravel_*`. Covers the hatch, ladder, radio, rat scare, cable puzzle, burial, fast travel, and the Act V flood (`FloodWater_Cave_ActV` on, `Shortcut_RubbleBlocker_ActIII` off).
+2. **Story and act flow:** an act state machine driven by the `ZoneMarker` objects. Each one carries its act and notes; markers are named `Pickup_*`, `Spawn_*`, `Trigger_*`, `Interact_*` and `FastTravel_*`. Covers the hatch, ladder, radio, rat scare, cable puzzle, burial, fast travel, and the Act V flood (`FloodWater_Cave_ActV` on; the shortcut is already closed off in Act III by its high lip, `Shortcut_HighLip`).
 3. **Creature AI and animation:**
    - The bear, wolf and alligator are skinned or static meshes with no animation clips. Get animated versions, or use Mixamo or a generic quadruped rig.
    - Combat stats are in the GDD: white wolf 200 HP, alpha wolf 1000 HP, bear boss, and so on.

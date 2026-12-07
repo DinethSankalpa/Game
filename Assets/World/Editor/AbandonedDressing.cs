@@ -302,15 +302,12 @@ namespace Subject22.World
                 }
             }
 
-            // Drifting leaves in the town and housing streets; dust inside a few buildings.
-            var leaves = AssetDatabase.LoadAssetAtPath<GameObject>(FgRoot + "/Prefabs/Atmospherics/ATM_Leaves_A.prefab");
-            if (leaves != null)
-                foreach (var c in new[] { WorldLayout.TownCenter, WorldLayout.HousingAreaCenter, WorldLayout.CampCenter })
-                {
-                    var l = (GameObject)PrefabUtility.InstantiatePrefab(leaves, group);
-                    l.transform.position = new Vector3(c.x, c.y + 1.5f, c.z);
-                }
+            // No drifting leaves: Flooded Grounds' leaf particles use an opaque material after the URP
+            // upgrade, so every leaf drew as a grey square. Dust inside a few buildings, with a proper
+            // soft particle material (the pack's one has the same problem).
             var dust = AssetDatabase.LoadAssetAtPath<GameObject>(FgRoot + "/Prefabs/Atmospherics/ATM_InteriorDust.prefab");
+            var dustTex = AssetDatabase.LoadAssetAtPath<Texture2D>(FgRoot + "/Content/Textures/ATM_DustPartice1_AS.tif");
+            var dustMat = dustTex != null ? CreatureLook.ParticleMaterial("M_FX_InteriorDust", dustTex, false) : null;
             if (dust != null)
                 for (int i = 0; i < buildings.Count; i += 2)
                 {
@@ -319,6 +316,8 @@ namespace Subject22.World
                     if (floors.Count == 0) continue;
                     var d = (GameObject)PrefabUtility.InstantiatePrefab(dust, buildings[i].parent.Find("Populate_Rubble") ?? group);
                     d.transform.position = new Vector3(b.center.x, floors[0] + 1.4f, b.center.z);
+                    if (dustMat != null)
+                        foreach (var pr in d.GetComponentsInChildren<ParticleSystemRenderer>()) pr.sharedMaterial = dustMat;
                 }
         }
 

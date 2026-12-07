@@ -235,7 +235,7 @@ namespace Subject22.World
             l.type = LightType.Point; l.color = MutationPink; l.range = 2.2f * size; l.intensity = 0.6f; l.shadows = LightShadows.None;
         }
 
-        private static ParticleSystem NewSystem(Transform parent, string name, Vector3 localPos)
+        public static ParticleSystem NewSystem(Transform parent, string name, Vector3 localPos)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -245,7 +245,7 @@ namespace Subject22.World
             return ps;
         }
 
-        private static ParticleSystem.MinMaxGradient Fade(float inT, float outT)
+        public static ParticleSystem.MinMaxGradient Fade(float inT, float outT)
         {
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },

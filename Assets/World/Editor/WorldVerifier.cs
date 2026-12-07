@@ -46,6 +46,7 @@ namespace Subject22.World
             CheckDressing(r);
             CheckPopulation(r);
             CheckPlayable(r);
+            CheckAssetPass(r);
 
             var sb = new StringBuilder();
             sb.AppendLine($"Passed {r.Passed}, failed {r.Fails.Count}, warnings {r.Warns.Count}");
@@ -298,8 +299,31 @@ namespace Subject22.World
                     minSep = Mathf.Min(minSep, Vector2.Distance(new Vector2(M[i].p.x, M[i].p.z), new Vector2(S[j].p.x, S[j].p.z)));
             r.Check(minSep > 8f, $"main route and shortcut only {minSep:F1} m apart (tunnels overlap)");
 
-            var blocker = GameObject.Find("Shortcut_RubbleBlocker_ActIII");
-            r.Check(blocker != null && blocker.activeSelf, "Act III shortcut rubble blocker missing/disabled");
+            // The shortcut can't be entered from chamber A (Act III): a rock lip at least 2.5 m high
+            // (jump 1.1 m, mantle 2.1 m) between the chamber floor and the shelf. From the shelf the player
+            // can still drop back into chamber A (Act V).
+            var lip = GameObject.Find("Cave_ShortcutLip");
+            r.Check(lip != null, "shortcut high lip missing (run step 2)");
+            if (lip != null)
+            {
+                var lb = lip.GetComponent<Collider>().bounds;
+                var sdir = WorldLayout.CaveShortcut[1].p - WorldLayout.CaveShortcut[0].p; sdir.y = 0f; sdir.Normalize();
+                // Stand on the real floor just in front of the lip face (the tunnel floor rises a little there).
+                var stand = WorldLayout.CaveShortcut[0].p + sdir * 0.5f;
+                if (RayDown(stand, stand.y + 2f, out var sf, 4f)) stand = sf.point;
+                float face = lb.max.y - stand.y;
+                r.Check(face >= 2.5f, $"shortcut lip face only {face:F1} m high from the floor in front (mantle reaches 2.1 m; needs 2.5+)");
+                // Facing the shortcut: a wall at knee, chest and full reach height.
+                foreach (float hh in new[] { 0.5f, 1.4f, 2.3f })
+                {
+                    bool wall = Physics.Raycast(stand + Vector3.up * hh, sdir, out var wh, 3f, ~0, QueryTriggerInteraction.Ignore);
+                    r.Check(wall && wh.normal.y < 0.5f, $"shortcut can be walked or climbed into from chamber A (nothing blocks at {hh} m)");
+                }
+                // The shelf behind the lip has floor (the Act V way back).
+                var shelf = WorldLayout.CaveShortcut[1].p;
+                r.Check(RayDown(shelf, shelf.y + 1.2f, out var sh, 2.5f) && Mathf.Abs(sh.point.y - shelf.y) < 0.8f, "no floor on the shortcut shelf");
+            }
+            r.Check(GameObject.Find("Shortcut_RubbleBlocker_ActIII") == null, "old Act III rubble blocker still in the scene");
             var flood = GameObject.Find("Water_Bodies")?.transform.Find("FloodWater_Cave_ActV");
             r.Check(flood != null && !flood.gameObject.activeSelf, "Act V cave flood plane missing or already enabled");
             var stones = GameObject.Find("RadPond_SteppingStones");
@@ -587,6 +611,48 @@ namespace Subject22.World
             int ledges = 0;
             foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
             r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
+        }
+
+        // 7 Dec asset pass: radioactive ponds, no grey leaf squares, bunker walls, port, crowbar.
+        private static void CheckAssetPass(Report r)
+        {
+            r.Check(GameObject.Find("RadPond_Main/RadiationFX") != null, "radioactive pond has no effects (run step 6)");
+            int zones = Object.FindObjectsByType<RadiationZone>(FindObjectsSortMode.None).Length;
+            r.Check(zones >= 3, $"only {zones} radioactive ponds/pools (expected the main pond + extra pools)");
+            var stones = GameObject.Find("RadPond_SteppingStones");
+            if (stones != null)
+                foreach (Transform st in stones.transform)
+                {
+                    var c = st.GetComponent<Collider>();
+                    if (c == null) continue;
+                    r.Check(c.bounds.max.y >= WorldLayout.RadPondWaterY + 0.25f, $"{st.name} is only {c.bounds.max.y - WorldLayout.RadPondWaterY:F2} m out of the radioactive water");
+                }
+            int leaves = 0;
+            foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) if (ps.name.StartsWith("ATM_Leaves")) leaves++;
+            r.Check(leaves == 0, $"{leaves} falling-leaf systems in the scene (they render as grey squares)");
+
+            // Summit bunker: walls on both sides at the foot of the ladder.
+            var lad = GameObject.Find("Zone06_ChurchBunker_Campsite3/Ladder_ClimbVolume");
+            if (lad != null)
+            {
+                var foot = new Vector3(lad.transform.position.x, lad.GetComponent<Collider>().bounds.min.y + 1.2f, lad.transform.position.z);
+                foreach (var dir in new[] { Vector3.forward, Vector3.back })
+                    r.Check(Physics.Raycast(foot, dir, 2.5f, ~0, QueryTriggerInteraction.Ignore), $"summit bunker: open to the void at the foot of the ladder ({dir})");
+            }
+
+            var port = GameObject.Find("Zone08_AbandonedPort");
+            if (port != null)
+            {
+                int containers = 0, warehouses = 0;
+                foreach (Transform t in port.GetComponentsInChildren<Transform>())
+                {
+                    if (t.name.StartsWith("ShippingContainer_") && !t.name.EndsWith("_Top")) containers++;
+                    if (t.name.StartsWith("Model_PortWarehouse_")) warehouses++;
+                }
+                r.Check(containers >= 10, $"only {containers} container spots at the port");
+                r.Check(warehouses >= 2, $"only {warehouses} warehouses at the port");
+            }
+            r.Check(GameObject.Find("Pickup_Crowbar_T1/PickupModel") != null, "crowbar model not placed at Pickup_Crowbar_T1 (run step 6)");
         }
 
         private static void CheckProps(Report r)

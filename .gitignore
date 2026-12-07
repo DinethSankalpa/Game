@@ -134,6 +134,8 @@ InitTestScene*.unity*
 /[Aa]ssets/kawetofe_Assets.meta
 /[Aa]ssets/LowpolyStreetPack/
 /[Aa]ssets/LowpolyStreetPack.meta
+/[Aa]ssets/Forst/
+/[Aa]ssets/Forst.meta
 
 # Raw model downloads (the parts we use are extracted into Assets/Characters, Assets/Weapons).
 /3dmodels/
