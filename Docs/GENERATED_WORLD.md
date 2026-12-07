@@ -30,6 +30,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
 | Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
 | O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII), and lets you take the Act IV boat early. Teleports still go anywhere |
+| M | World map: the places you've found, found camps, you and the objective. Wheel zooms, drag pans. Click a green camp, then click it again (or Enter) to fast travel. Fast travel opens at the church bunker (or with O) |
 | F | Switch your light: electric torch, lantern, firetorch (needs the lighter), off |
 | C / Space in deep water | Dive / rise. Under water W swims where you look; 25 s of breath |
 | K | Floods the cave shortcut now (Act V) |

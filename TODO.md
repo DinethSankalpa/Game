@@ -55,7 +55,7 @@ Rules for all tasks:
 | ID | Pri | Task | Done when | Where | Est. | Who |
 |---|---|---|---|---|---|---|
 | U1 | **P0** | **Restyle the player HUD:** health, stamina and breath bars (styled, not debug OnGUI), the interaction prompt, subtitles, the pickup feed. One font and one colour scheme. Replace `PlayerDebugHUD` for players. | A uGUI/UI Toolkit HUD on all screens, looking consistent at 1080p and 1440p. | `Assets/_Project/Scripts/UI` | 5 h | |
-| U2 | **P0** | **Area discovery names**, like *Assassin's Creed Shadows*: entering a new area for the first time fades in a large title (e.g. "The Abandoned Town", "Cavern of Echoes") with a subtitle line, then fades out. Areas use the existing `Zone0x_*` markers and radius. | Each zone shows its name once per save, and the XP for discovering it (U3). | New `AreaDiscovery.cs` + a builder step adding trigger volumes | 3 h | |
+| U2 | **P0** | **Area discovery names**, like *Assassin's Creed Shadows*: entering a new area for the first time fades in a large title (e.g. "The Abandoned Town", "Cavern of Echoes") with a subtitle line, then fades out. Areas use the existing `Zone0x_*` markers and radius. | Each zone shows its name once per save, and the XP for discovering it (U3). | New `AreaDiscovery.cs` + a builder step adding trigger volumes | 3 h | Maneesha ✅ (the XP part waits for U3: hook `AreaDiscovery.Discovered`) |
 | U3 | **P0** | **XP system and indicator:** XP for missions/objectives, finding items, reaching checkpoints, discovering locations and killing animals. Show "+50 XP · Discovered: Woods" as a pop-up, with an XP bar and level. Ties into `Survivor.SetLevel` (levels 1–3 raise max health/stamina). | Each source gives XP. The bar fills and levels up, and the amounts are in one table. | New `Experience.cs`, UI | 4 h | |
 | U4 | P1 | **Morse code UI** for the radio: a panel with the dot/dash input (short and long press), a decoded-letter display, and a code sheet. Solving it sets the radio story flag. | The radio puzzle can be solved with the UI; a wrong code shows feedback. | `Assets/_Project/Scripts/UI`, radio interactable | 4 h | |
 | U5 | **P0** | **Main menu and pause menu:** New game, Continue, Settings (mouse sensitivity, volume, FOV), Quit; Esc pauses. | The build starts at the menu and can be paused and quit. | New `Menu` scene or overlay | 3 h | |
@@ -66,8 +66,8 @@ Rules for all tasks:
 
 | ID | Pri | Task | Done when | Where | Est. | Who |
 |---|---|---|---|---|---|---|
-| M1 | **P0** | **World map screen (M):** a top-down render of the islands (a one-time orthographic capture saved as a texture) with discovered area names, the player arrow and the objective marker. | M opens the map, and it shows only the areas discovered so far (U2). | New `WorldMap.cs`, an editor capture tool | 4 h | |
-| M2 | **P0** | **Fast travel** between the discovered `FastTravel_Campsite*` markers, from the map or at a campfire. Blocked during combat and by act gates. | Travel works between unlocked camps, with a fade. The dev teleports (F2–F12) stay for testing only. | Map UI, `PlayerDevTools` logic | 2.5 h | |
+| M1 | **P0** | **World map screen (M):** a top-down render of the islands (a one-time orthographic capture saved as a texture) with discovered area names, the player arrow and the objective marker. | M opens the map, and it shows only the areas discovered so far (U2). | New `WorldMap.cs`, an editor capture tool | 4 h | Maneesha ✅ (S4 sets the marker with `WorldMap.SetObjective`) |
+| M2 | **P0** | **Fast travel** between the discovered `FastTravel_Campsite*` markers, from the map or at a campfire. Blocked during combat and by act gates. | Travel works between unlocked camps, with a fade. The dev teleports (F2–F12) stay for testing only. | Map UI, `PlayerDevTools` logic | 2.5 h | Maneesha ✅ (from the map; combat blocks it through `FastTravelPoint.ExtraBlock`) |
 
 ## 5. Combat
 

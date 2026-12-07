@@ -51,6 +51,7 @@ namespace Subject22.World
             CheckBoat(r);
             CheckHandLights(r);
             CheckLakeTrinkets(r);
+            CheckMapAndTravel(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -65,6 +66,70 @@ namespace Subject22.World
         // ------------------------------------------------------------------
 
         private static bool Exists(string name) => GameObject.Find(name) != null;
+
+        // U2, M1, M2: named areas cover the places you can stand, campsites are safe to arrive at, the map covers both.
+        private static void CheckMapAndTravel(Report r)
+        {
+            var areas = Object.FindObjectsByType<WorldArea>(FindObjectsSortMode.None);
+            r.Check(areas.Length >= 15, $"{areas.Length} map areas, 18 expected (run step 8)");
+            var ids = new HashSet<string>();
+            foreach (var a in areas)
+            {
+                r.Check(ids.Add(a.Id), $"two map areas share the id '{a.Id}'");
+                r.Check(!string.IsNullOrWhiteSpace(a.Title), $"map area {a.Id} has no title");
+            }
+            WorldArea AreaAt(Vector3 p)
+            {
+                WorldArea best = null;
+                foreach (var a in areas) if (a.Contains(p) && (best == null || a.Radius < best.Radius)) best = a;
+                return best;
+            }
+            void InArea(string what, Vector3 standing, string expectedId)
+            {
+                var a = AreaAt(standing + Vector3.up);
+                r.Check(a != null && (expectedId == null || a.Id == expectedId),
+                        $"standing at {what} is in map area '{(a != null ? a.Id : "none")}', expected '{expectedId ?? "any"}'");
+            }
+            foreach (var (marker, id) in new[] { ("Zone_CliffEdge_ActI_Reveal", "cliff_rim"), ("Zone02_AbandonedTown", "town"),
+                                                 ("Camp_ActII", "camp"), ("Zone07_UnexploredHousing", "housing") })
+            {
+                var go = GameObject.Find(marker);
+                if (go != null && RayDown(go.transform.position, 300f, out var hit)) InArea(marker, hit.point, id);
+            }
+            if (RayDown(WorldLayout.ChurchCenter + new Vector3(-12f, 0f, 0f), 300f, out var church)) InArea("the church door", church.point, "summit_church");
+            InArea("cave chamber A", WorldLayout.CaveChamberA, "cave");
+            InArea("cave chamber B", WorldLayout.CaveChamberB, "cave");
+            var player = Object.FindAnyObjectByType<Subject22.Player.FirstPersonController>();
+            if (player != null) InArea("the player's start", player.transform.position, "bunker");
+
+            var camps = Object.FindObjectsByType<FastTravelPoint>(FindObjectsSortMode.None);
+            r.Check(camps.Length >= 3, $"{camps.Length} fast travel camps, 4 expected (run step 8)");
+            int unlockers = 0;
+            foreach (var c in camps)
+            {
+                if (c.UnlocksFastTravel) unlockers++;
+                var p = c.Arrival;
+                bool floor = Physics.Raycast(p + Vector3.up * 1f, Vector3.down, out var f, 1.6f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(floor, $"fast travel {c.Id}: nothing to stand on at the arrival point");
+                bool clear = true;
+                foreach (var hitCol in Physics.OverlapCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.45f, 0.3f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                    if (!(hitCol is CharacterController)) clear = false;   // the player standing at the start is fine
+                r.Check(clear, $"fast travel {c.Id}: the arrival point is inside something");
+                r.Check(!WaterVolume.TryGetSurface(p + Vector3.up * 0.5f, out _), $"fast travel {c.Id}: arrives in deep water");
+            }
+            foreach (var (marker, id) in new[] { ("FastTravel_Campsite2", "rock_shelter"), ("FastTravel_Campsite3", "church_bunker"), ("Campsite4_Bedroll", "lighthouse") })
+                if (Exists(marker))
+                    r.Check(System.Array.Exists(camps, c => c.Id == id), $"fast travel {id}: no camp made at {marker} (no floor with headroom near it; see the step 8 log)");
+            r.Check(unlockers == 1,$"{unlockers} campsites turn fast travel on, expected 1 (the church bunker)");
+
+            var map = Object.FindAnyObjectByType<Subject22.UI.WorldMap>();
+            r.Check(map != null && map.MapTexture != null, "the player's world map has no picture (run step 8)");
+            if (map == null) return;
+            bool OnMap(Vector3 p) => p.x > map.WorldMin.x && p.z > map.WorldMin.y &&
+                                     p.x < map.WorldMin.x + map.WorldSize && p.z < map.WorldMin.y + map.WorldSize;
+            foreach (var a in areas) r.Check(OnMap(a.transform.position), $"map area {a.Id} is off the map picture");
+            foreach (var c in camps) r.Check(OnMap(c.Arrival), $"fast travel {c.Id} is off the map picture");
+        }
 
         private static bool RayDown(Vector3 xz, float fromY, out RaycastHit hit, float dist = 400f)
             => Physics.Raycast(new Vector3(xz.x, fromY, xz.z), Vector3.down, out hit, dist, ~0, QueryTriggerInteraction.Ignore);

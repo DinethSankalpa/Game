@@ -52,6 +52,9 @@ namespace Subject22.World
             AddBoat(report);
             AddCaveFlood(report);
             FixParticleVelocityModes(report);
+            AddAreas(report);
+            AddFastTravel(player, report);
+            AddWorldMap(player, report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
         }
@@ -117,6 +120,8 @@ namespace Subject22.World
             player.AddComponent<PlayerDebugHUD>();
             player.AddComponent<PlayerTraversal>();
             player.AddComponent<HandLight>().Configure(Item("ElectricTorch"), Item("Lantern"), Item("Firetorch"), Item("Lighter"));
+            player.AddComponent<Subject22.UI.AreaDiscovery>();
+            player.AddComponent<Subject22.UI.WorldMap>();
             player.AddComponent<PlayerDevTools>();
             player.AddComponent<Survivor>();   // the team's health system (radiation zones and falls hurt through it)
 
@@ -1047,6 +1052,126 @@ namespace Subject22.World
                 }
             }
             return from;
+        }
+
+        // ------------------------------------------------------------------ areas, fast travel and the map
+
+        public const string AreasRoot = "World_Areas";
+        public const string FastTravelRoot = "World_FastTravel";
+
+        /// <summary>
+        /// U2: the named areas. Each takes its place and radius from its Zone0x_* marker when there is one.
+        /// Underground areas count only with terrain overhead, surface ones only without, so the cave and the
+        /// woods above it don't mix.
+        /// </summary>
+        static void AddAreas(List<string> report)
+        {
+            var old = Find(AreasRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(AreasRoot).transform;
+            int made = 0;
+
+            void Area(string id, string title, string subtitle, string marker, Vector3 fallback, float fallbackRadius,
+                      bool underground = false, float minY = -1000f, float maxY = 1000f)
+            {
+                var pos = fallback;
+                float radius = fallbackRadius;
+                var m = marker != null ? Find(marker) : null;
+                if (m != null)
+                {
+                    pos = m.position;
+                    var zm = m.GetComponent<ZoneMarker>();
+                    if (zm != null) radius = zm.radius;
+                }
+                var go = new GameObject("Area_" + id);
+                go.transform.SetParent(root, false);
+                go.transform.position = pos;
+                go.AddComponent<WorldArea>().Configure(id, title, subtitle, radius, underground, minY, maxY);
+                made++;
+            }
+
+            // Island 1
+            Area("bunker", "Bunker 22", "Where you woke up", null, WorldLayout.BunkerCenter, 14f, underground: true);
+            Area("cliff_rim", "The Cloud Rim", "Nothing below but white", "Zone_CliffEdge_ActI_Reveal", WorldLayout.CliffEdge, 30f);
+            Area("town", "The Abandoned Town", "Its clocks stopped long ago", "Zone02_AbandonedTown", WorldLayout.TownCenter, 55f);
+            Area("woods", "The Hollow Woods", "Something still hunts here", "Zone03_Woods_Camp_RadPond", WorldLayout.WoodsCenter, 70f);
+            Area("camp", "The Survivors' Camp", "Someone tried to last here", "Camp_ActII", WorldLayout.CampCenter, 14f);
+            Area("rad_pond", "The Glowing Pond", "Don't drink the water", null, WorldLayout.RadPondCenter, 12f);
+            Area("cave", "Cavern of Echoes", "Every step answers back", null, new Vector3(-30f, 12f, 100f), 55f, underground: true);
+            Area("lake", "The Great Lake", "Deep, dark and not empty", "Zone05_GreatLake_RockShelter", WorldLayout.GreatLakeCenter, 58f);
+            Area("rock_shelter", "The Rock Shelter", "A dry place to rest", "RockShelter_Campsite2", WorldLayout.RockShelter, 10f);
+            Area("mountain", "The Massive Mountain", "The only way is up", "Zone06_MassiveMountain_Church_Waterfall", WorldLayout.SummitCenter, 78f);
+            Area("summit_church", "The Summit Church", "Bells no one rings", null, WorldLayout.ChurchCenter, 30f, minY: 100f);
+            Area("church_bunker", "The Church Bunker", "Another door they sealed", null, WorldLayout.ChurchBunkerHatch, 14f, underground: true, minY: 95f);
+            Area("lower_falls", "The Lower Falls", "A hundred metres of falling water", "Waterfall_Lower_Lake_Trinket", WorldLayout.LowerLakeCenter, 22f, maxY: 40f);
+            Area("housing", "The Forgotten Houses", "Doors left open", "Zone07_UnexploredHousing", WorldLayout.HousingAreaCenter, 45f);
+            Area("crossing", "The Long Crossing", "Between two islands", null,
+                 (WorldLayout.BridgeAnchor + WorldLayout.Island2BridgeEnd) * 0.5f, 24f);
+            // Island 2
+            Area("island2", "The Lighthouse Isle", "A light no one keeps", null, WorldLayout.Island2Center, WorldLayout.Island2Radius);
+            Area("port", "The Abandoned Port", "No ship is coming", "Zone08_AbandonedPort", WorldLayout.PortCenter, 30f);
+            Area("lighthouse", "The Lighthouse", "The way home, maybe", null, WorldLayout.LighthouseCenter, 15f);
+
+            report.Add($"{made} map areas");
+        }
+
+        /// <summary>M2: the campsites the map can fast travel to. The church bunker turns fast travel on (MAP_LAYOUT).</summary>
+        static void AddFastTravel(GameObject player, List<string> report)
+        {
+            var old = Find(FastTravelRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(FastTravelRoot).transform;
+            var made = new List<string>();
+
+            void Camp(string id, string label, Vector3? at, float yaw, int opens, int closes, bool unlocks)
+            {
+                if (!at.HasValue) { made.Add(label + " (marker missing, or no floor with headroom near it)"); return; }
+                var go = new GameObject("FastTravel_" + id);
+                go.transform.SetParent(root, false);
+                go.transform.position = at.Value;
+                go.AddComponent<FastTravelPoint>().Configure(id, label, at.Value, yaw, opens, closes, unlocks);
+                made.Add(label);
+            }
+            // The nearest spot round a marker with flat floor under it and room to stand (the pack lighthouse's top
+            // floor doesn't reach out to where the gallery marker is, so the marker itself can be over nothing).
+            Vector3? OnGround(string marker, float above, float depth)
+            {
+                var t = Find(marker);
+                if (t == null) return null;
+                for (float r = 0f; r <= 6f; r += 0.75f)
+                {
+                    int steps = r == 0f ? 1 : Mathf.Max(8, Mathf.RoundToInt(r * 6f));
+                    for (int i = 0; i < steps; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / steps;
+                        var from = t.position + new Vector3(Mathf.Cos(a) * r, above, Mathf.Sin(a) * r);
+                        if (!Physics.Raycast(from, Vector3.down, out var hit, above + depth, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        if (hit.normal.y < 0.8f || hit.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                        bool clear = true;
+                        foreach (var c in Physics.OverlapCapsule(hit.point + Vector3.up * 0.45f, hit.point + Vector3.up * 1.45f, 0.3f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                            if (!(c is CharacterController)) { clear = false; break; }
+                        if (clear) return hit.point;
+                    }
+                }
+                return null;
+            }
+
+            // Campsite 1 is closed once Act VI is reached (the starting bunker collapses in Act V).
+            Camp("bunker", "Starting bunker", player.transform.position, player.transform.eulerAngles.y, 1, 6, false);
+            Camp("rock_shelter", "Rock shelter", OnGround("FastTravel_Campsite2", 3f, 8f), 0f, 3, 0, false);
+            Camp("church_bunker", "Church bunker", OnGround("FastTravel_Campsite3", 3f, 8f), 0f, 4, 0, true);
+            Camp("lighthouse", "Lighthouse gallery", OnGround("Campsite4_Bedroll", 1f, 1.6f), 0f, 7, 0, false);
+            report.Add("fast travel: " + string.Join(", ", made));
+        }
+
+        /// <summary>M1: capture the top-down map picture and give it to the player's WorldMap.</summary>
+        static void AddWorldMap(GameObject player, List<string> report)
+        {
+            var map = player.GetComponent<Subject22.UI.WorldMap>();
+            if (map == null) { report.Add("map: player has no WorldMap"); return; }
+            var tex = WorldMapCapture.Capture(out var min, out var size, report);
+            map.Configure(tex, min, size);
+            EditorUtility.SetDirty(map);
         }
 
         // ------------------------------------------------------------------ teleports

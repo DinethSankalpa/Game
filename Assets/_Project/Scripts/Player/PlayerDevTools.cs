@@ -123,6 +123,7 @@ namespace Subject22.Player
                 "CONTROLS",
                 "WASD move    Mouse look    Shift sprint    Space jump    C crouch    Z lie down / crawl",
                 "E interact (hold E for some things)    Esc free the mouse, click to look again",
+                "M world map: found places, camps (click a camp twice to fast travel; opens at the church bunker)",
                 "W + Space at a crate, car or low wall: vault over or climb onto it",
                 "Jump at a stone ledge on the mountain to grab it, then Space to climb ledge to ledge",
                 "Walk into a ladder holding W    Deep water: you swim (30 s before you tire), C dives, Space rises (25 s of breath)",
