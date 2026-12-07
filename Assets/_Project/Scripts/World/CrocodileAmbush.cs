@@ -8,7 +8,8 @@ namespace Subject22.World
     /// The Act IV crocodile (TODO A5). It lurks near the boat-break point with only its eyes above the water.
     /// When the rowing boat comes close it starts circling the boat, and at the break point it lunges and hits
     /// the hull. <see cref="Boat"/> waits for that hit, then breaks. Afterwards it circles the swimming player
-    /// at a distance and sinks out of sight once they are on land (there's no damage until combat, F5).
+    /// at a distance, now and then closing in for a lunge bite (red: it can't be parried, so swim away during the
+    /// wind-up), and sinks out of sight once they are on land.
     ///
     /// It moves itself (no NavMesh): just around the lake surface, turning back when there's no water ahead.
     /// Built by Subject 22 > Build Steps > 6 (PopulateBuilder), linked to the boat by step 8.
@@ -29,8 +30,12 @@ namespace Subject22.World
         [SerializeField] float noticeExtra = 30f;
         [SerializeField] float circleRadius = 9f;
         [SerializeField] float swimSpeed = 4.5f;
-        [SerializeField] float lungeSeconds = 0.7f;
-        [SerializeField] float lungeRise = 0.6f;
+        [SerializeField] float lungeSeconds = 1.1f;
+        [SerializeField] float lungeRise = 0.9f;
+        [Tooltip("How much higher than lurking it swims while circling the boat and closing in: back and head out of the water.")]
+        [SerializeField] float circleRise = 0.3f;
+        [SerializeField] float approachSpeed = 9f;
+        bool _approaching;
         [SerializeField] float stalkRadius = 10f;
 
         Mode _mode = Mode.Lurk;
@@ -59,16 +64,59 @@ namespace Subject22.World
             _boat = boat;
             _onHit = onHit;
             Vector3 b = boat.transform.position;
-            Vector3 from = Flat(transform.position - b);
-            if (from.sqrMagnitude < 1f) from = boat.transform.right;
-            from.Normalize();
-            // Come in from wherever it is now, ending against the hull's side.
-            _lungeFrom = transform.position;
-            if (Flat(_lungeFrom - b).magnitude > circleRadius + 2f) _lungeFrom = new Vector3(b.x, lurkY, b.z) + from * circleRadius;
+            // Comes at the hull from in front of where the player is looking (a little to one side), so the attack
+            // is seen: first it swims round to that spot with its back out of the water, then it lunges.
+            var cam = Camera.main != null ? Camera.main.transform : boat.transform;
+            Vector3 look = Flat(cam.forward);
+            if (look.sqrMagnitude < 0.01f) look = Flat(boat.transform.forward);
+            Vector3 from = Quaternion.Euler(0f, Random.value < 0.5f ? 30f : -30f, 0f) * look.normalized;
+            Vector3 start = new Vector3(b.x, lurkY + circleRise, b.z) + from * circleRadius;
+            if (!WaterVolume.TryGetSurface(new Vector3(start.x, surfaceY - 0.5f, start.z), out _))
+            {
+                from = Flat(transform.position - b);
+                if (from.sqrMagnitude < 1f) from = boat.transform.right;
+                from.Normalize();
+                start = new Vector3(b.x, lurkY + circleRise, b.z) + from * circleRadius;
+            }
+            _lungeFrom = start;
             _lungeTo = new Vector3(b.x, lurkY + lungeRise, b.z) + from * (boat.HalfWidth + 1.2f);
             _t = 0f;
+            _approaching = true;
             _mode = Mode.Lunge;
+            ScreenUI.Hint("It's coming straight at the boat!", 2.5f);
+            Call(Combat.AnimalCall.Snarl, 1f);
             return true;
+        }
+
+        AudioSource _audio;
+
+        /// <summary>Its rumble and hiss (generated, Combat.AnimalVoices).</summary>
+        void Call(Combat.AnimalCall call, float volume)
+        {
+            EnsureAudio();
+            _audio.pitch = Random.Range(0.92f, 1.08f);
+            _audio.PlayOneShot(Combat.AnimalVoices.Get(Combat.AnimalKind.Crocodile, call), volume);
+        }
+
+        void EnsureAudio()
+        {
+            if (_audio == null)
+            {
+                _audio = gameObject.AddComponent<AudioSource>();
+                _audio.spatialBlend = 1f;
+                _audio.dopplerLevel = 0f;
+                _audio.rolloffMode = AudioRolloffMode.Linear;
+                _audio.minDistance = 3f;
+                _audio.maxDistance = 60f;
+                _audio.playOnAwake = false;
+            }
+        }
+
+        void Snap()
+        {
+            EnsureAudio();
+            _audio.pitch = 0.75f;
+            _audio.PlayOneShot(Combat.CombatSounds.Bite, 1f);
         }
 
         void Update()
@@ -92,6 +140,7 @@ namespace Subject22.World
             {
                 _mode = Mode.Circle;
                 ScreenUI.Hint("Something is moving in the water...", 3f);
+                Call(Combat.AnimalCall.Alert, 1f);
             }
         }
 
@@ -99,11 +148,21 @@ namespace Subject22.World
         {
             if (_boat == null || _boat.Broken) { BeginStalk(); return; }
             if (!_boat.Aboard) { _mode = Mode.Lurk; return; }
-            SwimAround(_boat.transform.position, circleRadius);
+            SwimAround(_boat.transform.position, circleRadius, lurkY + circleRise);
         }
 
         void Lunge()
         {
+            if (_approaching)
+            {
+                // Swim to the start point in front of the player, back showing.
+                var p0 = Vector3.MoveTowards(transform.position, _lungeFrom, approachSpeed * Time.deltaTime);
+                Face(_lungeFrom - transform.position);
+                transform.position = p0;
+                if ((p0 - _lungeFrom).sqrMagnitude > 0.25f) return;
+                _approaching = false;
+                Face(_lungeTo - _lungeFrom);
+            }
             _t += Time.deltaTime / lungeSeconds;
             float s = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, _t));
             Vector3 p = Vector3.Lerp(_lungeFrom, _lungeTo, s);
@@ -113,6 +172,7 @@ namespace Subject22.World
             if (_t < 1f) return;
             var hit = _onHit;
             _onHit = null;
+            Snap();
             hit?.Invoke();
             BeginStalk();
         }
@@ -132,7 +192,59 @@ namespace Subject22.World
             bool swimming = _traversal != null && _traversal.Current == PlayerTraversal.State.Swimming;
             _dryTime = swimming ? 0f : _dryTime + Time.deltaTime;
             if (_dryTime > 2f) { _mode = Mode.Gone; _sinkT = 0f; return; }
-            SwimAround(_player.position, stalkRadius);
+            _stalkT += Time.deltaTime;
+            if (_biteT >= 0f) { UpdateBite(); return; }
+            // A2: every so often it closes in for a lunge bite (red: no parry; swim away from it).
+            if (swimming && _stalkT > biteFirstAfter && Time.time >= _nextBite) StartBite();
+            else SwimAround(_player.position, stalkRadius, lurkY + circleRise);
+        }
+
+        [Header("Lunge bite at a swimmer (A2)")]
+        [SerializeField] float biteFirstAfter = 5f;
+        [SerializeField] float biteEvery = 7f;
+        [SerializeField] float biteWindup = 1f;
+        [SerializeField] float biteDamage = 18f;
+        float _stalkT, _nextBite, _biteT = -1f;
+        Vector3 _biteFrom;
+
+        void StartBite()
+        {
+            _biteT = 0f;
+            // Comes in to 4 m behind the swimmer first.
+            var off = Flat(transform.position - _player.position);
+            if (off.sqrMagnitude < 0.01f) off = Vector3.back;
+            _biteFrom = new Vector3(_player.position.x, lurkY, _player.position.z) + off.normalized * 4f;
+            if (Combat.PlayerCombat.Instance != null) Combat.PlayerCombat.Instance.WarnIncoming(Combat.Telegraph.Red, biteWindup);
+            Call(Combat.AnimalCall.Snarl, 1f);
+        }
+
+        void UpdateBite()
+        {
+            _biteT += Time.deltaTime;
+            if (_biteT < biteWindup)
+            {
+                // Wind-up: slides into place behind the swimmer and rises a little (the red cue is on the HUD).
+                var p = Vector3.MoveTowards(transform.position, _biteFrom, swimSpeed * 1.3f * Time.deltaTime);
+                p.y = Mathf.MoveTowards(transform.position.y, lurkY + 0.25f, Time.deltaTime);
+                transform.position = p;
+                Face(_player.position - transform.position);
+                return;
+            }
+            // The lunge: a fast 3.5 m snap at where the swimmer is now; they get hit if still within its reach.
+            const float snap = 0.25f;
+            float k = Mathf.Clamp01((_biteT - biteWindup) / snap);
+            var dir = Flat(_player.position - transform.position);
+            if (k < 1f && dir.sqrMagnitude > 0.01f)
+            {
+                transform.position += dir.normalized * Mathf.Min(dir.magnitude, 14f * Time.deltaTime);
+                Face(dir);
+                return;
+            }
+            Snap();
+            if (Flat(_player.position - transform.position).magnitude < 3f && Combat.PlayerCombat.Instance != null)
+                Combat.PlayerCombat.Instance.ReceiveAttack(Combat.Telegraph.Red, biteDamage, transform.position);
+            _biteT = -1f;
+            _nextBite = Time.time + biteEvery;
         }
 
         void Sink()
@@ -150,7 +262,7 @@ namespace Subject22.World
         }
 
         /// <summary>Swim round a centre at a radius, eyes above water, turning back when the way ahead is dry.</summary>
-        void SwimAround(Vector3 centre, float radius)
+        void SwimAround(Vector3 centre, float radius, float height)
         {
             Vector3 off = Flat(transform.position - centre);
             if (off.sqrMagnitude < 0.25f) off = Vector3.forward * radius;
@@ -162,7 +274,7 @@ namespace Subject22.World
             Vector3 next = transform.position + want * (swimSpeed * Time.deltaTime);
             Vector3 probe = next + want * 2.5f;
             if (!WaterVolume.TryGetSurface(new Vector3(probe.x, surfaceY - 0.5f, probe.z), out _)) { _dir = -_dir; return; }
-            next.y = Mathf.MoveTowards(transform.position.y, lurkY, Time.deltaTime);
+            next.y = Mathf.MoveTowards(transform.position.y, height, Time.deltaTime);
             transform.position = next;
             Face(want);
         }

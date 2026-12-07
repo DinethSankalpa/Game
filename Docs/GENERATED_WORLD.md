@@ -29,9 +29,14 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
 | Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
+| Shift + F5–F8 | Cave chamber B (Act V shortcut); fights, 12 m from the animals: bear boss, wolf pack, housing dogs (press O first to wake them) |
 | O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII), and lets you take the Act IV boat early. Teleports still go anywhere |
 | M | World map: the places you've found, found camps, you and the objective. Wheel zooms, drag pans. Click a green camp, then click it again (or Enter) to fast travel. Fast travel opens at the church bunker (or with O) |
 | F | Switch your light: electric torch, lantern, firetorch (needs the lighter), off |
+| LMB / Shift + LMB | Light attack / heavy attack (staggers). Uses your best blade: rusty knife 20/35, machete 30/45, rusty sword 40/60 (GDD) |
+| Q | Parry: deflects YELLOW attacks and staggers the animal (more damage while it reels). Red attacks go through |
+| Left Ctrl | Dodge: a quick step (WASD direction, else back); nothing hits you during it |
+| R / H | Eat a ration / use a bandage (eating moved off F, which is the light) |
 | C / Space in deep water | Dive / rise. Under water W swims where you look; 25 s of breath |
 | K | Floods the cave shortcut now (Act V) |
 | V | Fly mode (Space up, C down, Shift fast) |
@@ -41,7 +46,7 @@ Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory
 - `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
 - `Ladder` and `WaterVolume`: small world components the build places.
 
-Not done yet: combat, health, saving, or creature AI. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
+Not done yet: saving, the bow, the eagle and creature leg animation. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
 
 ---
 
@@ -118,16 +123,16 @@ Pitfalls learned the hard way:
 - **Island 3:** a far backdrop with a ruined city and a blinking beacon (`BeaconBlink`).
 
 ### Creatures
-Static models at their spawn markers; there's no AI yet. All share the mutated look from `CreatureLook.cs`: a desaturated texture, blood painted around the mouth from the mesh, a low pink fog, glowing motes and a faint pink light.
+They fight (`Combat/Creature.cs`, set up by step 8 from `PlayableBuilder.CreatureTable`): idle near home, notice you (growl), chase, and attack with a yellow (parry or dodge) or red (dodge only) glow through each wind-up, plus a PARRY / DODGE cue on screen. Each gives off the GDD's radiation aura (1 HP/s near, 3 HP/s in melee). They give up and go home, healed, if you lead them too far or die. Dead, hold E to search them. Each sleeps until its act; press O to wake them all for testing. Dying wakes you at the last campsite you found. They move by steering over the ground (no navigation mesh) and only bob, lean and lunge: leg animation is A3. All share the mutated look from `CreatureLook.cs`: a desaturated texture, blood painted around the mouth from the mesh, a low pink fog, glowing motes and a faint pink light.
 
-| Creature | Where | Act |
-|---|---|---|
-| Bear boss | Ledge over the cave exit (it wears a "lab collar") | III |
-| White wolf | Camp | II |
-| Alpha wolf and 3 wolves | Island 2 port | VII |
-| Mutated dog | Town | I |
-| 2 mutated dogs | Housing area | VII |
-| Crocodile | Lurking at the boat-break point on the lake | IV |
+| Creature | Where | Act | Health | Attacks (yellow = parry or dodge, red = dodge only) |
+|---|---|---|---|---|
+| Bear boss | On the path below the cave exit, past the rock shelter (step 8 moves it down from its marker on the rock, where it couldn't reach you; it wears a "lab collar") | III | 1000 | paw strike ×2 (yellow), charge (red), bite (red) |
+| White wolf | Camp | II | 200 | bite (red), lunge (yellow) |
+| Alpha wolf and 3 wolves | Island 2 port | VII | 1000 / 200 | bite (red), lunge (yellow) |
+| Mutated dog | Town | I | 120 | bite (red) |
+| 2 mutated dogs | Housing area | VII | 120 | bite (red) |
+| Crocodile | Lurking at the boat-break point on the lake | IV | — | lunge bite at a swimmer (red: swim away during the wind-up) |
 
 ### Props and pickups
 - All 4 organizer props are placed: bridge, 15 crates, cable and radio.
