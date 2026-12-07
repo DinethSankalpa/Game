@@ -47,6 +47,8 @@ namespace Subject22.World
             CheckPopulation(r);
             CheckPlayable(r);
             CheckDescent(r);
+            CheckActGates(r);
+            CheckBoat(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -323,7 +325,11 @@ namespace Subject22.World
                 bool f = Physics.Raycast(inside + Vector3.up * 1.2f, Vector3.down, out var fh, 3f, ~0, QueryTriggerInteraction.Ignore);
                 r.Check(f && Mathf.Abs(fh.point.y - m.y) < 1f, $"cave {name}: gap in the floor just inside the mouth");
                 // Headroom at the opening (nothing blocking the doorway).
-                bool block = Physics.Raycast(outside + Vector3.up * 1.6f, -outward, out var bh, 5f, ~0, QueryTriggerInteraction.Ignore);
+                // Act gate walls are meant to block the doorway (CheckActGates tests them), so skip them here.
+                bool block = false; RaycastHit bh = default;
+                foreach (var hh in Physics.RaycastAll(outside + Vector3.up * 1.6f, -outward, 5f, ~0, QueryTriggerInteraction.Ignore))
+                    if (hh.collider.GetComponentInParent<Subject22.Story.ActGate>() == null && (!block || hh.distance < bh.distance))
+                    { block = true; bh = hh; }
                 r.Check(!block || bh.collider.name.StartsWith("Cave_"), $"cave {name}: doorway blocked by {(block ? bh.collider.name : "")}");
             }
 
@@ -667,6 +673,114 @@ namespace Subject22.World
 
         // Act VI waterfall descent (TODO W1, W2): the platforms are real, flat, open floors fixed to the cliff,
         // the trail reaches them, and the grappling-hook ropes hang clear and end somewhere the player can stand or swim.
+        /// <summary>
+        /// S3: every act gate is there, opens at the right act, says why, and really closes the way: its wall reaches
+        /// below the floor and above a jump, and each end runs into rock or out over a drop, so there's no way round.
+        /// </summary>
+        /// <summary>
+        /// The Act IV boat (TODO P3): it floats on the lake by the dock, the player can step off onto the deck,
+        /// it can row in a straight line to where it breaks, and the swim from there to the landing fits the swim limit.
+        /// </summary>
+        private static void CheckBoat(Report r)
+        {
+            var boats = Object.FindObjectsByType<Boat>(FindObjectsInactive.Include);
+            r.Check(boats.Length == 1, $"{boats.Length} Act IV boats (expected 1, run step 8)");
+            if (boats.Length != 1) return;
+            var boat = boats[0];
+            float waterY = boat.WaterY;
+            Vector3 p = boat.transform.position;
+            var lake = GameObject.Find("Water_GreatLake")?.GetComponent<WaterVolume>();
+            r.Check(lake != null && Mathf.Abs(lake.surfaceY - waterY) < 0.05f, $"boat thinks the lake is at y {waterY:0.00} but it is at {(lake != null ? lake.surfaceY : -1f):0.00} (run step 8)");
+            r.Check(Mathf.Abs(p.y - waterY) < 0.05f, $"boat isn't on the lake surface (y {p.y:0.00}, water {waterY:0.00})");
+            r.Check(WaterVolume.TryGetSurface(new Vector3(p.x, waterY - 0.5f, p.z), out _), "boat isn't moored in swimmable water");
+            var model = boat.transform.Find("Hull/Model_Boat");
+            r.Check(model != null, "boat has no Hull/Model_Boat");
+            r.Check(boat.HalfLength > 1.5f && boat.HalfLength < 3.5f, $"boat is {boat.HalfLength * 2f:0.0} m long (a rowing boat is 3-7 m)");
+            r.Check(boat.GetComponent<BoxCollider>() is BoxCollider bc && bc.enabled && !bc.isTrigger, "boat has no solid collider to aim E at");
+
+            // Moored alongside the dock: the deck is close enough to step off onto.
+            var deck = GameObject.Find("Dock_Deck");
+            if (deck != null)
+            {
+                var closest = deck.GetComponent<Collider>().ClosestPoint(p + Vector3.up * 0.7f);
+                float gap = Vector3.Distance(new Vector3(closest.x, 0f, closest.z), new Vector3(p.x, 0f, p.z)) - boat.HalfWidth;
+                r.Check(gap < 2.5f, $"the dock deck is {gap:0.0} m from the boat's side (get out needs it within 4 m)");
+            }
+
+            // A clear row from the dock to the break point: water under every step, no ground or rock in the way.
+            Vector3 land = boat.Landing; land.y = waterY;
+            Vector3 start = new Vector3(p.x, waterY, p.z);
+            Vector3 dir = land - start; float total = dir.magnitude; dir /= Mathf.Max(0.01f, total);
+            float rowTo = total - boat.BreakDistance;
+            r.Check(rowTo > 10f, $"the boat breaks only {rowTo:0} m from the dock (break {boat.BreakDistance:0} m from the landing, {total:0} m away)");
+            string stuck = null;
+            for (float d = boat.HalfLength + 1f; d < rowTo && stuck == null; d += 2f)
+            {
+                Vector3 q = start + dir * d;
+                if (!WaterVolume.TryGetSurfaceIgnoringDepth(new Vector3(q.x, waterY - 0.2f, q.z), out _)) stuck = $"leaves the water at {q:F0}";
+                else
+                    foreach (var h in Physics.RaycastAll(new Vector3(q.x, waterY + 0.5f, q.z), Vector3.down, 1.1f, ~0, QueryTriggerInteraction.Ignore))
+                        if (!h.collider.transform.IsChildOf(boat.transform)) { stuck = $"runs aground on {h.collider.name} at {q:F0}"; break; }
+            }
+            r.Check(stuck == null, "the straight row from the dock to the break point " + stuck);
+            // From the break the player swims (2.4 m/s, 30 s limit) to the landing.
+            r.Check(boat.BreakDistance / 2.4f < 25f, $"the swim from the break to the landing is {boat.BreakDistance:0} m, too far for the 30 s swim limit");
+            r.Check(RayDown(boat.Landing, waterY + 20f, out var lh, 40f) && lh.point.y > waterY - 0.2f, "the mountain boat landing isn't dry ground");
+        }
+
+        private static void CheckActGates(Report r)
+        {
+            var root = GameObject.Find(PlayableBuilder.ActGatesRoot);
+            r.Check(root != null, "act gates missing (run step 8)");
+            if (root == null) return;
+            Physics.SyncTransforms();
+            foreach (var (name, act) in new[] { ("ActGate_Cave_Entrance", 3), ("ActGate_Cave_Exit", 3), ("ActGate_Mountain_RoadA", 4), ("ActGate_Bridge_Island2", 7) })
+            {
+                var gate = root.transform.Find(name)?.GetComponent<Subject22.Story.ActGate>();
+                r.Check(gate != null, $"act gate {name} missing (run step 8)");
+                if (gate == null) continue;
+                var zone = gate.GetComponent<BoxCollider>();
+                var wall = gate.Wall;
+                r.Check(gate.OpensAtAct == act, $"{name} opens at act {gate.OpensAtAct}, expected {act}");
+                r.Check(!string.IsNullOrEmpty(gate.Message), $"{name} has no line to say why it's closed");
+                r.Check(zone != null && zone.isTrigger, $"{name}: its own collider should be the trigger zone");
+                r.Check(wall != null && !wall.isTrigger && wall.enabled, $"{name}: no solid wall");
+                if (wall == null) continue;
+
+                bool Mine(Collider c) => c.transform.IsChildOf(gate.transform);
+                bool Hit(Vector3 from, Vector3 dir, float dist, out RaycastHit best)
+                {
+                    best = default;
+                    float bd = float.MaxValue;
+                    foreach (var h in Physics.RaycastAll(from, dir, dist, ~0, QueryTriggerInteraction.Ignore))
+                        if (!Mine(h.collider) && h.collider.GetComponentInParent<Subject22.Player.FirstPersonController>() == null && h.distance < bd) { bd = h.distance; best = h; }
+                    return bd < float.MaxValue;
+                }
+
+                var wt = wall.transform;
+                var mid = wt.TransformPoint(wall.center);
+                float half = wall.size.x * 0.5f, bottom = mid.y - wall.size.y * 0.5f, top = mid.y + wall.size.y * 0.5f;
+                // From the wall's middle (always above the floor, under any cave ceiling).
+                if (!Hit(mid, Vector3.down, wall.size.y, out var floorHit))
+                {
+                    r.Check(false, $"{name}: no floor under the wall");
+                    continue;
+                }
+                float floor = floorHit.point.y;
+                r.Check(bottom < floor + 0.05f, $"{name}: wall starts {bottom - floor:0.00} m above the floor - you could crawl under");
+                r.Check(top > floor + 2.6f, $"{name}: wall only {top - floor:0.0} m tall - you could jump over");
+                foreach (var side in new[] { 1f, -1f })
+                {
+                    var right = wt.right * side;
+                    var at = new Vector3(mid.x, floor + 1f, mid.z);
+                    if (Hit(at, right, half, out _)) continue;                     // runs into rock before its end
+                    var past = at + right * (half + 0.5f);
+                    bool ground = Hit(past + Vector3.up * 2f, Vector3.down, 5.5f, out var g) && g.point.y > floor - 2.5f;
+                    r.Check(!ground, $"{name}: walkable ground past its {(side > 0 ? "right" : "left")} end at {past.x:0},{past.z:0} (ground y {g.point.y:0.0}, floor {floor:0.0}) - you could walk round it");
+                }
+            }
+        }
+
         private static void CheckDescent(Report r)
         {
             var t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
@@ -833,6 +947,13 @@ namespace Subject22.World
             r.Check(GameObject.Find("Pickup_Crowbar_T1/PickupModel") != null, "crowbar model not placed at Pickup_Crowbar_T1 (run step 6)");
         }
 
+        /// <summary>The largest side of everything visible under go (or the largest horizontal side).</summary>
+        private static float Biggest(GameObject go, bool horizontalOnly)
+        {
+            var s = PrefabDressing.Bounds(go).size;
+            return horizontalOnly ? Mathf.Max(s.x, s.z) : Mathf.Max(s.x, Mathf.Max(s.y, s.z));
+        }
+
         private static void CheckProps(Report r)
         {
             var chain = GameObject.Find("OrganizerBridge_Model");
@@ -843,10 +964,38 @@ namespace Subject22.World
             if (slots != null)
             {
                 int boxes = 0, crates = 0;
-                foreach (Transform c in slots.transform) { if (c.name.StartsWith("LootCrate")) crates++; else boxes++; }
+                int tiny = 0; string tinyEg = "";
+                foreach (Transform c in slots.transform)
+                {
+                    if (!c.name.StartsWith("LootCrate")) { boxes++; continue; }
+                    crates++;
+                    float big = Biggest(c.gameObject, false);
+                    if (big < 0.4f) { tiny++; tinyEg = $"{c.name} {big:0.00} m"; }
+                }
                 r.Check(crates == boxes && boxes >= 12, $"loot crates {crates} for {boxes} slots (expected one each, 12-15 slots)");
+                r.Check(tiny == 0, $"B1: {tiny} loot crates are too small to see (e.g. {tinyEg}; should be about {MustUsePropsPlacer.CrateLength} m)");
             }
-            r.Check(Exists("MilitaryRadio_Model"), "military radio model not placed (run step 5)");
+            var radioModel = GameObject.Find("MilitaryRadio_Model");
+            r.Check(radioModel != null, "military radio model not placed (run step 5)");
+            if (radioModel != null)
+            {
+                float w = Biggest(radioModel, true);
+                r.Check(w >= 0.3f, $"B2: military radio only {w:0.00} m wide (should be about {MustUsePropsPlacer.RadioWidth} m)");
+                var table = radioModel.transform.parent.Find("Radio_Table");
+                if (table != null)
+                {
+                    float topY = table.TransformPoint(new Vector3(0f, 0.5f, 0f)).y;
+                    foreach (var n in new[] { "MilitaryRadio_Model", "RadioHeadphones_Model", "RadioBattery_Model" })
+                    {
+                        var m = radioModel.transform.parent.Find(n);
+                        r.Check(m != null, $"B2: {n} not placed on the radio table (run step 5)");
+                        if (m == null) continue;
+                        var b = PrefabDressing.Bounds(m.gameObject);
+                        r.Check(Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) >= 0.08f, $"B2: {n} is too small to see ({b.size.x:0.00} x {b.size.y:0.00} x {b.size.z:0.00} m)");
+                        r.Check(Mathf.Abs(b.min.y - topY) < 0.05f, $"B2: {n} isn't sitting on the table (base {b.min.y:0.00}, table top {topY:0.00})");
+                    }
+                }
+            }
             r.Check(Exists("ConnectorCable_Model"), "connector cable model not placed (run step 5)");
         }
     }

@@ -18,12 +18,23 @@ namespace Subject22.World
             var bucketMat = Mat("M_MU_Bucket", Root + "/Bridge/Textures/Bucket_BaseColor.jpg", Root + "/Bridge/Textures/Bucket_Normal.jpg", null);
             var crateMat = Mat("M_MU_Crate", Root + "/Crate/Textures/Crate_Albedo.png", Root + "/Crate/Textures/Crate_Normal.png", null);
             var cableMat = Mat("M_MU_PowerCable", Root + "/PowerCable/Textures/PowerCable_BaseColor.jpg", Root + "/PowerCable/Textures/PowerCable_Normal.jpg", null);
-            var radioMat = WorldAssets.Get("M_MU_RadioOlive", new Color(0.24f, 0.27f, 0.18f), 0.25f, 0.3f);
+            MustUseLook.AddCrateMask(crateMat, Root + "/Crate/Textures");
 
             PlaceBridge(bridgeMat, bucketMat);
             PlaceCrates(crateMat);
             PlaceCable(cableMat);
-            PlaceRadio(radioMat);
+            PlaceRadio();
+        }
+
+        /// <summary>Replaces each of inst's imported material slots with pick(slot name).</summary>
+        private static void Skin(GameObject inst, System.Func<string, Material> pick)
+        {
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = pick(mats[i] != null ? mats[i].name : "");
+                r.sharedMaterials = mats;
+            }
         }
 
         // Organizer bridge: an ~11 m segment, chained along the span.
@@ -62,7 +73,33 @@ namespace Subject22.World
             }
         }
 
-        // Organizer loot box -> the crate model, scaled from 0.24 m to ~0.72 m.
+        // Sizes for the organizer models. They import at file scale 0.01 (B1, B2), so a fixed multiplier
+        // left them a few cm across: each one is now scaled from its measured bounds.
+        public const float CrateLength = 0.9f;        // the stand-in loot box is 0.9 x 0.6 x 0.6 m
+        public const float RadioWidth = 0.45f;        // field radio, widest side across the table
+        public const float HeadphonesSize = 0.2f;
+        public const float BatterySize = 0.24f;
+
+        /// <summary>
+        /// Scales inst uniformly so its largest side (or largest horizontal side) is size metres, then
+        /// puts the middle of its base at foot. Measured with the instance unrotated, then turned to rotation.
+        /// </summary>
+        public static void FitTo(GameObject inst, float size, bool horizontalOnly, Vector3 foot, Quaternion rotation)
+        {
+            var t = inst.transform;
+            t.rotation = Quaternion.identity;
+            t.localScale = Vector3.one;
+            var b = PrefabDressing.Bounds(inst);
+            float measured = horizontalOnly ? Mathf.Max(b.size.x, b.size.z) : Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (measured < 1e-5f) { Debug.LogWarning($"MustUsePropsPlacer: {inst.name} has no visible size"); return; }
+            float s = size / measured;
+            t.localScale = Vector3.one * s;
+            t.rotation = rotation;
+            b = PrefabDressing.Bounds(inst);
+            t.position += foot - new Vector3(b.center.x, b.min.y, b.center.z);
+        }
+
+        // Organizer loot box -> the crate model, the size of the 0.9 m stand-in box.
         private static void PlaceCrates(Material crateMat)
         {
             var slots = GameObject.Find("OrganizerLootBoxes_CrowbarT2");
@@ -78,10 +115,11 @@ namespace Subject22.World
             {
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, box.parent);
                 inst.name = box.name.Replace("OrganizerLootBox", "LootCrate");
-                inst.transform.position = box.position - Vector3.up * 0.3f;
-                inst.transform.rotation = box.rotation;
-                inst.transform.localScale = Vector3.one * 3f;
+                inst.transform.position = box.position;
                 foreach (var r in inst.GetComponentsInChildren<Renderer>()) r.sharedMaterial = crateMat;
+                // The stand-in is a unit cube scaled to its size, so its base is half its height below its middle.
+                var foot = box.TransformPoint(new Vector3(0f, -0.5f, 0f));
+                FitTo(inst, CrateLength, false, foot, box.rotation);
                 box.GetComponent<MeshRenderer>().enabled = false;   // stand-in stays as collider
             }
         }
@@ -102,20 +140,52 @@ namespace Subject22.World
         }
 
         // Military radio on the starting-bunker radio table.
-        private static void PlaceRadio(Material radioMat)
+        private static void PlaceRadio()
         {
             var body = GameObject.Find("WarRadio_Body");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/WarRadio/SM_Radio.fbx");
             if (body == null || prefab == null) return;
-            var oldRadio = body.transform.parent.Find("MilitaryRadio_Model");
-            if (oldRadio != null) Object.DestroyImmediate(oldRadio.gameObject);
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, body.transform.parent);
+            var table = body.transform.parent;   // Prop_WarRadio
+            foreach (var n in new[] { "MilitaryRadio_Model", "RadioHeadphones_Model", "RadioBattery_Model" })
+            {
+                var old = table.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            var top = table.Find("Radio_Table");
+            float topY = (top != null ? top : body.transform).TransformPoint(new Vector3(0f, top != null ? 0.5f : -0.5f, 0f)).y;
+            var facing = table.rotation * Quaternion.Euler(0f, 180f, 0f);
+            Vector3 OnTable(float x, float z) { var p = table.TransformPoint(new Vector3(x, 0f, z)); p.y = topY; return p; }
+
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, table);
             inst.name = "MilitaryRadio_Model";
-            inst.transform.localPosition = body.transform.localPosition - new Vector3(0f, body.transform.localScale.y * 0.5f, 0f);
-            inst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            inst.transform.localScale = Vector3.one * 1.6f;   // 0.35 m -> 0.56 m field radio
-            foreach (var r in inst.GetComponentsInChildren<Renderer>()) r.sharedMaterial = radioMat;
-            body.GetComponent<MeshRenderer>().enabled = false;
+            // The model has two slots: Corpus_high (the case) and Radio_2 (front panel and fittings).
+            Material radioCase = MustUseLook.RadioCase(), radioPanel = MustUseLook.RadioPanel();
+            Skin(inst, slot => slot.StartsWith("Corpus") ? radioCase : radioPanel);
+            FitTo(inst, RadioWidth, true, OnTable(body.transform.localPosition.x, body.transform.localPosition.z), facing);
+
+            // The grey-box radio stays as the collider the player uses; hide all of its look.
+            foreach (Transform c in table)
+                if (c.name.StartsWith("WarRadio_") && c.GetComponent<Renderer>() is Renderer gr) gr.enabled = false;
+
+            // Headphones and the spare battery beside it on the table.
+            var phones = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/WarRadio/SM_Headphones.fbx");
+            if (phones != null)
+            {
+                var h = (GameObject)PrefabUtility.InstantiatePrefab(phones, table);
+                h.name = "RadioHeadphones_Model";
+                var rubber = MustUseLook.Headphones();
+                Skin(h, _ => rubber);
+                FitTo(h, HeadphonesSize, false, OnTable(0.3f, 0.12f), table.rotation * Quaternion.Euler(0f, 200f, 0f));
+            }
+            var battery = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/WarRadio/SM_RadioBattery.fbx");
+            if (battery != null)
+            {
+                var bt = (GameObject)PrefabUtility.InstantiatePrefab(battery, table);
+                bt.name = "RadioBattery_Model";
+                var batteryMat = MustUseLook.Battery();
+                Skin(bt, _ => batteryMat);
+                FitTo(bt, BatterySize, false, OnTable(0.62f, -0.12f), table.rotation * Quaternion.Euler(0f, 165f, 0f));
+            }
         }
 
         private static Material Mat(string name, string albedo, string normal, string mask)

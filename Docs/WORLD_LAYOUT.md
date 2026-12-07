@@ -47,7 +47,7 @@ Without the pack, the grey boxes stay and the build still works.
 | Cave entrance mouth | (-55, 11, 70) | III |
 | Cave exit mouth + bear ledge | (-5, 11, 127) | III |
 | Rock shelter campsite #2 (just outside the exit) | (0.5, 11, 123.5) | IV–V |
-| Great Lake (water y 8, ~100 m across) + dock/boat | (50, 8, 108) | IV–V |
+| Great Lake (water y 8, ~100 m across) + dock/boat (`Boat_ActIV`, rowable, breaks 31 m from the landing) | (50, 8, 108) | IV–V |
 | Mountain summit plateau (r 28 m), in its moat | (175, 120, 95) | IV–VI |
 | Boat landing on the mountain (foot of road A) | (~88, 9, ~70) | IV |
 | Church (door faces west), graveyard | (167, 120, 92), (172, 120, 111) | IV–V |
@@ -121,12 +121,13 @@ Low-poly chunk at (1180, 35, 520) with a ruined-city silhouette. It has no colli
 | Prop | File | Where it goes |
 |---|---|---|
 | Bridge | `Bridge/Bridge.fbx` | Chained along `Bridge_OrganizerAsset_PLACEHOLDER` (the grey-box deck stays as the hidden collider) |
-| Loot box | `Crate/Crate.fbx` (scaled ×3 ≈ 0.72 m) | 15 slots under `OrganizerLootBoxes_CrowbarT2` (11 on island 1, 4 on island 2) |
+| Loot box | `Crate/Crate.fbx` (sized from its bounds to 0.9 m) | 15 slots under `OrganizerLootBoxes_CrowbarT2` (11 on island 1, 4 on island 2) |
 | Connector cable | `PowerCable/PowerCable.fbx` | `Interact_CableConnector` at the church-bunker solar generator |
 | Military radio | `WarRadio/SM_Radio.fbx` | Starting-bunker radio table (`Prop_WarRadio`) |
 
-The radio FBX has no textures (an olive material is applied). The original `.blend` with its materials is kept in
-`WarRadio/Source~` (Unity ignores `~` folders). Export textures from Blender if you want them.
+The radio, headphones and battery FBXs have no textures, so `MustUseLook` generates worn-paint and rubber materials for them
+(the radio is 0.45 m wide on the table, with the headphones and battery beside it). The original `.blend` is kept in
+`WarRadio/Source~` (Unity ignores `~` folders); its own texture image is missing from the pack.
 
 ## Sky
 

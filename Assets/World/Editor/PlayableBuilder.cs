@@ -27,6 +27,7 @@ namespace Subject22.World
         [MenuItem("Subject 22/Build Steps/8 - Player and interactions", false, 8)]
         public static void MenuBuild()
         {
+            if (!WorldBootstrapper.NotPlaying()) return;
             Build();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
@@ -44,6 +45,9 @@ namespace Subject22.World
             AddLootCrates(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
+            AddActGates(report);
+            AddBoat(report);
+            FixParticleVelocityModes(report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
         }
@@ -493,6 +497,235 @@ namespace Subject22.World
                 made.Add($"{name} {top.y - bottom.y:0} m" + (water ? " into water" : ""));
             }
             report.Add("ropes: " + string.Join(", ", made));
+        }
+
+        // ------------------------------------------------------------------ act gates (TODO S3)
+
+        public const string ActGatesRoot = "ActGates";
+
+        /// <summary>
+        /// Invisible walls that keep the player out of places before their act (Subject22.Story.ActGate):
+        /// - both cave mouths until Act III (the cave is Act III; the exit side is reachable on foot round the lake);
+        /// - the foot of road A, the only way up the mountain from the boat landing, until Act IV;
+        /// - the island 1 end of the bridge, until Act VII (island 2).
+        /// The mountain itself needs the boat anyway (moat, swim limit); road A is the backstop.
+        /// </summary>
+        // ------------------------------------------------------------------ boat (TODO P3)
+
+        public const string BoatName = "Boat_ActIV";
+        /// <summary>A rowing boat, not the pack's 11 m one: longer models are scaled down to this length.</summary>
+        const float BoatLength = 4.6f;
+
+        /// <summary>
+        /// Makes the dock's boat model (Model_Boat, step 3) rowable: a Boat_ActIV root on the water surface with the
+        /// Boat component and a box collider, a bobbing "Hull" child holding the model, and a stern lantern.
+        /// It breaks at the Trigger_BoatBreak_9sFromEastShore distance from the mountain landing.
+        /// Safe to run again: the model is taken back out of the old root first.
+        /// </summary>
+        static void AddBoat(List<string> report)
+        {
+            Transform model = null;
+            foreach (var old in Object.FindObjectsByType<Boat>(FindObjectsInactive.Include))
+            {
+                var m = FindUnder(old.transform, "Model_Boat");
+                if (m != null) { m.SetParent(old.transform.parent, true); m.gameObject.SetActive(true); model = m; }
+                Object.DestroyImmediate(old.gameObject);
+            }
+            if (model == null) model = Find("Model_Boat");
+            if (model == null) { report.Add("boat: Model_Boat missing (run step 3)"); return; }
+            // The lake's real surface, not WorldLayout.GreatLakeWaterY: the scene's lake sits 1 m lower (B20), and
+            // rowing checks the water ahead against the swimmable water, so the two must agree.
+            var lake = Find("Water_GreatLake")?.GetComponent<WaterVolume>();
+            float waterY = lake != null ? lake.surfaceY : WorldLayout.GreatLakeWaterY;
+            var landingT = Find("BoatLanding_MountainShore");
+            Vector3 landing = landingT != null ? landingT.position : Island01Builder.BoatLandingPoint();
+            var brk = Find("Trigger_BoatBreak_9sFromEastShore");
+            float breakDistance = 31f;
+            if (brk != null) { var d = brk.position - landing; d.y = 0f; breakDistance = d.magnitude; }
+
+            // Rowing-boat size, still moored alongside the deck's south edge, sitting 0.3 m deep.
+            var b = PrefabDressing.Bounds(model.gameObject);
+            float len = Mathf.Max(b.size.x, b.size.z);
+            if (len > BoatLength + 0.5f)
+            {
+                Vector3 c = b.center;
+                model.localScale *= BoatLength / len;
+                b = PrefabDressing.Bounds(model.gameObject);
+                model.position += new Vector3(c.x - b.center.x, 0f, c.z - b.center.z);
+                b = PrefabDressing.Bounds(model.gameObject);
+            }
+            var deck = Find("Dock_Deck");
+            if (deck != null && deck.GetComponent<Collider>() is Collider dc)
+            {
+                var db = dc.bounds;
+                if (b.center.z < db.min.z) model.position += new Vector3(0f, 0f, db.min.z - 0.3f - b.max.z);
+            }
+            model.position += Vector3.up * (waterY - 0.3f - b.min.y);
+            Physics.SyncTransforms();
+            b = PrefabDressing.Bounds(model.gameObject);
+
+            // The bow points along the long side, toward the open lake (the mountain).
+            bool alongX = b.size.x >= b.size.z;
+            Vector3 axis = alongX ? Vector3.right : Vector3.forward;
+            Vector3 toLanding = landing - b.center; toLanding.y = 0f;
+            if (Vector3.Dot(axis, toLanding) < 0f) axis = -axis;
+            float length = alongX ? b.size.x : b.size.z, width = alongX ? b.size.z : b.size.x;
+
+            var root = new GameObject(BoatName);
+            root.transform.SetParent(model.parent, false);
+            root.transform.SetPositionAndRotation(new Vector3(b.center.x, waterY, b.center.z), Quaternion.LookRotation(axis, Vector3.up));
+            var hull = new GameObject("Hull").transform;
+            hull.SetParent(root.transform, false);
+            model.SetParent(hull, true);
+            foreach (var c in model.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, b.center.y - waterY, 0f);
+            box.size = new Vector3(width, b.size.y, length);
+
+            // Stern lantern on a short pole.
+            float top = b.max.y - waterY;
+            var wood = WorldAssets.Get("M_Rope", new Color(0.46f, 0.37f, 0.24f), 0.05f);
+            var glow = WorldAssets.Get("M_BoatLanternGlow", new Color(1f, 0.78f, 0.42f), 0.6f);
+            glow.EnableKeyword("_EMISSION");
+            glow.SetColor("_EmissionColor", new Color(2.4f, 1.5f, 0.6f));
+            EditorUtility.SetDirty(glow);
+            Vector3 stern = new Vector3(0f, top, -length * 0.5f + 0.35f);
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.name = "Lantern_Pole";
+            Object.DestroyImmediate(pole.GetComponent<Collider>());
+            pole.transform.SetParent(hull, false);
+            pole.transform.localPosition = stern + Vector3.up * 0.35f;
+            pole.transform.localScale = new Vector3(0.04f, 0.35f, 0.04f);
+            pole.GetComponent<Renderer>().sharedMaterial = wood;
+            var lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lamp.name = "Lantern";
+            Object.DestroyImmediate(lamp.GetComponent<Collider>());
+            lamp.transform.SetParent(hull, false);
+            lamp.transform.localPosition = stern + Vector3.up * 0.82f;
+            lamp.transform.localScale = new Vector3(0.16f, 0.24f, 0.16f);
+            lamp.GetComponent<Renderer>().sharedMaterial = glow;
+            lamp.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var lightGo = new GameObject("Lantern_Light");
+            lightGo.transform.SetParent(lamp.transform, false);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.74f, 0.42f);
+            light.range = 14f;
+            light.intensity = 3f;
+            light.shadows = LightShadows.None;
+
+            var boat = root.AddComponent<Boat>();
+            // Sitting on the middle thwart: feet below the waterline so the eyes are about 1 m above the water.
+            boat.Configure(hull, light, new Vector3(0f, -0.6f, -length * 0.1f), length * 0.5f, width * 0.5f,
+                           waterY, landing, breakDistance, true);
+            EditorUtility.SetDirty(boat);
+            report.Add($"boat {length:0.0} x {width:0.0} m, breaks {breakDistance:0} m from the landing");
+        }
+
+        /// <summary>
+        /// Velocity over Lifetime needs X, Y and Z in the same curve mode, or Unity logs
+        /// "Particle Velocity curves must all be in the same mode" every frame. Older SkyBuilder clouds
+        /// set Y to a single constant and X/Z to two constants. SkyBuilder is fixed now, but it only runs in step 1,
+        /// so repair any scene that was built before the fix.
+        /// </summary>
+        static void FixParticleVelocityModes(List<string> report)
+        {
+            int fixedCount = 0;
+            foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include))
+            {
+                var v = ps.velocityOverLifetime;
+                if (!v.enabled) continue;
+                if (v.x.mode == v.y.mode && v.y.mode == v.z.mode) continue;
+                if (v.x.mode != ParticleSystemCurveMode.TwoConstants || v.z.mode != ParticleSystemCurveMode.TwoConstants
+                    || v.y.mode != ParticleSystemCurveMode.Constant)
+                {
+                    Debug.LogWarning($"[Subject22] {ps.name}: velocity curve modes differ ({v.x.mode}/{v.y.mode}/{v.z.mode}), not auto-fixed.", ps);
+                    continue;
+                }
+                Undo.RecordObject(ps, "Fix particle velocity modes");
+                float y = v.y.constant;
+                v.y = new ParticleSystem.MinMaxCurve(y, y);
+                EditorUtility.SetDirty(ps);
+                fixedCount++;
+            }
+            if (fixedCount > 0) report.Add($"fixed velocity curve modes on {fixedCount} particle system(s)");
+        }
+
+        static void AddActGates(List<string> report)
+        {
+            var old = Find(ActGatesRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(ActGatesRoot).transform;
+            var made = new List<string>();
+
+            // Cave mouths: across the tunnel, 60% of the way from the mouth node to the next one in.
+            void CaveGate(string name, CaveNode mouth, CaveNode inner, string line)
+            {
+                var p = Vector3.Lerp(mouth.p, inner.p, 0.6f);
+                float half = Mathf.Lerp(mouth.rx, inner.rx, 0.6f), head = 1.72f * Mathf.Lerp(mouth.ry, inner.ry, 0.6f);
+                Gate(root, name, p, inner.p - mouth.p, half * 2f + 3f, head + 2f, 3, 0, line);
+                made.Add(name);
+            }
+            CaveGate("ActGate_Cave_Entrance", WorldLayout.CaveEntry[0], WorldLayout.CaveEntry[1], "I should check the camp first.");
+            CaveGate("ActGate_Cave_Exit", WorldLayout.CaveExit[2], WorldLayout.CaveExit[1], "I'm not going in there. Not yet.");
+
+            // Road A: a little way up from the boat landing, across the ramp (which climbs as the angle drops).
+            var mc = WorldLayout.MountainCenter;
+            const float roadAngle = 186f;
+            float a = roadAngle * Mathf.Deg2Rad;
+            float rr = Island01Builder.RampRadius(0, roadAngle);
+            var onRamp = new Vector3(mc.x + Mathf.Cos(a) * rr, 0f, mc.z + Mathf.Sin(a) * rr);
+            if (RopeFloor(new Vector3(onRamp.x, 200f, onRamp.z), out var rampFloor))
+            {
+                Gate(root, "ActGate_Mountain_RoadA", rampFloor, new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a)), 11f, 5f, 4, 0,
+                    "Not yet. I've no reason to climb up there.");
+                made.Add("ActGate_Mountain_RoadA");
+            }
+            else report.Add("act gate: no ground on road A");
+
+            // Bridge: just onto the deck from island 1, wider than the rails (the sides are open sky).
+            var bridge = Find("Bridge_OrganizerAsset_PLACEHOLDER");
+            var deck = bridge != null ? bridge.Find("Deck") : null;
+            if (deck != null)
+            {
+                float len = deck.localScale.z;
+                var start = bridge.TransformPoint(new Vector3(0f, 0f, -len * 0.5f + 4f));
+                Gate(root, "ActGate_Bridge_Island2", start, bridge.forward, deck.localScale.x + 2f, 5f, 7, 0,
+                    "That bridge can wait. There's still too much to do on this side.");
+                made.Add("ActGate_Bridge_Island2");
+            }
+            else report.Add("act gate: no bridge deck");
+
+            report.Add("act gates: " + string.Join(", ", made));
+        }
+
+        /// <summary>
+        /// A gate standing on floor, facing forward (into the gated place): a solid wall width x height
+        /// (from 1 m under the floor) and a trigger zone 3.5 m either side of it for the line.
+        /// </summary>
+        static Subject22.Story.ActGate Gate(Transform parent, string name, Vector3 floor, Vector3 forward, float width, float height,
+            int opensAtAct, int closesAfterAct, string line)
+        {
+            forward.y = 0f; forward.Normalize();
+            const int ignoreRaycast = 2;
+            var go = new GameObject(name) { layer = ignoreRaycast };
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(floor, Quaternion.LookRotation(forward, Vector3.up));
+            var zone = go.AddComponent<BoxCollider>();
+            zone.isTrigger = true;
+            zone.center = new Vector3(0f, height * 0.5f - 1f, 0f);
+            zone.size = new Vector3(width, height, 7f);
+
+            var wallGo = new GameObject("Wall") { layer = ignoreRaycast };
+            wallGo.transform.SetParent(go.transform, false);
+            var wall = wallGo.AddComponent<BoxCollider>();
+            wall.center = new Vector3(0f, height * 0.5f - 1f, 0f);
+            wall.size = new Vector3(width, height, 0.6f);
+
+            var gate = go.AddComponent<Subject22.Story.ActGate>();
+            gate.Configure(opensAtAct, closesAfterAct, line, wall);
+            return gate;
         }
 
         static bool RopeFloor(Vector3 top, out Vector3 floor)

@@ -84,6 +84,9 @@ namespace Subject22.Interaction
             return null;
         }
 
+        // Turned off while something else owns E (e.g. rowing the boat): drop the prompt.
+        void OnDisable() => SetFocus(null);
+
         void SetFocus(IInteractable target)
         {
             if (ReferenceEquals(target, _current)) return;
