@@ -1,12 +1,12 @@
-# AGENT.md — Subject 22: state of the project and what comes next
+# Subject 22: the generated world, controls and pitfalls
 
-Read this first if you are a developer or an AI agent picking up the project.
-**Open bugs and the work still to do, by area, are in `BUGS_AND_TODO.md`.** Terrain texture painting is done by Dineth; don't repaint the splatmap.
+How the world in `SampleScene` is built and tested, the play-test controls, and the pitfalls we hit. (This file used to be `AGENT.md`; the team rules are in [../AGENTS.md](../AGENTS.md).)
+**What to do next is in [../TODO.md](../TODO.md); known bugs are in [BUGS.md](BUGS.md).** Terrain texture painting is done by Dineth; don't repaint the splatmap.
 The design is in the two PDFs in the repo root:
 - `Master Game Design Document (Subject 22).md (4).pdf`: story, acts, mechanics
 - `Environment, Terrain & Unity-MCP Specification.md.pdf`: world and zones
 
-The layout coordinates in the PDFs are a guide, not a contract. `Docs/WORLD_LAYOUT.md` has the actual layout.
+The layout coordinates in the PDFs are a guide, not a contract. [WORLD_LAYOUT.md](WORLD_LAYOUT.md) has the actual layout.
 
 - Unity 6000.6.11f1, URP, 1 unit = 1 m.
 - The scene is `Assets/Scenes/SampleScene.unity`.
@@ -133,27 +133,9 @@ Static models at their spawn markers; there's no AI yet. All share the mutated l
 
 ---
 
-## 3. Future implementation plan (suggested order)
+## 3. Future implementation plan
 
-1. **Player:** walking, crouching, vaulting, ledge climbing, ladders, swimming and interaction are done (section 0). Still to do:
-   - the **boat**: row it, the lantern, `Trigger_BoatBreak_9sFromEastShore` and the crocodile ambush
-   - climbing and hanging animations, and footstep audio
-   - health and fall damage
-2. **Story and act flow:** an act state machine driven by the `ZoneMarker` objects. Each one carries its act and notes; markers are named `Pickup_*`, `Spawn_*`, `Trigger_*`, `Interact_*` and `FastTravel_*`. Covers the hatch, ladder, radio, rat scare, cable puzzle, burial, fast travel, and the Act V flood (`FloodWater_Cave_ActV` on; the shortcut is already closed off in Act III by its high lip, `Shortcut_HighLip`).
-3. **Creature AI and animation:**
-   - The bear, wolf and alligator are skinned or static meshes with no animation clips. Get animated versions, or use Mixamo or a generic quadruped rig.
-   - Combat stats are in the GDD: white wolf 200 HP, alpha wolf 1000 HP, bear boss, and so on.
-   - There are no eagle models yet: Act IV has 3 eagles and Acts VI–VII 2 more. Spawn markers exist.
-4. **Day/night and weather:** the acts run evening → midnight → dusk, so animate the sun, fog and sky (`SkyBuilder`). Add the Act V storm.
-5. **Helicopter ending:** download "OH-1 Ninja" (id 351626, already owned) and wire up the rescue cutscene at the end of Act VII.
-6. **Art pass:**
-   - Paint the terrain textures, trees and grass after the layout is final; a rebuild of step 1 regenerates the splatmap.
-   - Import the owned tree packs (Dry Trees, Cracked Tree Trunk, European Forests, Conifers BOTD) and Destroyed Building Kit. The build mixes rubble and branch prefabs in automatically.
-   - Optionally swap the generated sky for FastSky (id 209857).
-7. **Island 2 and 3 detail:** a lighthouse interior with climbing, port dressing, and the island 2 terrain art.
-8. **Audio:** wind, the waterfall, creatures and ambience (Flooded Grounds ships some 3D sounds).
-9. **Performance:** LODs on the generated meshes, occlusion culling, a lighting bake (stale lightmaps aren't committed), and testing on the target PC.
-10. **Credits screen:** list every third-party model and pack. See `REQUIREMENTS.txt` section 4; the model source links still need filling in.
+Moved to **[../TODO.md](../TODO.md)**, with priorities for the deadline.
 
 ---
 

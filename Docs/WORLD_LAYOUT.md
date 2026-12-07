@@ -9,7 +9,7 @@ Don't hand-move the generated objects; the next rebuild replaces them.
 On a slow PC, use **Subject 22 > Build Steps** and run **1 to 6** in order, one at a time. Each step saves the scene.
 Step 1 clears `World_Root` (and builds the sky), so always follow it with steps 2–6. Steps 2–7 can be re-run on their own
 (for example, only step 2 after editing the cave nodes). Step 6 = furniture, street props, rubble / abandoned look,
-creatures with their mutation FX, the bow. Step 7 = sky, clouds and distant peaks only. See also `AGENT.md`.
+creatures with their mutation FX, the bow. Step 7 = sky, clouds and distant peaks only. See also [GENERATED_WORLD.md](GENERATED_WORLD.md).
 
 **Subject 22 > Build Main Island World (all steps)** does everything in one go. It replaces `World_Root` (terrain, cave, bunkers,
 grey-box buildings, islands 2 and 3, and the must-use props) and saves the scene.
@@ -135,7 +135,7 @@ at y -90 with billowing banks, drifting cumulus, and 16 snow-capped peaks 2–4.
 
 ## Known issues / next steps
 
-See `AGENT.md` section 3 for the full plan. Short list:
+See [../TODO.md](../TODO.md) for the full plan. Short list:
 - Ledges in the cave are ramps in the tunnel mesh. Add climb triggers at `Marker_LedgeClimb_1/2`.
 - Creatures have no AI or animation yet; eagles have no model.
 - The editor crashed with "D3D12 device removed" during heavy rebuilds; the project now runs on DirectX 11.
