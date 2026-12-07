@@ -30,8 +30,12 @@ namespace Subject22.World
         [SerializeField] float noticeExtra = 30f;
         [SerializeField] float circleRadius = 9f;
         [SerializeField] float swimSpeed = 4.5f;
-        [SerializeField] float lungeSeconds = 0.7f;
-        [SerializeField] float lungeRise = 0.6f;
+        [SerializeField] float lungeSeconds = 1.1f;
+        [SerializeField] float lungeRise = 0.9f;
+        [Tooltip("How much higher than lurking it swims while circling the boat and closing in: back and head out of the water.")]
+        [SerializeField] float circleRise = 0.3f;
+        [SerializeField] float approachSpeed = 9f;
+        bool _approaching;
         [SerializeField] float stalkRadius = 10f;
 
         Mode _mode = Mode.Lurk;
@@ -60,15 +64,26 @@ namespace Subject22.World
             _boat = boat;
             _onHit = onHit;
             Vector3 b = boat.transform.position;
-            Vector3 from = Flat(transform.position - b);
-            if (from.sqrMagnitude < 1f) from = boat.transform.right;
-            from.Normalize();
-            // Come in from wherever it is now, ending against the hull's side.
-            _lungeFrom = transform.position;
-            if (Flat(_lungeFrom - b).magnitude > circleRadius + 2f) _lungeFrom = new Vector3(b.x, lurkY, b.z) + from * circleRadius;
+            // Comes at the hull from in front of where the player is looking (a little to one side), so the attack
+            // is seen: first it swims round to that spot with its back out of the water, then it lunges.
+            var cam = Camera.main != null ? Camera.main.transform : boat.transform;
+            Vector3 look = Flat(cam.forward);
+            if (look.sqrMagnitude < 0.01f) look = Flat(boat.transform.forward);
+            Vector3 from = Quaternion.Euler(0f, Random.value < 0.5f ? 30f : -30f, 0f) * look.normalized;
+            Vector3 start = new Vector3(b.x, lurkY + circleRise, b.z) + from * circleRadius;
+            if (!WaterVolume.TryGetSurface(new Vector3(start.x, surfaceY - 0.5f, start.z), out _))
+            {
+                from = Flat(transform.position - b);
+                if (from.sqrMagnitude < 1f) from = boat.transform.right;
+                from.Normalize();
+                start = new Vector3(b.x, lurkY + circleRise, b.z) + from * circleRadius;
+            }
+            _lungeFrom = start;
             _lungeTo = new Vector3(b.x, lurkY + lungeRise, b.z) + from * (boat.HalfWidth + 1.2f);
             _t = 0f;
+            _approaching = true;
             _mode = Mode.Lunge;
+            ScreenUI.Hint("It's coming straight at the boat!", 2.5f);
             return true;
         }
 
@@ -100,11 +115,21 @@ namespace Subject22.World
         {
             if (_boat == null || _boat.Broken) { BeginStalk(); return; }
             if (!_boat.Aboard) { _mode = Mode.Lurk; return; }
-            SwimAround(_boat.transform.position, circleRadius);
+            SwimAround(_boat.transform.position, circleRadius, lurkY + circleRise);
         }
 
         void Lunge()
         {
+            if (_approaching)
+            {
+                // Swim to the start point in front of the player, back showing.
+                var p0 = Vector3.MoveTowards(transform.position, _lungeFrom, approachSpeed * Time.deltaTime);
+                Face(_lungeFrom - transform.position);
+                transform.position = p0;
+                if ((p0 - _lungeFrom).sqrMagnitude > 0.25f) return;
+                _approaching = false;
+                Face(_lungeTo - _lungeFrom);
+            }
             _t += Time.deltaTime / lungeSeconds;
             float s = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, _t));
             Vector3 p = Vector3.Lerp(_lungeFrom, _lungeTo, s);
@@ -137,7 +162,7 @@ namespace Subject22.World
             if (_biteT >= 0f) { UpdateBite(); return; }
             // A2: every so often it closes in for a lunge bite (red: no parry; swim away from it).
             if (swimming && _stalkT > biteFirstAfter && Time.time >= _nextBite) StartBite();
-            else SwimAround(_player.position, stalkRadius);
+            else SwimAround(_player.position, stalkRadius, lurkY + circleRise);
         }
 
         [Header("Lunge bite at a swimmer (A2)")]
@@ -201,7 +226,7 @@ namespace Subject22.World
         }
 
         /// <summary>Swim round a centre at a radius, eyes above water, turning back when the way ahead is dry.</summary>
-        void SwimAround(Vector3 centre, float radius)
+        void SwimAround(Vector3 centre, float radius, float height)
         {
             Vector3 off = Flat(transform.position - centre);
             if (off.sqrMagnitude < 0.25f) off = Vector3.forward * radius;
@@ -213,7 +238,7 @@ namespace Subject22.World
             Vector3 next = transform.position + want * (swimSpeed * Time.deltaTime);
             Vector3 probe = next + want * 2.5f;
             if (!WaterVolume.TryGetSurface(new Vector3(probe.x, surfaceY - 0.5f, probe.z), out _)) { _dir = -_dir; return; }
-            next.y = Mathf.MoveTowards(transform.position.y, lurkY, Time.deltaTime);
+            next.y = Mathf.MoveTowards(transform.position.y, height, Time.deltaTime);
             transform.position = next;
             Face(want);
         }

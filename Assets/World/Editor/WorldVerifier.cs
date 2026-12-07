@@ -99,6 +99,9 @@ namespace Subject22.World
                 if (c == null) continue;
                 var box = go.GetComponent<BoxCollider>();
                 r.Check(box != null && !box.isTrigger && box.bounds.size.y > 0.5f, $"{kv.Key} has no solid body to hit");
+                // The body box must match the animal (a box much bigger than the mesh gives it a long reach and aura).
+                if (box != null && PopulateBuilder.CreatureHeights.TryGetValue(kv.Key, out float tall))
+                    r.Check(box.bounds.size.y < tall * 1.3f, $"{kv.Key}'s body box is {box.bounds.size.y:0.0} m tall for a {tall:0.0} m animal");
                 r.Check(Mathf.Approximately(c.MaxHealth, kv.Value.health), $"{kv.Key} has {c.MaxHealth} HP, the GDD says {kv.Value.health}");
                 r.Check(c.Moves.Count > 0, $"{kv.Key} has no attacks");
                 bool red = false, yellow = false;
@@ -113,15 +116,10 @@ namespace Subject22.World
 
                 // It can move: open ground round it in at least three directions.
                 var b = box != null ? box.bounds : new Bounds(go.transform.position, Vector3.one);
-                int open = 0;
-                for (int i = 0; i < 8; i++)
-                {
-                    var dir = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
-                    var at = new Vector3(b.center.x, b.min.y, b.center.z) + dir * (Mathf.Max(b.extents.x, b.extents.z) + 1.5f);
-                    if (!Physics.Raycast(at + Vector3.up * 1.5f, Vector3.down, out var g, 3.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                    if (g.normal.y > 0.45f && Mathf.Abs(g.point.y - b.min.y) < 1.2f && !WaterVolume.TryGetSurface(g.point + Vector3.up * 0.4f, out _)) open++;
-                }
-                r.Warn(open >= 3, $"{kv.Key} has open ground on only {open}/8 sides: it may be stuck where it stands");
+                var why = new List<string>();
+                int open = PlayableBuilder.OpenSides(b, box, why);
+                r.Check(open >= 3, $"{kv.Key} has open ground on only {open}/8 sides (body {b.size.x:0.0} x {b.size.y:0.0} x {b.size.z:0.0} m, feet at y {b.min.y:0.0}, " +
+                                   $"root at y {go.transform.position.y:0.0}, scale {go.transform.lossyScale.x:0.00}): {string.Join(", ", why)}");
             }
         }
 

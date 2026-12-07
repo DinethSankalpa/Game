@@ -40,6 +40,8 @@ namespace Subject22.Combat
         [SerializeField] float runSpeed = 6f;
         [SerializeField] float turnSpeed = 320f;
         [SerializeField] float noticeRange = 16f;
+        [Tooltip("Notices the player this close even without a line of sight.")]
+        [SerializeField] float hearRange = 9f;
         [Tooltip("Walks home when the player leads it this far from home.")]
         [SerializeField] float leashRange = 40f;
         [SerializeField, Range(1, 7)] int activeFromAct = 1;
@@ -125,7 +127,9 @@ namespace Subject22.Combat
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetForPlayMode() => Killed = null;
+        static void ResetForPlayMode() { Killed = null; _auraTaught = false; _sleepTaught = false; }
+
+        static bool _auraTaught, _sleepTaught;
 
         void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
         void OnDisable() => Active.Remove(this);
@@ -202,7 +206,13 @@ namespace Subject22.Combat
             switch (_state)
             {
                 case State.Dormant:
-                    if (AwakeNow) Go(State.Idle);
+                    if (AwakeNow) { Go(State.Idle); break; }
+                    // Testing aid: say why it's ignoring you (the act gates normally keep you out of its place).
+                    if (!_sleepTaught && _player != null && Flat(_player.position - _pos).magnitude < 14f)
+                    {
+                        _sleepTaught = true;
+                        ScreenUI.Hint($"(Testing) This {displayName.ToLowerInvariant()} sleeps until Act {activeFromAct}. Press O to wake every animal.", 5f);
+                    }
                     break;
                 case State.Idle: UpdateIdle(); break;
                 case State.Notice:
@@ -493,7 +503,15 @@ namespace Subject22.Combat
             if (_auraTick >= 1f)
             {
                 _auraTick = 0f;
-                if (_auraDamage > 0.01f) _survivor.Damage(_auraDamage);
+                if (_auraDamage > 0.01f)
+                {
+                    _survivor.Damage(_auraDamage);
+                    if (!_auraTaught)
+                    {
+                        _auraTaught = true;
+                        ScreenUI.Hint($"The {displayName.ToLowerInvariant()} gives off radiation: it hurts within a few metres, more up close.", 5f);
+                    }
+                }
                 _auraDamage = 0f;
             }
         }
@@ -581,6 +599,8 @@ namespace Subject22.Combat
             var eye = _pos + Vector3.up * _height * 0.8f;
             var chest = _player.position + Vector3.up * 1.2f;
             if ((chest - eye).sqrMagnitude > range * range) return false;
+            // Close by it hears or smells you, round corners and through fences.
+            if ((chest - eye).sqrMagnitude < hearRange * hearRange) return true;
             foreach (var h in Physics.RaycastAll(eye, chest - eye, (chest - eye).magnitude, ~(1 << 2), QueryTriggerInteraction.Ignore))
             {
                 if (IsOwn(h.collider) || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;

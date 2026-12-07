@@ -1093,14 +1093,14 @@ namespace Subject22.World
 
         static CreatureStats Dog(int act, string flag) => new CreatureStats
         {
-            name = "Mutated dog", health = 120f, act = act, flag = flag, walk = 1.5f, run = 6.5f, notice = 15f,
+            name = "Mutated dog", health = 120f, act = act, flag = flag, walk = 1.5f, run = 6.5f, notice = 18f,
             moves = new[] { M("Bite", Subject22.Combat.Telegraph.Red, 12f, 1.3f, 0.55f, 1.0f, 0.6f, 1.4f) },
             loot = new[] { ("Bandage", 1) },
         };
 
         static CreatureStats Wolf(int act, string flag, (string, int)[] loot) => new CreatureStats
         {
-            name = "Mutated white wolf", health = 200f, act = act, flag = flag, walk = 1.6f, run = 7.5f, notice = 18f,
+            name = "Mutated white wolf", health = 200f, act = act, flag = flag, walk = 1.6f, run = 7.5f, notice = 22f,
             moves = new[]
             {
                 M("Bite", Subject22.Combat.Telegraph.Red, 14f, 1.4f, 0.5f, 1.0f, 0.5f, 1.2f),
@@ -1121,7 +1121,7 @@ namespace Subject22.World
             { "Creature_Wolf_C", Wolf(7, "act7_pack_wolf_c_defeated", new[] { ("Bandage", 1) }) },
             { "Creature_AlphaWolf", new CreatureStats
             {
-                name = "Mutated alpha wolf", health = 1000f, boss = true, act = 7, flag = "act7_alpha_wolf_defeated", walk = 1.6f, run = 7.5f, notice = 22f,
+                name = "Mutated alpha wolf", health = 1000f, boss = true, act = 7, flag = "act7_alpha_wolf_defeated", walk = 1.6f, run = 7.5f, notice = 24f,
                 moves = new[]
                 {
                     M("Bite", Subject22.Combat.Telegraph.Red, 25f, 1.8f, 0.5f, 1.0f, 0.6f, 1.4f),
@@ -1131,7 +1131,7 @@ namespace Subject22.World
             } },
             { "Creature_BearBoss", new CreatureStats
             {
-                name = "Mutated white bear", health = 1000f, boss = true, act = 3, flag = "act3_bear_defeated", walk = 1.4f, run = 5.2f, notice = 18f,
+                name = "Mutated white bear", health = 1000f, boss = true, act = 3, flag = "act3_bear_defeated", walk = 1.4f, run = 5.2f, notice = 13f,
                 moves = new[]
                 {
                     // A swipe combo: two paw strikes, each its own yellow wind-up.
@@ -1162,7 +1162,31 @@ namespace Subject22.World
                 var lb = LocalMeshBounds(go);
                 var box = go.AddComponent<BoxCollider>();
                 box.center = lb.center;
-                box.size = Vector3.Max(lb.size, Vector3.one * 0.1f);
+                // The size is in the model's own units: the wolf model imports 100x small and step 6 scales it up
+                // ~150x, so a "0.1" floor here once made the wolves 15 m boxes. Keep the floor at 5 cm in the world.
+                var ls = go.transform.lossyScale;
+                box.size = Vector3.Max(lb.size, new Vector3(0.05f / Mathf.Abs(ls.x), 0.05f / Mathf.Abs(ls.y), 0.05f / Mathf.Abs(ls.z)));
+                Physics.SyncTransforms();
+                // The bear's marker is on the rock above the cave exit, where it can never reach the player (it won't
+                // jump down). Put it on the path below instead, past the rock shelter towards the dock, facing the
+                // shelter: leaving the cave, you meet it (GDD Act III: the bear at the cave exit).
+                if (kv.Key == "Creature_BearBoss" && BearSpot(out var bearAt, out float bearYaw))
+                {
+                    go.transform.rotation = Quaternion.Euler(0f, bearYaw, 0f) * modelRot;
+                    Physics.SyncTransforms();
+                    var bb = box.bounds;
+                    go.transform.position += new Vector3(bearAt.x - bb.center.x, bearAt.y - bb.min.y, bearAt.z - bb.center.z);
+                    Physics.SyncTransforms();
+                    made.Add($"bear moved down to the path at {bearAt:F0}");
+                }
+                // Step 6 stands each model on the highest thing under its marker, which can be a tent, a table or a
+                // container roof: from up there it can't go anywhere. Move it to the nearest open ground.
+                if (OpenSides(box.bounds, box) < 5 && FindOpenGround(box, 16f, out var delta))
+                {
+                    go.transform.position += delta;
+                    Physics.SyncTransforms();
+                    made.Add($"{kv.Key} moved {delta.magnitude:0.0} m to open ground");
+                }
 
                 var loot = new List<Subject22.Combat.Creature.Loot>();
                 foreach (var (item, n) in s.loot)
@@ -1177,6 +1201,97 @@ namespace Subject22.World
                 made.Add($"{kv.Key} ({s.health:0} HP, {s.moves.Length} moves)");
             }
             report.Add("creatures: " + string.Join(", ", made));
+        }
+
+        /// <summary>
+        /// Where the bear waits: on the ground 14 m down the path from the rock shelter towards the dock, facing the
+        /// shelter (the first open spot found near there).
+        /// </summary>
+        static bool BearSpot(out Vector3 at, out float yaw)
+        {
+            at = Vector3.zero;
+            yaw = 0f;
+            var shelter = WorldLayout.RockShelter;
+            var dock = new Vector3(5f, 0f, 104f);   // the path's dock end (WorldLayout.Paths: cave exit -> shelter -> dock)
+            var dir = dock - shelter; dir.y = 0f; dir.Normalize();
+            for (float along = 14f; along <= 22f; along += 2f)
+            foreach (float side in new[] { 0f, 3f, -3f, 6f, -6f })
+            {
+                var p = shelter + dir * along + Vector3.Cross(Vector3.up, dir) * side;
+                if (!GroundNear(new Vector3(p.x, 60f, p.z), 0f, 80f, null, out var g)) continue;
+                if (WaterVolume.TryGetSurface(g + Vector3.up * 0.4f, out _)) continue;
+                var body = new Bounds(g + Vector3.up * 1.4f, new Vector3(2.4f, 2.6f, 2.4f));
+                if (OpenSides(body) < 6) continue;
+                at = g;
+                var face = shelter - g; face.y = 0f;
+                yaw = Quaternion.LookRotation(face).eulerAngles.y;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// How many of 8 directions round a body (its world box) have walkable ground at its feet' level just past
+        /// it: flat enough, within 0.8 m up or down, not deep water. Shared with the verifier.
+        /// </summary>
+        public static int OpenSides(Bounds b, Collider self = null) => OpenSides(b, self, null);
+
+        /// <summary>As above; `why` collects, per direction, what was found there (for the verifier's message).</summary>
+        public static int OpenSides(Bounds b, Collider self, List<string> why)
+        {
+            int open = 0;
+            float reach = Mathf.Max(b.extents.x, b.extents.z) + 1.5f;
+            for (int i = 0; i < 8; i++)
+            {
+                var dir = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
+                var at = new Vector3(b.center.x, b.min.y, b.center.z) + dir * reach;
+                if (!GroundNear(at, 1.5f, 3.5f, self, out var g)) { why?.Add($"{i * 45}°: no ground"); continue; }
+                if (Mathf.Abs(g.y - b.min.y) >= 0.8f) { why?.Add($"{i * 45}°: ground {g.y - b.min.y:+0.0;-0.0} m"); continue; }
+                if (WaterVolume.TryGetSurface(g + Vector3.up * 0.4f, out _)) { why?.Add($"{i * 45}°: water"); continue; }
+                open++;
+            }
+            return open;
+        }
+
+        /// <summary>The highest walkable surface (normal up) under a point, skipping the given collider.</summary>
+        static bool GroundNear(Vector3 at, float above, float depth, Collider self, out Vector3 ground)
+        {
+            ground = at;
+            bool found = false;
+            foreach (var h in Physics.RaycastAll(at + Vector3.up * above, Vector3.down, above + depth, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider == self || h.normal.y < 0.6f || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                if (h.collider.GetComponentInParent<Subject22.Combat.Creature>() != null) continue;
+                if (!found || h.point.y > ground.y) { ground = h.point; found = true; }
+            }
+            return found;
+        }
+
+        /// <summary>The nearest spot (up to `radius` away) where the body fits on the ground with open ground all round.</summary>
+        static bool FindOpenGround(BoxCollider body, float radius, out Vector3 delta)
+        {
+            delta = Vector3.zero;
+            var b = body.bounds;
+            for (float r = 1f; r <= radius; r += 1f)
+            {
+                int steps = Mathf.Max(12, Mathf.RoundToInt(r * 4f));
+                for (int i = 0; i < steps; i++)
+                {
+                    float a = i * Mathf.PI * 2f / steps;
+                    var probe = new Vector3(b.center.x + Mathf.Cos(a) * r, b.min.y, b.center.z + Mathf.Sin(a) * r);
+                    // Ground at most 3 m above or 6 m below where it stands now: the same yard, not a roof or a cliff.
+                    if (!GroundNear(probe, 3f, 9f, body, out var g)) continue;
+                    if (WaterVolume.TryGetSurface(g + Vector3.up * 0.4f, out _)) continue;
+                    var moved = new Bounds(new Vector3(g.x, g.y + b.extents.y + 0.05f, g.z), b.size);
+                    bool blocked = false;
+                    foreach (var c in Physics.OverlapBox(moved.center, b.extents * 0.95f, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+                        if (c != body && !(c is TerrainCollider)) { blocked = true; break; }
+                    if (blocked || OpenSides(moved, body) < 6) continue;
+                    delta = new Vector3(g.x - b.center.x, g.y - b.min.y, g.z - b.center.z);
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>The meshes' bounds in the root's own space (skinned renderers' bounds are loose; see MeshBounds).</summary>
@@ -1330,7 +1445,7 @@ namespace Subject22.World
             var list = new List<PlayerDevTools.Destination>();
             void Add(string label, Vector3? at, float yaw = 0f)
             {
-                if (at.HasValue) list.Add(new PlayerDevTools.Destination { label = label, position = at.Value, yaw = yaw });
+                if (at.HasValue) list.Add(new PlayerDevTools.Destination { label = label, position = AwayFromCreatures(at.Value, ref yaw), yaw = yaw });
             }
             Vector3? Marker(string name, float from = 60f)
             {
@@ -1372,6 +1487,17 @@ namespace Subject22.World
             var sc = WorldLayout.CaveShortcut;
             var toShortcut = sc[sc.Length - 2].p - sc[sc.Length - 1].p; toShortcut.y = 0f;
             Add("Cave chamber B: Act V flooded shortcut (K floods)", Ground(sc[sc.Length - 1].p, 1f, 3f), Quaternion.LookRotation(toShortcut).eulerAngles.y);
+            // Fights: 12 m from each, facing it (press O first to wake animals from later acts).
+            foreach (var (label, creature) in new[] { ("Fight: bear boss (past the rock shelter)", "Creature_BearBoss"),
+                                                      ("Fight: wolf pack (island 2 port)", "Creature_AlphaWolf"),
+                                                      ("Fight: 2 dogs (housing area)", "Creature_MutatedDog_A") })
+            {
+                var c = Find(creature);
+                if (c == null) continue;
+                float fy = 0f;
+                var at = AwayFromCreatures(c.position, ref fy);
+                if ((at - c.position).sqrMagnitude > 25f) Add(label, at, fy);
+            }
 
             var so = new SerializedObject(tools);
             var prop = so.FindProperty("destinations");
@@ -1385,6 +1511,32 @@ namespace Subject22.World
             }
             so.ApplyModifiedPropertiesWithoutUndo();
             report.Add($"{list.Count} teleports");
+        }
+
+        /// <summary>
+        /// A teleport that lands next to a creature drops you into its jaws before you can see it. Move such a spot
+        /// 12 m away from the creature (on ground, out of water), facing it, so the fight starts in view.
+        /// </summary>
+        static Vector3 AwayFromCreatures(Vector3 spot, ref float yaw)
+        {
+            foreach (var c in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsSortMode.None))
+            {
+                var away = spot - c.transform.position; away.y = 0f;
+                if (away.magnitude >= 10f || Mathf.Abs(spot.y - c.transform.position.y) > 8f) continue;
+                var dir = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.right;
+                // Try straight away from it first, then round it.
+                foreach (float turn in new[] { 0f, 40f, -40f, 80f, -80f, 120f, -120f, 180f })
+                {
+                    var d = Quaternion.Euler(0f, turn, 0f) * dir;
+                    var probe = c.transform.position + d * 12f;   // inside every animal's notice range, so it comes for you
+                    if (!GroundNear(new Vector3(probe.x, spot.y, probe.z), 12f, 24f, null, out var g)) continue;
+                    if (Mathf.Abs(g.y - spot.y) > 6f || WaterVolume.TryGetSurface(g + Vector3.up * 0.4f, out _)) continue;
+                    if (Physics.CheckCapsule(g + Vector3.up * 0.45f, g + Vector3.up * 1.45f, 0.3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                    yaw = Quaternion.LookRotation(-d).eulerAngles.y;
+                    return g;
+                }
+            }
+            return spot;
         }
 
         /// <summary>Ground at the foot of a climb wall, facing its first ledge.</summary>

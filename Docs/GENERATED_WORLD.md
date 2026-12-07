@@ -29,6 +29,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
 | Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
+| Shift + F5–F8 | Cave chamber B (Act V shortcut); fights, 12 m from the animals: bear boss, wolf pack, housing dogs (press O first to wake them) |
 | O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII), and lets you take the Act IV boat early. Teleports still go anywhere |
 | M | World map: the places you've found, found camps, you and the objective. Wheel zooms, drag pans. Click a green camp, then click it again (or Enter) to fast travel. Fast travel opens at the church bunker (or with O) |
 | F | Switch your light: electric torch, lantern, firetorch (needs the lighter), off |
@@ -126,7 +127,7 @@ They fight (`Combat/Creature.cs`, set up by step 8 from `PlayableBuilder.Creatur
 
 | Creature | Where | Act | Health | Attacks (yellow = parry or dodge, red = dodge only) |
 |---|---|---|---|---|
-| Bear boss | Ledge over the cave exit (it wears a "lab collar") | III | 1000 | paw strike ×2 (yellow), charge (red), bite (red) |
+| Bear boss | On the path below the cave exit, past the rock shelter (step 8 moves it down from its marker on the rock, where it couldn't reach you; it wears a "lab collar") | III | 1000 | paw strike ×2 (yellow), charge (red), bite (red) |
 | White wolf | Camp | II | 200 | bite (red), lunge (yellow) |
 | Alpha wolf and 3 wolves | Island 2 port | VII | 1000 / 200 | bite (red), lunge (yellow) |
 | Mutated dog | Town | I | 120 | bite (red) |
