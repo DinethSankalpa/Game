@@ -80,6 +80,8 @@ namespace Subject22.Combat
         Color[][] _baseColours;
         Light _glow;
         AudioSource _audio;
+        AnimalKind _kind;
+        float _nextCall, _hurtCallAt;
         GameObject _fx;
 
         // Attacking.
@@ -174,11 +176,16 @@ namespace Subject22.Combat
             _glow.shadows = LightShadows.None;
             _glow.enabled = false;
 
+            _kind = AnimalVoices.KindOf(displayName + " " + name);
             _audio = gameObject.AddComponent<AudioSource>();
             _audio.spatialBlend = 1f;
-            _audio.minDistance = 4f;
-            _audio.maxDistance = 45f;
+            _audio.dopplerLevel = 0f;
+            // Linear fall-off: loud up close and still heard across a clearing (a wolf's howl carries further).
+            _audio.rolloffMode = AudioRolloffMode.Linear;
+            _audio.minDistance = 3f;
+            _audio.maxDistance = _kind == AnimalKind.Wolf || boss ? 90f : 60f;
             _audio.playOnAwake = false;
+            _nextCall = Time.time + UnityEngine.Random.Range(2f, 8f);
         }
 
         void Start()
@@ -243,7 +250,8 @@ namespace Subject22.Combat
         {
             if (s == State.Notice)
             {
-                Play(boss ? CombatSounds.Roar : CombatSounds.Growl, boss ? 0.8f : (_height < 1.2f ? 1.25f : 1f), 1f);
+                Call(AnimalCall.Alert, 1f);
+                _nextCall = Time.time + UnityEngine.Random.Range(2.5f, 4f);
                 if (PlayerCombat.Instance != null) PlayerCombat.Instance.TeachControlsOnce();
             }
             if (s == State.Idle) _nextWander = Time.time + UnityEngine.Random.Range(2f, 5f);
@@ -257,6 +265,12 @@ namespace Subject22.Combat
         {
             if (_player == null) return;
             if (CanSeePlayer(noticeRange)) { Go(State.Notice); return; }
+            // Now and then a growl, grunt or (wolves) a howl, so you hear it before you see it.
+            if (Time.time >= _nextCall)
+            {
+                _nextCall = Time.time + (_kind == AnimalKind.Wolf ? UnityEngine.Random.Range(14f, 26f) : UnityEngine.Random.Range(7f, 14f));
+                if ((_player.position - _pos).sqrMagnitude < _audio.maxDistance * _audio.maxDistance) Call(AnimalCall.Idle, 0.7f);
+            }
             if (Time.time >= _nextWander)
             {
                 var r = UnityEngine.Random.insideUnitCircle * 4f;
@@ -277,6 +291,12 @@ namespace Subject22.Combat
             bool unreachable = _fpc != null && _fpc.MovementSuspended && dist > ReachOf(1.6f) + 1f;
             _unreachableFor = unreachable ? _unreachableFor + dt : 0f;
             if (_unreachableFor > 6f) { _unreachableFor = 0f; Go(State.Return); return; }
+
+            if (Time.time >= _nextCall)
+            {
+                _nextCall = Time.time + UnityEngine.Random.Range(1.8f, 3.5f);
+                Call(AnimalCall.Chase, 0.8f);
+            }
 
             int pick = PickMove(dist);
             float facing = Vector3.Angle(Forward, to);
@@ -345,6 +365,9 @@ namespace Subject22.Combat
             _strikesLeft = moves[move].repeats;
             _struck = false;
             Go(State.Attack);
+            // The wind-up snarl is the sound cue to parry or dodge (deeper for a red, unblockable move).
+            Call(AnimalCall.Snarl, 1f, moves[move].telegraph == Telegraph.Red ? 0.88f : 1.05f);
+            _nextCall = Time.time + UnityEngine.Random.Range(2f, 3.5f);
             if (PlayerCombat.Instance != null) PlayerCombat.Instance.WarnIncoming(moves[move].telegraph, moves[move].windup);
         }
 
@@ -364,7 +387,7 @@ namespace Subject22.Combat
                     _lungeFrom = _pos;
                     _lungeDir = Forward;
                     _lungeDone = 0f;
-                    Play(CombatSounds.Bite, _height < 1.2f ? 1.3f : boss ? 0.7f : 1f, 0.9f);
+                    Play(CombatSounds.Bite, _kind == AnimalKind.Bear ? 0.7f : _kind == AnimalKind.Dog ? 1.2f : 1f, 1f);
                 }
                 return;
             }
@@ -429,6 +452,7 @@ namespace Subject22.Combat
             _flashUntil = Time.time + 0.12f;
             _shownUntil = Time.time + 8f;
             if (_health <= 0f) { Die(); return; }
+            if (Time.time >= _hurtCallAt) { _hurtCallAt = Time.time + 0.6f; Call(AnimalCall.Hurt, 0.9f); }
 
             if (_state == State.Idle || _state == State.Dormant || _state == State.Return || _state == State.Notice)
             {
@@ -448,7 +472,7 @@ namespace Subject22.Combat
             _deathT = 0f;
             if (_fx != null) _fx.SetActive(false);
             if (!string.IsNullOrEmpty(killedFlag)) StoryState.Set(killedFlag);
-            Play(boss ? CombatSounds.Roar : CombatSounds.Growl, boss ? 0.6f : 0.8f, 1f);
+            Call(AnimalCall.Death, 1f);
             ScreenUI.Hint($"{displayName} is dead.", 3f);
             Killed?.Invoke(this);
         }
@@ -675,6 +699,14 @@ namespace Subject22.Combat
                     r.SetPropertyBlock(_block, m);
                 }
             }
+        }
+
+        /// <summary>One of its calls (AnimalVoices); smaller animals of a kind sound a little higher.</summary>
+        void Call(AnimalCall call, float volume, float pitch = 1f)
+        {
+            if (_kind == AnimalKind.Dog && _height > 1.2f) pitch *= 0.85f;
+            if (_kind == AnimalKind.Wolf && boss) pitch *= 0.85f;
+            Play(AnimalVoices.Get(_kind, call), pitch, volume);
         }
 
         void Play(AudioClip clip, float pitch, float volume)

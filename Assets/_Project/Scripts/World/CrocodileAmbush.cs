@@ -84,7 +84,39 @@ namespace Subject22.World
             _approaching = true;
             _mode = Mode.Lunge;
             ScreenUI.Hint("It's coming straight at the boat!", 2.5f);
+            Call(Combat.AnimalCall.Snarl, 1f);
             return true;
+        }
+
+        AudioSource _audio;
+
+        /// <summary>Its rumble and hiss (generated, Combat.AnimalVoices).</summary>
+        void Call(Combat.AnimalCall call, float volume)
+        {
+            EnsureAudio();
+            _audio.pitch = Random.Range(0.92f, 1.08f);
+            _audio.PlayOneShot(Combat.AnimalVoices.Get(Combat.AnimalKind.Crocodile, call), volume);
+        }
+
+        void EnsureAudio()
+        {
+            if (_audio == null)
+            {
+                _audio = gameObject.AddComponent<AudioSource>();
+                _audio.spatialBlend = 1f;
+                _audio.dopplerLevel = 0f;
+                _audio.rolloffMode = AudioRolloffMode.Linear;
+                _audio.minDistance = 3f;
+                _audio.maxDistance = 60f;
+                _audio.playOnAwake = false;
+            }
+        }
+
+        void Snap()
+        {
+            EnsureAudio();
+            _audio.pitch = 0.75f;
+            _audio.PlayOneShot(Combat.CombatSounds.Bite, 1f);
         }
 
         void Update()
@@ -108,6 +140,7 @@ namespace Subject22.World
             {
                 _mode = Mode.Circle;
                 ScreenUI.Hint("Something is moving in the water...", 3f);
+                Call(Combat.AnimalCall.Alert, 1f);
             }
         }
 
@@ -139,6 +172,7 @@ namespace Subject22.World
             if (_t < 1f) return;
             var hit = _onHit;
             _onHit = null;
+            Snap();
             hit?.Invoke();
             BeginStalk();
         }
@@ -181,6 +215,7 @@ namespace Subject22.World
             if (off.sqrMagnitude < 0.01f) off = Vector3.back;
             _biteFrom = new Vector3(_player.position.x, lurkY, _player.position.z) + off.normalized * 4f;
             if (Combat.PlayerCombat.Instance != null) Combat.PlayerCombat.Instance.WarnIncoming(Combat.Telegraph.Red, biteWindup);
+            Call(Combat.AnimalCall.Snarl, 1f);
         }
 
         void UpdateBite()
@@ -205,6 +240,7 @@ namespace Subject22.World
                 Face(dir);
                 return;
             }
+            Snap();
             if (Flat(_player.position - transform.position).magnitude < 3f && Combat.PlayerCombat.Instance != null)
                 Combat.PlayerCombat.Instance.ReceiveAttack(Combat.Telegraph.Red, biteDamage, transform.position);
             _biteT = -1f;
