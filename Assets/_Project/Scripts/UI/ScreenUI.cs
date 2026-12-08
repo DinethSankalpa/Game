@@ -21,7 +21,7 @@ namespace Subject22.UI
         float _subtitleUntil;
 
         string _hint;
-        float _hintUntil;
+        float _hintUntil, _hintShownAt;
 
         Color _fadeColour = Color.clear;
         Coroutine _fadeRoutine;
@@ -64,6 +64,7 @@ namespace Subject22.UI
         public static void Hint(string text, float seconds = 5f)
         {
             var ui = Instance;
+            if (ui._hint != text) ui._hintShownAt = Time.time;
             ui._hint = text;
             ui._hintUntil = Time.time + seconds;
         }
@@ -125,22 +126,30 @@ namespace Subject22.UI
             GUI.depth = -100;
             EnsureStyles();
 
+            float S = HudStyle.S;
             if (!string.IsNullOrEmpty(_subtitle))
             {
-                float w = Mathf.Min(Screen.width - 80f, 1100f);
-                var rect = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.82f, w, Screen.height * 0.12f);
-                ShadowLabel(rect, _subtitle, _subtitleStyle, Color.white);
+                // Subtitles: Barlow on a soft dark band that fades at its ends.
+                var st = HudStyle.Style(HudStyle.Body, 27f, TextAnchor.MiddleCenter);
+                float w = Mathf.Min(Screen.width - 120f * S, 1150f * S);
+                float th = HudStyle.Height(_subtitle, st, w);
+                var rect = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.86f - th * 0.5f, w, th);
+                HudStyle.Draw(new Rect(rect.x - 140f * S, rect.y - 12f * S, rect.width + 280f * S, rect.height + 24f * S), HudStyle.Band, new Color(0f, 0f, 0f, 0.5f));
+                HudStyle.Text(rect, _subtitle, st, HudStyle.Cream);
             }
 
             if (!string.IsNullOrEmpty(_hint))
             {
-                float w = Mathf.Min(Screen.width - 80f, 900f);
-                var rect = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.08f, w, Screen.height * 0.1f);
-                var old = GUI.color;
-                GUI.color = new Color(0f, 0f, 0f, 0.55f);
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                GUI.color = old;
-                ShadowLabel(rect, _hint, _hintStyle, new Color(1f, 0.93f, 0.7f));
+                // Hints: top left under the objective, an "!" in a circle, gold *keywords*, fading in and out.
+                float left = Mathf.Clamp01((_hintUntil - Time.time) / 0.4f);
+                float a = Mathf.Min(left, Mathf.Clamp01((Time.time - _hintShownAt) / 0.25f));
+                var st = HudStyle.Style(HudStyle.Body, 20f, TextAnchor.UpperLeft);
+                float w = Mathf.Min(Screen.width * 0.42f, 620f * S);
+                float x = 30f * S + 34f * S, y = 160f * S;
+                float th = HudStyle.Height(_hint, st, w);
+                HudStyle.Draw(new Rect(x - 52f * S, y - 12f * S, w + 90f * S, th + 24f * S), HudStyle.Band, new Color(0f, 0f, 0f, 0.38f * a));
+                HudStyle.Draw(new Rect(x - 34f * S, y + 1f * S, 24f * S, 24f * S), HudStyle.Alert, new Color(1f, 1f, 1f, a));
+                HudStyle.Text(new Rect(x, y, w, th), _hint, st, HudStyle.Cream, a);
             }
 
             if (_fadeColour.a > 0.001f)

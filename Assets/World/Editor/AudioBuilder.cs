@@ -58,7 +58,7 @@ namespace Subject22.World
                 var imp = (AudioImporter)AssetImporter.GetAtPath(p);
                 var s = imp.defaultSampleSettings;
                 var fn = System.IO.Path.GetFileName(p);
-                bool loop = fn.StartsWith("Amb_") || fn.StartsWith("Radio_");
+                bool loop = fn.StartsWith("Amb_") || fn.StartsWith("Radio_") || fn.StartsWith("Clock_");
                 var want = loop ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                 if (s.loadType == want && imp.forceToMono == !loop) continue;
                 s.loadType = want;
@@ -112,6 +112,7 @@ namespace Subject22.World
                 ("Radio.Static", new[] { "Radio_Static.mp3", "Radio_Interference.mp3" }),
                 ("Radio.Morse", new[] { "Radio_Morse.mp3" }),
                 ("Music.Drum", new[] { "Music_Drum.mp3" }),
+                ("World.ClockTick", new[] { "Clock_Ticking.mp3" }),
             };
             var list = new List<SoundBank.Entry>();
             foreach (var (key, files) in map)
@@ -154,6 +155,16 @@ namespace Subject22.World
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 if (t.name == "RadPond_Main" || t.name.StartsWith("RadPool_"))
                     n += Src(g, "Amb_Water_" + t.name, t.position + Vector3.up * 0.5f, C("Amb_LakeWaves.mp3"), t.name == "RadPond_Main" ? 0.5f : 0.35f, 1f, 3f, t.name == "RadPond_Main" ? 26f : 14f);
+            // The Act I clock ticks until its batteries are taken (the source sits on the pickup, which hides).
+            var clock = GameObject.Find("Prop_WallClock_2Batteries");
+            if (clock != null)
+            {
+                foreach (var oldTick in clock.GetComponentsInChildren<Transform>(true))
+                    if (oldTick != null && oldTick.name == "Amb_ClockTick") Object.DestroyImmediate(oldTick.gameObject);
+                var pickup = clock.GetComponentInChildren<Subject22.Items.Pickup>(true);
+                var holder = pickup != null ? pickup.transform : clock.transform;
+                if (Src(holder, "Amb_ClockTick", holder.position + Vector3.up * 0.1f, C("Clock_Ticking.mp3"), 0.8f, 1f, 1.5f, 14f) > 0) n++;
+            }
             var moat = GameObject.Find("Water_GreatLake_Moat");
             if (moat != null) n += Src(g, "Amb_Water_Moat", moat.transform.position + Vector3.up * 0.5f, C("Amb_LakeWaves.mp3"), 0.4f, 1f, 6f, 30f);
             return n;

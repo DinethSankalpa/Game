@@ -670,6 +670,7 @@ namespace Subject22.Player
         }
 
         /// <summary>True while swimming with the eyes under the surface.</summary>
+        public bool Swimming => _state == State.Swimming;
         public bool Underwater => _state == State.Swimming && _underwater;
         public float BreathLeft => Mathf.Max(0f, _breath);
 

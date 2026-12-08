@@ -64,7 +64,7 @@ namespace Subject22.UI
             {
                 bool canOpen = Cursor.lockState == CursorLockMode.Locked && (_fpc == null || _fpc.InputEnabled)
                                && (_survivor == null || !_survivor.Recovering);
-                if (canOpen && kb[key].wasPressedThisFrame) Open();
+                if (canOpen && !TutorialCards.IsOpen && kb[key].wasPressedThisFrame) Open();
                 return;
             }
 

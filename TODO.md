@@ -68,6 +68,8 @@ Rules for all tasks:
 | U5 | **P0** | **Pause menu done in part (`UI/PauseMenu.cs`):** Esc pauses (time stopped, cursor free) with Resume, **Developer: free roam (no act gates)** for testing the world, and Quit. **Still to do:** the main menu, Save/Load (S6), Settings. **Main menu and pause menu:** New game, Continue, Settings (mouse sensitivity, volume, FOV, key bindings U8), Quit. **Esc opens the pause menu** (Resume, Save, Load, Settings, Quit to menu), with time stopped and the cursor freed. | The build starts at the menu and can be paused, saved and quit. | New `Menu` scene or overlay | 3 h | |
 | U6 | P1 | **Credits screen** listing every third-party asset and model (from `REQUIREMENTS.txt`). Needs the source links still marked TODO. | Shown after the ending and from the menu. | UI | 1.5 h | |
 
+| U10 | P1 | **UI pass, part 2 (from `references/`, Far Cry Primal style).** Done on `feature/ui-polish`: `HudStyle` (Barlow fonts, gold/cream palette, icons), modern vitals with icons and a critical-health red vignette, key-glyph prompt with hold ring, subtitles on a soft band, "!" hints with gold keywords, pickup feed, act-complete banner (`ActBanner`), tutorial cards (`TutorialCards`, 10 cards with pictures from **Subject 22 > Capture Tutorial Images**). **Still to do:** check every screen in play, a heartbeat sound at critical health, the inventory wheel and pause menu in `HudStyle`, real crafting card once I4 exists. | | `Scripts/UI` | 3 h | |
+
 ## 3b. Survival: inventory, food and water, loot
 
 | ID | Pri | Task | Done when | Where | Est. | Who |

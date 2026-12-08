@@ -117,7 +117,7 @@ namespace Subject22.Combat
         public float RunSpeed => runSpeed;
         public Quaternion ModelRotation => modelRotation;
         bool Engaged => _state == State.Notice || _state == State.Chase || _state == State.Attack || _state == State.Recover || _state == State.Stagger;
-        bool AwakeNow => !ActGate.Enforced || ActGate.ActReached(activeFromAct);
+        public bool AwakeNow => !ActGate.Enforced || ActGate.ActReached(activeFromAct);
 
         public void Configure(string name, float health, bool isBoss, List<CreatureMove> moveset, float walk, float run,
                               float notice, int act, string flag, List<Loot> drops, Quaternion modelRot)

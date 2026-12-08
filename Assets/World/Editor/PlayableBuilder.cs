@@ -164,6 +164,8 @@ namespace Subject22.World
             // U3, S4: XP and levels, and the objective chain with its HUD marker.
             player.AddComponent<Subject22.Progress.Experience>();
             player.AddComponent<Subject22.Progress.Objectives>();
+            player.AddComponent<Subject22.UI.ActBanner>();        // "ACT N ... COMPLETED" title card
+            player.AddComponent<Subject22.UI.TutorialCards>();    // field-guide cards the first time a mechanic comes up
 
             report.Add($"Player at {player.transform.position:F1} (scene camera '{(sceneCam ? sceneCam.name : "none")}' turned off)");
             return player;
@@ -628,6 +630,9 @@ namespace Subject22.World
             {
                 { "Pickup_Crowbar_T1", ("Assets/Weapons/Crowbar/Crowbar.fbx", 0.8f, () => PbrMaterial("M_Crowbar", "Assets/Weapons/Crowbar/Textures/Crowbar_",
                     "Base_color.png", "Normal_OpenGL.png", "Mixed_AO.png", 0.45f, 0.8f)) },
+                // Act I: the ticking clock in the town (its 2 batteries go into the radio). From 3dmodels/Clock+Fbx.zip.
+                { "Prop_WallClock_2Batteries", ("Assets/Environment/Clock/Clock.fbx", 0.45f, () => PbrMaterial("M_Clock", "Assets/Environment/Clock/Textures/",
+                    "Clock.jpg", "", "", 0.35f, 0.1f)) },
             };
 
         /// <summary>Weapon models: path, material, texture prefix and names, handle-to-tip axis, spine axis, length in the hand.</summary>

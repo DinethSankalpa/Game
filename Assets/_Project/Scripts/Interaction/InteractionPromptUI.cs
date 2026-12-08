@@ -11,7 +11,6 @@ namespace Subject22.Interaction
         [SerializeField] PlayerInteractor interactor;
         [SerializeField] string keyLabel = "E";
 
-        GUIStyle _style;
 
         void Awake()
         {
@@ -21,44 +20,32 @@ namespace Subject22.Interaction
         void OnGUI()
         {
             var target = interactor != null ? interactor.Current : null;
-            if (target == null) return;
-
-            if (_style == null)
-            {
-                _style = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleCenter,
-                    fontSize = Mathf.RoundToInt(Screen.height / 45f),
-                    fontStyle = FontStyle.Bold,
-                };
-            }
+            if (target == null || Subject22.UI.InventoryWheel.AnyOpen) return;
+            float S = Subject22.UI.HudStyle.S;
 
             bool can = target.CanInteract(interactor);
             string prompt = target.GetPrompt(interactor);
-            string text = can
-                ? (target.HoldDuration > 0f ? $"[Hold {keyLabel}]  {prompt}" : $"[{keyLabel}]  {prompt}")
-                : prompt;
+            if (string.IsNullOrEmpty(prompt)) return;
 
-            float w = 600f, h = _style.fontSize * 1.8f;
-            var rect = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.5f + 40f, w, h);
-
-            // Drop shadow so the prompt reads on bright skies.
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.75f);
-            GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), text, _style);
-            GUI.color = can ? Color.white : new Color(0.75f, 0.75f, 0.75f, 0.9f);
-            GUI.Label(rect, text, _style);
-
-            float progress = interactor.HoldProgress;
-            if (can && progress > 0f)
+            // A key glyph in a ring (it fills gold while holding), then the action. Greyed with no key when it
+            // can't be done (locked, already have it...).
+            var st = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.BodyBold, 21f, TextAnchor.MiddleLeft, false);
+            float key = 34f * S;
+            var size = st.CalcSize(new GUIContent(prompt));
+            float total = (can ? key + 12f * S : 0f) + size.x;
+            float x = Screen.width * 0.5f - total * 0.5f, y = Screen.height * 0.5f + 64f * S;
+            if (can)
             {
-                var bar = new Rect((Screen.width - 160f) * 0.5f, rect.yMax + 4f, 160f, 6f);
-                GUI.color = new Color(0f, 0f, 0f, 0.6f);
-                GUI.DrawTexture(bar, Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * progress, bar.height), Texture2D.whiteTexture);
+                Subject22.UI.HudStyle.KeyCap(new Vector2(x + key * 0.5f, y), keyLabel, key, interactor.HoldProgress);
+                x += key + 12f * S;
             }
-            GUI.color = old;
+            Subject22.UI.HudStyle.Text(new Rect(x, y - size.y * 0.5f, size.x + 4f, size.y), prompt, st,
+                can ? Subject22.UI.HudStyle.Cream : new Color(0.7f, 0.7f, 0.68f), can ? 1f : 0.85f);
+            if (can && target.HoldDuration > 0f && interactor.HoldProgress <= 0f)
+            {
+                var small = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 13f, TextAnchor.UpperCenter, false);
+                Subject22.UI.HudStyle.Text(new Rect(Screen.width * 0.5f - 100f, y + 20f * S, 200f, 16f * S), "HOLD", small, Subject22.UI.HudStyle.Dim, 0.9f);
+            }
         }
     }
 }

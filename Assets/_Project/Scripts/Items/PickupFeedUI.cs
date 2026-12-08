@@ -16,7 +16,6 @@ namespace Subject22.Items
         struct Line { public string Text; public float Time; public bool Gain; }
 
         readonly List<Line> _lines = new List<Line>();
-        GUIStyle _style;
 
         void Awake()
         {
@@ -56,24 +55,27 @@ namespace Subject22.Items
         {
             _lines.RemoveAll(l => Time.time - l.Time > showSeconds);
             if (_lines.Count == 0) return;
-            if (_style == null)
-                _style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(Screen.height / 50f), fontStyle = FontStyle.Bold };
-
-            float lineHeight = _style.fontSize * 1.6f;
-            float y = Screen.height * 0.6f;
-            var old = GUI.color;
+            float S = Subject22.UI.HudStyle.S;
+            var st = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.BodyBold, 19f, TextAnchor.MiddleRight, false);
+            float lineHeight = 30f * S;
+            float y = Screen.height * 0.58f;
+            float right = Screen.width - 30f * S;
             foreach (var line in _lines)
             {
                 float age = Time.time - line.Time;
-                float alpha = Mathf.Clamp01((showSeconds - age) / 0.5f); // fade out over the last half second
-                var rect = new Rect(Screen.width - 420f, y, 400f, lineHeight);
-                GUI.color = new Color(0f, 0f, 0f, 0.7f * alpha);
-                GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), line.Text, _style);
-                GUI.color = line.Gain ? new Color(1f, 0.92f, 0.6f, alpha) : new Color(1f, 0.6f, 0.5f, alpha);
-                GUI.Label(rect, line.Text, _style);
-                y += lineHeight;
+                float alpha = Mathf.Clamp01((showSeconds - age) / 0.5f) * Mathf.Clamp01(age / 0.15f);
+                float slide = (1f - Mathf.Clamp01(age / 0.2f)) * 30f * S;
+                var size = st.CalcSize(new GUIContent(line.Text));
+                var band = new Rect(right - size.x - 60f * S + slide, y, size.x + 70f * S, lineHeight);
+                Subject22.UI.HudStyle.Draw(band, Subject22.UI.HudStyle.Band, new Color(0f, 0f, 0f, 0.45f * alpha));
+                // A small gold (gain) or red (loss) diamond before the text.
+                float d = 10f * S;
+                Subject22.UI.HudStyle.Draw(new Rect(right - size.x - 22f * S + slide, y + lineHeight * 0.5f - d * 0.5f, d, d), Subject22.UI.HudStyle.Diamond,
+                    line.Gain ? new Color(1f, 0.78f, 0.1f, alpha) : new Color(0.92f, 0.3f, 0.2f, alpha));
+                Subject22.UI.HudStyle.Text(new Rect(right - size.x - 4f + slide, y, size.x + 4f, lineHeight), line.Text, st,
+                    line.Gain ? Subject22.UI.HudStyle.Cream : new Color(1f, 0.65f, 0.55f), alpha);
+                y += lineHeight + 4f * S;
             }
-            GUI.color = old;
         }
     }
 }
