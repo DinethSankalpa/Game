@@ -17,7 +17,12 @@ namespace Subject22.World
         private static Terrain _t;
         private static Material _concrete, _concreteDark, _brick, _wood, _metal, _stone, _rust, _glass, _fabric, _water;
 
-        private static float G(float x, float z) => _t.SampleHeight(new Vector3(x, 0f, z)) + _t.transform.position.y;
+        private static float G(float x, float z)
+        {
+            // Also used by the verifier's drop report outside a build, when _t isn't set yet.
+            if (_t == null) _t = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            return _t.SampleHeight(new Vector3(x, 0f, z)) + _t.transform.position.y;
+        }
 
         public static void Build(Transform zonesRoot, Terrain island1)
         {
@@ -361,6 +366,8 @@ namespace Subject22.World
             Vector3[] tents = { new Vector3(-5f, 0f, 3f), new Vector3(4f, 0f, 5f) };
             for (int i = 0; i < tents.Length; i++)
             {
+                // A tent the user placed by hand (Subject 22 > Keep Selected As Hand-Placed) wins over the generated one.
+                if (HandPlaced.Has("Tent_" + i)) continue;
                 var p = camp.position + tents[i];
                 p.y = G(p.x, p.z);
                 if (tentPrefab != null)
@@ -369,6 +376,7 @@ namespace Subject22.World
                     t.name = "Tent_" + i;
                     // The tent mesh is modelled Z-up and the pack prefab tilts it only -64.5 deg,
                     // so stand it upright (-90 on X), turn it, then sit it on the ground.
+                    // Dineth (8 Dec): this tent rotation is exactly right. The pack's default isn't upright; keep this as it is.
                     t.transform.rotation = Quaternion.Euler(0f, 160f + i * 50f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
                     t.transform.position = p;
                     var tb = PrefabDressing.Bounds(t);

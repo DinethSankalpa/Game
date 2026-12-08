@@ -88,4 +88,10 @@ Each needs an end-credits / licence line. Fill in the author + source link
   Assets/MustUse/* ................................. organizer's 4 must-use props (bridge, crate, power cable, war radio)
   Assets/Environment/Stones/CaveRockPack1/* ........ cave rock pack (stalagmites)  Source: TODO link / author
   Assets/Environment/Stones/StoneSmall/* ........... stone_small a/b/c (ledges)    Source: TODO link / author
+  Assets/Environment/CliffWaterfall/* .............. Cliff-Waterfall scene (water texture, boulders)  Source: TODO link / author
+  Assets/Environment/Campfire/* .................... campfire (rock shelter, woods camp)             Source: TODO link / author
+  Assets/Weapons/Knife/* ........................... kitchen knife (rusty knife in hand)            CC0 ("CC0 - Kitchen Knife") - Source: TODO link
+  Assets/Weapons/Machete/* ......................... realistic worn rusty machete                  Source: TODO link / author
+  Assets/Weapons/Katana/* .......................... katana (rusty sword in hand)                   Source: TODO link / author
+  Assets/Audio/Sounds/* ............................ 37 sound effects (Pixabay, Pixabay Content License; original names in SOURCES.txt)
   Assets/Weapons/Crowbar/* ......................... crowbar (T1 crowbar pickup)  Source: TODO link / author (cgtrader "optimized crowbar")

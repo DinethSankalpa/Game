@@ -32,6 +32,9 @@ namespace Subject22.Player
         Kind _on;
 
         public Kind Current => _on;
+        public bool IsOn => _on != Kind.None;
+        /// <summary>The item of the light that's on (null when none is).</summary>
+        public ItemDefinition CurrentItem => _on == Kind.Electric ? electricTorch : _on == Kind.Lantern ? lantern : _on == Kind.Fire ? firetorch : null;
 
         /// <summary>Used by the world build (step 8).</summary>
         public void Configure(ItemDefinition electricTorch, ItemDefinition lantern, ItemDefinition firetorch, ItemDefinition lighter)
@@ -92,6 +95,9 @@ namespace Subject22.Player
                 _glow.range = 9f + (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 1.5f;
             }
         }
+
+        /// <summary>Same as pressing F: the next light the player has, then off (used by the inventory wheel).</summary>
+        public void CycleLight() => Next();
 
         /// <summary>Switch to the next light the player has (in order: electric torch, lantern, firetorch), then off.</summary>
         void Next()

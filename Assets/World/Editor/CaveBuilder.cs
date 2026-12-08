@@ -44,6 +44,13 @@ namespace Subject22.World
             var tunnels = new GameObject("Cave_Tunnels").transform;
             tunnels.SetParent(root.transform, false);
 
+            _tubes.Clear();
+            foreach (var (tn, tnodes) in new[] { ("Cave_Shared_Entry", WorldLayout.CaveEntry), ("Cave_Path_Main_ActIII", WorldLayout.CaveMainPath),
+                                                 ("Cave_Path_Shortcut_ActV", WorldLayout.CaveShortcut), ("Cave_Shared_Exit", WorldLayout.CaveExit) })
+            {
+                Sample(tnodes, out var tc, out var trx, out var trY);
+                _tubes.Add(new Tube { name = tn, c = tc, rx = trx, ry = trY });
+            }
             BuildTunnel(tunnels, "Cave_Shared_Entry", WorldLayout.CaveEntry, rock,
                 "Entrance mouth -> chamber A (shared by both routes)");
             BuildTunnel(tunnels, "Cave_Path_Main_ActIII", WorldLayout.CaveMainPath, rock,
@@ -72,11 +79,12 @@ namespace Subject22.World
         // Tunnel mesh
         // ------------------------------------------------------------------
 
-        private static void BuildTunnel(Transform parent, string name, CaveNode[] nodes, Material mat, string note)
+        /// <summary>The tunnel's centre line and radii, sampled along the node spline (shared by the mesh and the junction cut).</summary>
+        private static void Sample(CaveNode[] nodes, out List<Vector3> centres, out List<float> halfWidths, out List<float> halfHeights)
         {
-            var centres = new List<Vector3>();
-            var halfWidths = new List<float>();
-            var halfHeights = new List<float>();
+            centres = new List<Vector3>();
+            halfWidths = new List<float>();
+            halfHeights = new List<float>();
 
             for (int i = 0; i < nodes.Length - 1; i++)
             {
@@ -107,6 +115,45 @@ namespace Subject22.World
             centres.Add(new Vector3(last.p.x, last.CentreY, last.p.z));
             halfWidths.Add(last.rx);
             halfHeights.Add(last.ry);
+        }
+
+        /// <summary>The other tunnels, so each tunnel can cut away the parts of its wall that stand inside another.</summary>
+        private class Tube { public string name; public List<Vector3> c; public List<float> rx, ry; }
+        private static readonly List<Tube> _tubes = new List<Tube>();
+
+        /// <summary>
+        /// True if p is well inside another tunnel's open space. Tunnels are separate tubes, so where they
+        /// meet (chambers A and B) one tube's wall used to cut straight through the other's space: a flat
+        /// "plane" across the shortcut and the exit, seen only from inside. Those triangles are dropped,
+        /// which joins the tubes into one open space. 0.8 of the radius keeps a margin, so no holes open to the rock.
+        /// </summary>
+        private static bool InsideOtherTube(Vector3 p, string self)
+        {
+            foreach (var t in _tubes)
+            {
+                if (t.name == self) continue;
+                for (int i = 0; i < t.c.Count; i++)
+                {
+                    Vector3 prev = t.c[Mathf.Max(i - 1, 0)], next = t.c[Mathf.Min(i + 1, t.c.Count - 1)];
+                    Vector3 tan = (next - prev).normalized;
+                    if (tan.sqrMagnitude < 0.001f) continue;
+                    Vector3 d = p - t.c[i];
+                    float along = Vector3.Dot(d, tan);
+                    float half = Mathf.Max(Vector3.Distance(prev, next) * 0.5f, 0.3f) * 0.55f;
+                    if (Mathf.Abs(along) > half) continue;
+                    Vector3 right = Vector3.Cross(Vector3.up, tan).normalized;
+                    Vector3 up = Vector3.Cross(tan, right).normalized;
+                    float x = Vector3.Dot(d, right) / t.rx[i];
+                    float y = Vector3.Dot(d, up) / t.ry[i];
+                    if (y > -0.72f * 0.8f && x * x + y * y < 0.8f * 0.8f) return true;
+                }
+            }
+            return false;
+        }
+
+        private static void BuildTunnel(Transform parent, string name, CaveNode[] nodes, Material mat, string note)
+        {
+            Sample(nodes, out var centres, out var halfWidths, out var halfHeights);
 
             var verts = new List<Vector3>();
             var uvs = new List<Vector2>();
@@ -177,6 +224,16 @@ namespace Subject22.World
                     int tmp = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = tmp;
                 }
             }
+
+            // Drop wall triangles standing inside another tunnel (the junction "planes").
+            var kept = new List<int>(tris.Count);
+            for (int i = 0; i < tris.Count; i += 3)
+            {
+                var cen = (verts[tris[i]] + verts[tris[i + 1]] + verts[tris[i + 2]]) / 3f;
+                if (InsideOtherTube(cen, name)) continue;
+                kept.Add(tris[i]); kept.Add(tris[i + 1]); kept.Add(tris[i + 2]);
+            }
+            tris = kept;
 
             var mesh = new Mesh { name = name + "_Mesh" };
             mesh.SetVertices(verts);
@@ -254,7 +311,7 @@ namespace Subject22.World
                 var s = WorldAssets.Cylinder(stones, $"Stone_{i}", Vector3.zero, new Vector3(d, 0.75f, d * 0.85f), stoneMat, true);
                 s.transform.position = p;
                 s.transform.rotation = Quaternion.Euler(0f, i * 37f, 0f);
-                StoneLibrary.Skin(s, i, 1.12f, true);
+                StoneLibrary.Skin(s, i, 1.12f, true, null, null, true);   // solid: the stone you see is what you stand on
             }
 
             // Rock ledge jutting out of the cliff ~6 m above the exit mouth:
