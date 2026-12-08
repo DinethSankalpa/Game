@@ -47,7 +47,7 @@ Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory
 - `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
 - `Ladder` and `WaterVolume`: small world components the build places.
 
-Not done yet: saving, the bow and creature leg animation. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
+Not done yet: saving and the bow. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
 
 ---
 
@@ -125,6 +125,8 @@ Pitfalls learned the hard way:
 
 ### Creatures
 They fight (`Combat/Creature.cs`, set up by step 8 from `PlayableBuilder.CreatureTable`): idle near home, notice you (growl), chase, and attack with a yellow (parry or dodge) or red (dodge only) glow through each wind-up, plus a PARRY / DODGE cue on screen. Each gives off the GDD's radiation aura (1 HP/s near, 3 HP/s in melee). They give up and go home, healed, if you lead them too far or die. Dead, hold E to search them. Each sleeps until its act; press O to wake them all for testing. Dying wakes you at the last campsite you found. They move by steering over the ground (no navigation mesh) and only bob, lean and lunge: leg animation is A3. All share the mutated look from `CreatureLook.cs`: a desaturated texture, blood painted around the mouth from the mesh, a low pink fog, glowing motes and a faint pink light.
+
+Their legs move in code (`Combat/LegMotion`, A3): a walk when slow, a trot when running, the paw lifting as it swings forward; front legs brace in a wind-up, the bear rears a paw for its paw strike, and dead animals' legs fold. The bear turns its leg bones; the wolves and dogs are single meshes, so step 8 makes them Read/Write and their leg vertices are bent round a hip and a knee.
 
 | Creature | Where | Act | Health | Attacks (yellow = parry or dodge, red = dodge only) |
 |---|---|---|---|---|

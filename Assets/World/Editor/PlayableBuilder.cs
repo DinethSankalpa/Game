@@ -1175,12 +1175,8 @@ namespace Subject22.World
         {
             var importer = AssetImporter.GetAtPath(EagleModel) as ModelImporter;
             if (importer == null) { report.Add("eagles: " + EagleModel + " missing"); return; }
-            if (!importer.isReadable || importer.materialImportMode != ModelImporterMaterialImportMode.None)
-            {
-                importer.isReadable = true;
-                importer.materialImportMode = ModelImporterMaterialImportMode.None;
-                importer.SaveAndReimport();
-            }
+            // Read/Write is on in its .meta file (the wings are bent in code); not re-imported here, see BentLegModels.
+            if (!importer.isReadable) report.Add("eagles: " + EagleModel + " isn't Read/Write enabled, so the wings won't flap"); 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(EagleModel);
             var mat = WorldAssets.Get("M_Eagle", new Color(0.95f, 0.93f, 0.9f), 0.2f);
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(EagleTexture);
@@ -1231,8 +1227,17 @@ namespace Subject22.World
             report.Add("eagles: " + string.Join(", ", made));
         }
 
+        /// <summary>
+        /// Static animal meshes whose legs LegMotion bends: Read/Write is on in their .meta files. (Not switched on
+        /// here: re-importing a model while step 6's copies of it are in the scene lost the wolves.)
+        /// </summary>
+        public static readonly string[] BentLegModels = { "Assets/Characters/Wolf/Wolf.fbx", "Assets/Characters/MutatedDog/MutatedDog.obj" };
+
         static void AddCreatureCombat(List<string> report)
         {
+            foreach (var path in BentLegModels)
+                if (AssetImporter.GetAtPath(path) is ModelImporter mi && !mi.isReadable)
+                    report.Add($"legs: {path} isn't Read/Write enabled (tick it in its import settings), so its legs won't move");
             var made = new List<string>();
             foreach (var kv in CreatureTable)
             {
@@ -1285,7 +1290,9 @@ namespace Subject22.World
                 c.Configure(s.name, s.health, s.boss, new List<Subject22.Combat.CreatureMove>(s.moves), s.walk, s.run, s.notice,
                             s.act, s.flag, loot, modelRot);
                 EditorUtility.SetDirty(c);
-                made.Add($"{kv.Key} ({s.health:0} HP, {s.moves.Length} moves)");
+                // A3: legs that walk, trot and brace (bones on a rigged model, a bent mesh on a static one).
+                GetOrAdd<Subject22.Combat.LegMotion>(go);
+                made.Add($"{kv.Key} ({s.health:0} HP, {s.moves.Length} moves, legs: {Subject22.Combat.LegMotion.Describe(go, modelRot)})");
             }
             report.Add("creatures: " + string.Join(", ", made));
         }

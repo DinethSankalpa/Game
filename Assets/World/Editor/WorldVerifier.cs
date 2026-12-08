@@ -55,6 +55,7 @@ namespace Subject22.World
             CheckCombat(r);
             CheckProgress(r);
             CheckEagles(r);
+            CheckLegs(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -126,12 +127,28 @@ namespace Subject22.World
         }
 
         // U2, M1, M2: named areas cover the places you can stand, campsites are safe to arrive at, the map covers both.
+        /// <summary>A3: every four-legged creature has LegMotion and a way to move its legs (leg bones, or a readable mesh).</summary>
+        private static void CheckLegs(Report r)
+        {
+            foreach (var path in Subject22.World.PlayableBuilder.BentLegModels)
+            {
+                var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+                r.Check(mi == null || mi.isReadable, $"{path} isn't Read/Write enabled, so its legs can't move (tick Read/Write in its import settings)");
+            }
+            foreach (var c in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                r.Check(c.GetComponent<Subject22.Combat.LegMotion>() != null, $"{c.name} has no LegMotion (run step 8)");
+                string how = Subject22.Combat.LegMotion.Describe(c.gameObject, c.ModelRotation);
+                r.Check(how == "bones" || how == "mesh", $"{c.name}: its legs can't move ({how})");
+            }
+        }
+
         /// <summary>A4: an eagle over each eagle marker, with GDD health, a readable (flappable) mesh and room to fly.</summary>
         private static void CheckEagles(Report r)
         {
             var importer = AssetImporter.GetAtPath("Assets/Characters/Eagle/Eagle.obj") as ModelImporter;
             r.Check(importer != null, "the eagle model Assets/Characters/Eagle/Eagle.obj is missing");
-            if (importer != null) r.Check(importer.isReadable, "the eagle model isn't Read/Write enabled, so its wings can't flap (run step 8)");
+            if (importer != null) r.Check(importer.isReadable, "the eagle model isn't Read/Write enabled, so its wings can't flap (tick Read/Write in its import settings)");
             var flags = new HashSet<string>();
             foreach (var (marker, name, act, flag) in Subject22.World.PlayableBuilder.EagleTable)
             {
