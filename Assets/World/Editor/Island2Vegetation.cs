@@ -58,12 +58,16 @@ namespace Subject22.World
                 trees = ScatterTrees(t1, t2, roads, clear, rng, instances);
             }
             data.SetTreeInstances(instances.ToArray(), true);
+            // Island 1 may list trees from a pack this PC doesn't have; an empty tree type breaks the terrain's collision.
+            int missing = TerrainPaintKeeper.RemoveMissingTrees(data);
 
             int layers = PaintDetails(t1, t2, roads, clear);
 
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssetIfDirty(data);
-            return $"Island2Vegetation: {trees} trees/bushes, {fences} fence pieces, {layers} grass/flower layers copied from island 1";
+            TerrainPaintKeeper.RefreshColliders();
+            return $"Island2Vegetation: {trees} trees/bushes, {fences} fence pieces, {layers} grass/flower layers copied from island 1" +
+                   (missing > 0 ? $" ({missing} of island 1's tree types skipped: their prefab is missing on this PC)" : "");
         }
 
         // ------------------------------------------------------------------
@@ -85,11 +89,13 @@ namespace Subject22.World
             if (t1 != null && data.treePrototypes.Length == 0) { data.treePrototypes = t1.terrainData.treePrototypes; data.RefreshPrototypes(); }
             if (t1 != null && data.detailPrototypes.Length == 0) data.detailPrototypes = t1.terrainData.detailPrototypes;
             data.SetTreeInstances(new TreeInstance[0], true);
+            TerrainPaintKeeper.RemoveMissingTrees(data);
             var empty = new int[data.detailResolution, data.detailResolution];
             for (int l = 0; l < data.detailPrototypes.Length; l++) data.SetDetailLayer(0, 0, l, empty);
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssetIfDirty(data);
             SetLock(true);
+            TerrainPaintKeeper.RefreshColliders();
             Debug.Log("Island 2: cleared. Paint it with the Terrain's Paint Trees / Paint Details tools, then save the scene (Ctrl+S).");
         }
 
@@ -215,7 +221,7 @@ namespace Subject22.World
             var protos = src.treePrototypes;
             var templates = new List<TreeInstance>();
             foreach (var ti in src.treeInstances)
-                if (ti.prototypeIndex < protos.Length && !IsFence(protos[ti.prototypeIndex])) templates.Add(ti);
+                if (ti.prototypeIndex < protos.Length && protos[ti.prototypeIndex].prefab != null && !IsFence(protos[ti.prototypeIndex])) templates.Add(ti);
             if (templates.Count == 0) return 0;
 
             // Island 1's density over its land, and the steepest ground it has trees on (95th percentile).
