@@ -92,6 +92,7 @@ namespace Subject22.Progress
 
             // Act VI (level 6 to 7)
             Reach("a6_ledge", 6, "Climb down the waterfall to the eagle ledge", "Spawn_Eagle_Descent", 6f),
+            Kill("a6_ledge_eagle", 6, "Fight off the eagle on the ledge", "Spawn_Eagle_Descent", 0f, "act6_descent_eagle_defeated"),
             Item("a6_hook", 6, "Take the grappling hook", "Pickup_GrapplingHook_Y65", "GrapplingHook"),
             Flag("a6_falls", 6, "Rope down to the lower falls", "RappelAnchor_2", 0f, "area_lower_falls"),
             Kill("a6_eagle", 6, "Kill the bridge eagle", "Spawn_BridgeEagle_ActVI", 0f, "act6_eagle_defeated"),
@@ -100,8 +101,8 @@ namespace Subject22.Progress
             Flag("a7_island", 7, "Cross the bridge to the lighthouse isle", "ActGate_Bridge_Island2", 0f, "area_island2"),
             Kill("a7_pack", 7, "Kill the alpha wolf and its pack at the port", "Creature_AlphaWolf", 0f,
                  "act7_alpha_wolf_defeated", "act7_pack_wolf_a_defeated", "act7_pack_wolf_b_defeated", "act7_pack_wolf_c_defeated"),
-            Kill("a7_houses", 7, "Clear the dogs from the forgotten houses", "Zone07_UnexploredHousing", 30f,
-                 "act7_housing_dog_a_defeated", "act7_housing_dog_b_defeated"),
+            Kill("a7_houses", 7, "Clear the eagle and the dogs from the forgotten houses", "Zone07_UnexploredHousing", 30f,
+                 "act7_housing_dog_a_defeated", "act7_housing_dog_b_defeated", "act7_housing_eagle_defeated"),
             Reach("a7_beacon", 7, "Light the lighthouse beacon", "FastTravel_lighthouse", 4f),
         };
     }

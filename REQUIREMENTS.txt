@@ -84,6 +84,7 @@ Each needs an end-credits / licence line. Fill in the author + source link
   Assets/Characters/MutatedDog/MutatedDog.obj ...... zombie dog (mutated dogs)      Source: TODO link / author
   Assets/Characters/Wolf/Wolf.fbx .................. wolf king (white wolf, pack)   Source: TODO link / author (looks AI-generated: check its licence)
   Assets/Characters/Crocodile/Alligator.fbx ........ American alligator (Act IV)    Source: TODO link / author (textures were not in the download; hide is generated)
+  Assets/Characters/Eagle/Eagle.obj ................ eagle (Acts VI, VII)           Source: "Low Poly Eagle 3d model free" by iRahulRajput, https://sketchfab.com/3d-models/low-poly-eagle-3d-model-free-1fc0cbc9d111428e92552ba41dbf9ab4 , CC Attribution (credit required; AI-generated per the page; converted from GLB to OBJ, texture scaled to 2048)
   Assets/Weapons/MakeshiftBow/RecurveBow.fbx ....... recurve bow + arrow            Source: TODO link / author
   Assets/MustUse/* ................................. organizer's 4 must-use props (bridge, crate, power cable, war radio)
   Assets/Environment/Stones/CaveRockPack1/* ........ cave rock pack (stalagmites)  Source: TODO link / author
