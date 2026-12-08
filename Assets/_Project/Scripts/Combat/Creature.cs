@@ -138,9 +138,10 @@ namespace Subject22.Combat
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetForPlayMode() { Killed = null; _auraTaught = false; _sleepTaught = false; }
+        static void ResetForPlayMode() { Killed = null; _auraTaught = false; }
 
-        static bool _auraTaught, _sleepTaught;
+        static bool _auraTaught;
+        bool _sleepTaught;   // each animal says once why it's asleep (a shared flag left later animals silent)
 
         void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
         void OnDisable() => Active.Remove(this);

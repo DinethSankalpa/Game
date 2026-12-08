@@ -21,6 +21,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | WASD, mouse | Move, look. **Esc** frees the mouse; click to look again. |
 | Shift / Space / C | Sprint / jump / crouch (sprint and jump use stamina) |
 | E (or hold E) | Use, open, pick up, search (crates take a 1.2 s hold) |
+| E at a camp's toolbox | Crafting: W/S choose, Enter craft, E/Esc close. Arrows (2 Wood + 1 Scrap = 5, needs a bow), Bandage (2 Tape), Sword-Bow Hybrid (Rusty Sword + Makeshift Bow + 4 Tape + 2 Scrap, level 7) |
 | W + Space | A forward leap (about 4 m) for gaps and stepping stones. |
 | W + Space at an obstacle | Vault over low, thin things (up to 1.35 m); climb onto anything up to 2.1 m. Terrain is never mantled, so routes stay honest. |
 | Space at a stone ledge | Grab a `ClimbLedge_*`. While hanging: Space climbs up, A/D + Space jumps sideways, S + Space drops down, A/D shimmies, C lets go. Space on the top ledge climbs over the rim. |
