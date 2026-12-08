@@ -18,7 +18,7 @@ These are placeholders or missing today. Free sources to search first: Unity Ass
 | Rusty sword, crowbar, binoculars | Story pickups | Grey placeholder boxes |
 | Small wooden rowing boat with oars | Act IV boat (the FG boat is 11 m) | Pack boat, too big |
 | Eagle (rigged, with flying and attack animations) | Acts IV, VI and VII | Done with a static model (`Assets/Characters/Eagle`); its wings flap in code. A rigged, animated eagle would still look better |
-| Rats (rigged) | Act I rat scare | Missing |
+| Rats (rigged) | Act I rat scare | Stand-in built in code (`World/RatScare`); a rigged rat would look better |
 | Rigged and animated bear, wolf, dog, crocodile | All creature fights | Static models |
 | Sunken boat wrecks | Trinket dives | Grey boxes |
 | Glass aquarium / glass panel | Act VII lens | Grey box |

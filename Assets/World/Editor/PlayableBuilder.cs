@@ -55,6 +55,7 @@ namespace Subject22.World
             FixParticleVelocityModes(report);
             AddCreatureCombat(report);
             AddEagles(report);
+            AddAmbientLife(report);
             AddAreas(report);
             AddFastTravel(player, report);
             AddWorldMap(player, report);
@@ -140,10 +141,21 @@ namespace Subject22.World
                 weapons.Add(w);
             }
             player.AddComponent<Subject22.Combat.PlayerCombat>().Configure(weapons);
+            // F4: the bow (RMB draw, LMB loose), with the GDD damage (100 body, 200 headshot).
+            var bows = new List<Subject22.Combat.PlayerBow.Bow>();
+            foreach (var (item, damage, head) in BowTable)
+            {
+                var def = Item(item);
+                if (def != null) bows.Add(new Subject22.Combat.PlayerBow.Bow { item = def, damage = damage, headMultiplier = head });
+            }
+            player.AddComponent<Subject22.Combat.PlayerBow>().Configure(bows, Item("Arrow"));
             player.AddComponent<Subject22.UI.AreaDiscovery>();
             player.AddComponent<Subject22.UI.WorldMap>();
             player.AddComponent<PlayerDevTools>();
             player.AddComponent<Survivor>();   // the team's health system (radiation zones and falls hurt through it)
+            // F5: hit reactions, and the death screen that wakes you at the last camp found.
+            player.AddComponent<Subject22.Combat.PlayerHitReaction>();
+            player.AddComponent<Subject22.UI.DeathScreen>();
             var wheel = player.AddComponent<Subject22.UI.InventoryWheel>();   // hold Tab (I1)
             {
                 // Fixed slots: weapons, lights, food and tools always in the same place, empty until found.
@@ -1269,6 +1281,13 @@ namespace Subject22.World
             ("SwordBowHybrid", 40f, 60f, 2.6f, 0.75f),
         };
 
+        /// <summary>GDD 3.3 bows: item, full-draw body damage, headshot multiplier (makeshift bow: 100 body, 200 head).</summary>
+        public static readonly (string item, float damage, float head)[] BowTable =
+        {
+            ("MakeshiftBow", 100f, 2f),
+            ("SwordBowHybrid", 100f, 2f),
+        };
+
         /// <summary>One creature's fight settings (GDD Part 4 health; movesets from TODO A2).</summary>
         public struct CreatureStats
         {
@@ -1608,6 +1627,78 @@ namespace Subject22.World
         }
 
         // ------------------------------------------------------------------ areas, fast travel and the map
+
+        public const string AmbientRoot = "World_Ambient";
+
+        /// <summary>Bird flocks (A7): where, loop radius, height above the ground, birds, gulls (pale) or crows.</summary>
+        public static readonly (string id, Vector3 at, float radius, float height, int birds, bool gulls)[] FlockTable =
+        {
+            ("Woods", WorldLayout.WoodsCenter, 26f, 26f, 8, false),
+            ("Town", WorldLayout.TownCenter, 22f, 30f, 6, false),
+            ("Lake", WorldLayout.GreatLakeCenter, 30f, 18f, 7, true),
+            ("Housing", WorldLayout.HousingAreaCenter, 20f, 24f, 6, false),
+            ("Summit", WorldLayout.ChurchCenter, 18f, 22f, 5, false),
+            ("Port", WorldLayout.PortCenter, 24f, 20f, 8, true),
+        };
+
+        /// <summary>
+        /// A7: the small animals. Bird flocks over the woods, town, lake, houses, summit and port; fish schools in
+        /// the Great Lake and the lower lake; the Act I rat scare on the clock building's ground floor.
+        /// All are stand-in models built at runtime (Critters), so nothing here is a mesh asset.
+        /// </summary>
+        static void AddAmbientLife(List<string> report)
+        {
+            var old = Find(AmbientRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(AmbientRoot).transform;
+
+            int flocks = 0;
+            foreach (var (id, at, radius, height, birds, gulls) in FlockTable)
+            {
+                var ground = Ground(new Vector3(at.x, 400f, at.z), 0f, 600f);
+                if (ground.y > 399f) ground.y = at.y;
+                var go = new GameObject("Birds_" + id);
+                go.transform.SetParent(root, false);
+                go.transform.position = new Vector3(at.x, Mathf.Max(ground.y, WorldLayout.GreatLakeWaterY), at.z);
+                var colour = gulls ? new Color(0.82f, 0.82f, 0.8f) : new Color(0.1f, 0.09f, 0.09f);
+                go.AddComponent<BirdFlock>().Configure(birds, radius, height, gulls ? 7f : 8.5f, colour, gulls ? 1.3f : 1f);
+                flocks++;
+            }
+
+            // Fish: spots at least 1.5 m deep near the lake's middle and in the lower lake.
+            int schools = 0;
+            var spots = new List<Vector3>();
+            var lakeSpots = new[]
+            {
+                WorldLayout.GreatLakeCenter + new Vector3(-18f, 0f, -10f), WorldLayout.GreatLakeCenter + new Vector3(14f, 0f, 12f),
+                WorldLayout.GreatLakeCenter + new Vector3(-6f, 0f, 22f), WorldLayout.GreatLakeCenter + new Vector3(24f, 0f, -14f),
+                WorldLayout.LowerLakeCenter, WorldLayout.LowerLakeCenter + new Vector3(-8f, 0f, 6f),
+            };
+            float surface = WorldLayout.GreatLakeWaterY;
+            foreach (var p in lakeSpots)
+            {
+                var bottom = Ground(new Vector3(p.x, surface - 0.05f, p.z), 0f, 40f);
+                if (surface - bottom.y < 1.5f) continue;
+                var go = new GameObject("Fish_" + schools);
+                go.transform.SetParent(root, false);
+                go.transform.position = new Vector3(p.x, surface, p.z);
+                go.AddComponent<FishSchool>().Configure(8, 8f, schools % 2 == 0 ? new Color(0.45f, 0.5f, 0.44f) : new Color(0.55f, 0.52f, 0.42f));
+                schools++;
+            }
+
+            // Rats: on the Act I trigger marker (moved onto the clock building's floor by step 6).
+            string rats = "no Trigger_Rats_GroundFloor marker (run step 6)";
+            var marker = Find("Trigger_Rats_GroundFloor");
+            if (marker != null)
+            {
+                var go = new GameObject("Rats_ClockBuilding");
+                go.transform.SetParent(root, false);
+                go.transform.position = Ground(marker.position, 0.5f, 3f) + Vector3.up * 0.05f;
+                go.AddComponent<RatScare>();
+                rats = $"rat scare at {go.transform.position:F1}";
+            }
+            report.Add($"A7: {flocks} bird flocks, {schools} fish schools, {rats}");
+        }
 
         public const string AreasRoot = "World_Areas";
         public const string FastTravelRoot = "World_FastTravel";

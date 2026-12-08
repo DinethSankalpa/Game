@@ -36,6 +36,8 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | LMB / Shift + LMB | Light attack / heavy attack (staggers). Uses your best blade: rusty knife 20/35, machete 30/45, rusty sword 40/60 (GDD) |
 | Q | Parry: deflects YELLOW attacks and staggers the animal (more damage while it reels). Red attacks go through |
 | Left Ctrl | Dodge: a quick step (WASD direction, else back); nothing hits you during it |
+| Hold RMB, then LMB | Bow (needs the makeshift bow from the mountain boat landing, and arrows): RMB draws and zooms, LMB shoots. A full draw does 100, 200 to the head (GDD). Walk over a stuck arrow to pick it up; arrows in an animal come back when it's dead. An arrow knocks an eagle to the ground |
+| Space (when down) | Get up after collapsing: you wake at the last camp you found (else the bunk), with your inventory |
 | R / H | Eat a ration / use a bandage (eating moved off F, which is the light) |
 | C / Space in deep water | Dive / rise. Under water W swims where you look; 25 s of breath |
 | K | Floods the cave shortcut now (Act V) |
@@ -47,7 +49,7 @@ Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory
 - `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
 - `Ladder` and `WaterVolume`: small world components the build places.
 
-Not done yet: saving and the bow. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
+Not done yet: saving every act (S6; until then dying wakes you at the last camp found). The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
 
 ---
 
@@ -124,9 +126,13 @@ Pitfalls learned the hard way:
 - **Island 3:** a far backdrop with a ruined city and a blinking beacon (`BeaconBlink`).
 
 ### Creatures
+When you hit them they flinch away from the blow (smaller for the bosses); heavy hits and headshots stagger. When they hit you the view is knocked away from the blow and a red mark points where it came from; below 30% health a heartbeat plays and the screen's edge pulses red (F5).
+
+Small animals (A7, step 8, under `World_Ambient`, stand-ins built in code by `World/Critters`): bird flocks (`BirdFlock`) wheel over the woods, town, lake, housing, summit and port and scatter when you come near; fish schools (`FishSchool`) swim in the Great Lake and the lower lake and dart away from you; rats (`RatScare`) burst out squeaking the first time you walk into the clock building's ground floor (once per save, flag `act1_rats_scattered`).
+
 They fight (`Combat/Creature.cs`, set up by step 8 from `PlayableBuilder.CreatureTable`): idle near home, notice you (growl), chase, and attack with a yellow (parry or dodge) or red (dodge only) glow through each wind-up, plus a PARRY / DODGE cue on screen. Each gives off the GDD's radiation aura (1 HP/s near, 3 HP/s in melee). They give up and go home, healed, if you lead them too far or die. Dead, hold E to search them. Each sleeps until its act; press O to wake them all for testing. Dying wakes you at the last campsite you found. They move by steering over the ground (no navigation mesh) and only bob, lean and lunge: leg animation is A3. All share the mutated look from `CreatureLook.cs`: a desaturated texture, blood painted around the mouth from the mesh, a low pink fog, glowing motes and a faint pink light.
 
-Their legs move in code (`Combat/LegMotion`, A3): a walk when slow, a trot when running, the paw lifting as it swings forward; front legs brace in a wind-up, the bear rears a paw for its paw strike, and dead animals' legs fold. The bear turns its leg bones; the wolves and dogs are single meshes, so step 8 makes them Read/Write and their leg vertices are bent round a hip and a knee.
+Their legs move in code (`Combat/LegMotion`, A3): a walk when slow, a trot when running, the paw lifting as it swings forward; front legs brace in a wind-up, the bear rears a paw for its paw strike, and dead animals' legs fold. The bear turns its leg bones; the wolves and dogs are single meshes, so their `.meta` files have Read/Write on and their leg vertices are bent round a hip and a knee.
 
 | Creature | Where | Act | Health | Attacks (yellow = parry or dodge, red = dodge only) |
 |---|---|---|---|---|
