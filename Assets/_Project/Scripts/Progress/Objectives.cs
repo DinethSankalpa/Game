@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 namespace Subject22.Progress
 {
     /// <summary>
-    /// The objective HUD (TODO S4): the current act and objective at the top right, and an on-screen marker.
+    /// The objective HUD (TODO S4): the current act and objective at the top left, and an on-screen marker.
     /// Steps come from ObjectiveTable, in order; the current one is the first not done. A step is remembered
     /// with its "obj_{id}" story flag, gives XP (Experience) and, as the last of its act, sets "act{N}_complete".
     ///
@@ -122,7 +122,7 @@ namespace Subject22.Progress
             {
                 StoryState.Set($"act{s.act}_complete");
                 if (xp != null) xp.Add(Experience.ActXp, $"Act {Roman(s.act)} complete");
-                if (s.act < 7) ScreenUI.Hint($"Act {Roman(s.act)} complete.", 4f);
+                if (s.act < 7) { /* ActBanner shows "ACT N ... COMPLETED" on act{N}_complete */ }
                 else ScreenUI.Hint("Every objective is done. (The ending comes with the story work, S2 and C4.)", 6f);
             }
         }
@@ -239,17 +239,18 @@ namespace Subject22.Progress
             if (journey != null && journey.enabled && !StoryState.Has("act1_complete")) return;
             if (_act == null)
             {
-                _act = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight };
-                _text = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.UpperRight, wordWrap = true };
-                _dist = new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
-                _tag = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.UpperRight };
+                // HudStyle fonts (U1): condensed bold for the act and tags, Barlow for the objective.
+                _act = new GUIStyle(GUI.skin.label) { font = HudStyle.Title, fontSize = Mathf.RoundToInt(15 * HudStyle.S), alignment = TextAnchor.UpperLeft };
+                _text = new GUIStyle(GUI.skin.label) { font = HudStyle.Body, fontSize = Mathf.RoundToInt(20 * HudStyle.S), alignment = TextAnchor.UpperLeft, wordWrap = true };
+                _dist = new GUIStyle(GUI.skin.label) { font = HudStyle.Label, fontSize = Mathf.RoundToInt(15 * HudStyle.S), alignment = TextAnchor.UpperCenter };
+                _tag = new GUIStyle(GUI.skin.label) { font = HudStyle.Label, fontSize = Mathf.RoundToInt(14 * HudStyle.S), alignment = TextAnchor.UpperLeft };
             }
             var gold = new Color(1f, 0.82f, 0.32f);
-            float right = Screen.width - 24f;
+            float left = 24f;   // top left (the vitals are top right)
 
             if (!Current.HasValue)
             {
-                Shadow(new Rect(right - 360f, 18f, 360f, 20f), "ALL OBJECTIVES DONE", _act, gold);
+                Shadow(new Rect(left, 22f * HudStyle.S, 420f * HudStyle.S, 22f * HudStyle.S), "ALL OBJECTIVES DONE", _act, gold);
                 return;
             }
             var s = Current.Value;
@@ -257,10 +258,13 @@ namespace Subject22.Progress
 
             // Panel: act title, a gold rule, the objective, and how far.
             string title = (s.act > 0 && s.act < ObjectiveTable.ActTitles.Length ? ObjectiveTable.ActTitles[s.act] : "").ToUpperInvariant();
-            Shadow(new Rect(right - 360f, 18f, 360f, 18f), title, _act, gold);
+            float k = HudStyle.S, tw = 420f * k;
+            float th = _text.CalcHeight(new GUIContent(s.text), tw);
+            HudStyle.Draw(new Rect(left - 40f * k, 8f * k, tw + 120f * k, th + 78f * k), HudStyle.Band, new Color(0f, 0f, 0f, 0.32f));
+            Shadow(new Rect(left, 22f * k, tw, 22f * k), title, _act, gold);
             float pulse = fresh < 2.5f ? 0.5f + 0.5f * Mathf.Cos(fresh * 6f) : 0f;
-            Fill(new Rect(right - 180f, 38f, 180f, 2f), Color.Lerp(new Color(gold.r, gold.g, gold.b, 0.7f), Color.white, pulse));
-            Shadow(new Rect(right - 360f, 44f, 360f, 44f), s.text, _text, Color.Lerp(Color.white, gold, pulse));
+            Fill(new Rect(left, 46f * k, 180f * k, 2f), Color.Lerp(new Color(gold.r, gold.g, gold.b, 0.7f), Color.white, pulse));
+            Shadow(new Rect(left, 52f * k, tw, th + 4f), s.text, _text, Color.Lerp(HudStyle.Cream, gold, pulse));
             string sub = fresh < 2.5f ? "NEW OBJECTIVE" : "";
             var t = _target;
             if (t != null && fresh >= 2.5f)
@@ -269,7 +273,7 @@ namespace Subject22.Progress
                 sub = _inside ? "Search the area" : $"{d:0} m";
                 if (s.kind == ObjectiveKind.Kill && !CreatureExists(s.flags)) sub += "   (no model for it yet: reaching the spot counts)";
             }
-            Shadow(new Rect(right - 360f, 70f, 360f, 18f), sub, _tag, new Color(1f, 1f, 1f, 0.8f));
+            Shadow(new Rect(left, 56f * k + th, tw, 18f * k), sub.ToUpperInvariant(), _tag, new Color(1f, 1f, 1f, 0.75f));
 
             // On-screen marker.
             if (t == null || _inside) return;

@@ -139,6 +139,7 @@ InitTestScene*.unity*
 
 # Raw model downloads (the parts we use are extracted into Assets/Characters, Assets/Weapons).
 /3dmodels/
+/sounds/
 # Local tooling (Unity MCP NuGet cache, agent tools)
 /[Aa]ssets/Plugins/NuGet/
 /[Aa]ssets/Plugins/NuGet.meta

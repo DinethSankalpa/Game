@@ -63,6 +63,7 @@ namespace Subject22.Combat
         float _hitMarkUntil;
         bool _headMark, _taught;
         GUIStyle _countStyle;
+        PlayerDebugHUD _hud;
 
         Transform _view, _upper, _lower, _nocked;
         LineRenderer _string;
@@ -353,13 +354,13 @@ namespace Subject22.Combat
                 Box(new Rect(cx - 1.5f, cy - s, 3f, s * 2f), c);
                 GUI.matrix = m;
             }
-            // The arrow count, bottom right, once the player has a bow.
-            _countStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight, fontStyle = FontStyle.Bold };
-            _countStyle.fontSize = Mathf.RoundToInt(Screen.height / 45f);
-            var old = GUI.color;
-            GUI.color = Arrows > 0 ? new Color(1f, 1f, 1f, 0.85f) : new Color(1f, 0.45f, 0.4f, 0.85f);
-            GUI.Label(new Rect(Screen.width - 260f, Screen.height - 60f, 240f, 40f), $"ARROWS  {Arrows}", _countStyle);
-            GUI.color = old;
+            // The arrow count, bottom right, once the player has a bow (in the HUD's font).
+            if (_hud == null) _hud = GetComponent<PlayerDebugHUD>();
+            if ((_hud != null && !_hud.ShowVitals) || InventoryWheel.AnyOpen) return;
+            float S = HudStyle.S;
+            _countStyle = HudStyle.Style(HudStyle.Label, 18f, TextAnchor.LowerRight, false);
+            HudStyle.Text(new Rect(Screen.width - 260f * S, Screen.height - 64f * S, 232f * S, 36f * S), $"ARROWS  {Arrows}", _countStyle,
+                          Arrows > 0 ? HudStyle.Cream : HudStyle.Danger, 0.9f);
         }
 
         static void Box(Rect r, Color c)

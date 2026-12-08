@@ -101,6 +101,11 @@ namespace Subject22.Combat
         float _deathT;
         float _shownUntil;
         GUIStyle _nameStyle;
+        float _backoffUntil, _nextBackoff;
+        Vector3 _backoffDir;
+        float _awareness;        // 0..1: how close it is to noticing the player (the detection meter)
+        float _trailHealth = -1f; // the boss bar's pale "recent damage" trail
+        static Texture2D _arcTex;
 
         public string DisplayName => displayName;
         public float MaxHealth => maxHealth;
@@ -114,7 +119,7 @@ namespace Subject22.Combat
         public float RunSpeed => runSpeed;
         public Quaternion ModelRotation => modelRotation;
         bool Engaged => _state == State.Notice || _state == State.Chase || _state == State.Attack || _state == State.Recover || _state == State.Stagger;
-        bool AwakeNow => !ActGate.Enforced || ActGate.ActReached(activeFromAct);
+        public bool AwakeNow => !ActGate.Enforced || ActGate.ActReached(activeFromAct);
 
         public void Configure(string name, float health, bool isBoss, List<CreatureMove> moveset, float walk, float run,
                               float notice, int act, string flag, List<Loot> drops, Quaternion modelRot)
@@ -246,6 +251,7 @@ namespace Subject22.Combat
                     break;
             }
 
+            if (Time.time < _backoffUntil && _state != State.Dead) StepTo(_pos + _backoffDir * 4f * dt);   // reel back (won't step off drops)
             UpdateAura(dt);
             UpdateTelegraph();
             Pose();
@@ -270,6 +276,8 @@ namespace Subject22.Combat
 
         void Go(State s)
         {
+            if (s == State.Notice || s == State.Chase) _awareness = 1f;
+            if (s == State.Idle || s == State.Return) _awareness = 0f;
             if (s == State.Notice)
             {
                 Call(AnimalCall.Alert, 1f);
@@ -286,12 +294,24 @@ namespace Subject22.Combat
         void UpdateIdle()
         {
             if (_player == null) return;
-            if (CanSeePlayer(noticeRange)) { Go(State.Notice); return; }
+            // Detection meter: seeing the player fills it (faster when close, slower when crouched or prone),
+            // losing sight drains it. Full = it notices you.
+            if (CanSeePlayer(noticeRange))
+            {
+                float d = Flat(_player.position - _pos).magnitude;
+                float rate = 0.4f + 1.6f * Mathf.Clamp01(1f - d / Mathf.Max(1f, noticeRange));
+                var fpc = _player.GetComponent<FirstPersonController>();
+                if (fpc != null && (fpc.IsCrouching || fpc.IsProne)) rate *= 0.5f;
+                _awareness = Mathf.Min(1f, _awareness + rate * Time.deltaTime);
+                if (_awareness >= 1f) { Go(State.Notice); return; }
+            }
+            else _awareness = Mathf.Max(0f, _awareness - 0.35f * Time.deltaTime);
             // Now and then a growl, grunt or (wolves) a howl, so you hear it before you see it.
             if (Time.time >= _nextCall)
             {
                 _nextCall = Time.time + (_kind == AnimalKind.Wolf ? UnityEngine.Random.Range(14f, 26f) : UnityEngine.Random.Range(7f, 14f));
-                if ((_player.position - _pos).sqrMagnitude < _audio.maxDistance * _audio.maxDistance) Call(AnimalCall.Idle, 0.7f);
+                // The bear stays silent until it strikes: its ambush at the cave exit must be a surprise.
+                if (!(boss && _kind == AnimalKind.Bear) && (_player.position - _pos).sqrMagnitude < _audio.maxDistance * _audio.maxDistance) Call(AnimalCall.Idle, 0.7f);
             }
             if (Time.time >= _nextWander)
             {
@@ -489,6 +509,15 @@ namespace Subject22.Combat
             }
             // Heavy hits stagger (the bosses shrug off all but a heavy hit in their recovery).
             if (hit.heavy && (!boss || _state == State.Recover)) Stagger(boss ? 0.9f : 0.8f);
+            // A boss reels back a couple of metres after a hit (at most every 2.5 s), giving the player room to reposition.
+            if (boss && Time.time >= _nextBackoff && _player != null)
+            {
+                _nextBackoff = Time.time + 2.5f;
+                _backoffUntil = Time.time + 0.5f;
+                var away = _pos - _player.position; away.y = 0f;
+                _backoffDir = away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
+                if (_state == State.Attack || _state == State.Chase) Stagger(0.6f);
+            }
         }
 
         /// <summary>The front of the body, upper half (F4 headshots).</summary>
@@ -506,6 +535,7 @@ namespace Subject22.Combat
             _deathT = 0f;
             if (_fx != null) _fx.SetActive(false);
             if (!string.IsNullOrEmpty(killedFlag)) StoryState.Set(killedFlag);
+            if (_audio != null) _audio.Stop();   // a long howl or bark mustn't play on after it dies
             Call(AnimalCall.Death, 1f);
             ScreenUI.Hint($"{displayName} is dead.", 3f);
             Killed?.Invoke(this);
@@ -527,6 +557,10 @@ namespace Subject22.Combat
             _yaw = _homeYaw;
             _health = maxHealth;
             _readyAt.Clear();
+            _shownUntil = 0f;      // no red alert or boss bar left on screen after the player respawns
+            _awareness = 0f;
+            _trailHealth = -1f;
+            _backoffUntil = 0f;
             Go(AwakeNow ? State.Idle : State.Dormant);
         }
 
@@ -764,29 +798,75 @@ namespace Subject22.Combat
 
         void OnGUI()
         {
-            if (WorldMap.IsOpen || _state == State.Dead) return;
-            bool show = Engaged || Time.time < _shownUntil;
-            if (!show) return;
+            if (WorldMap.IsOpen || _state == State.Dead || _state == State.Dormant) return;
+            if (Subject22.UI.InventoryWheel.AnyOpen) return;
             _nameStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             float frac = Mathf.Clamp01(_health / maxHealth);
-            if (boss)
+            if (_trailHealth < 0f || _trailHealth < frac) _trailHealth = frac;
+            _trailHealth = Mathf.MoveTowards(_trailHealth, frac, Time.unscaledDeltaTime * 0.25f);
+            bool engaged = Engaged || Time.time < _shownUntil;
+
+            // Boss: a big bar at the top centre with its name (shown while fighting it).
+            if (boss && engaged)
             {
-                _nameStyle.fontSize = Mathf.RoundToInt(Screen.height / 42f);
-                float w = Screen.width * 0.42f;
-                var bar = new Rect((Screen.width - w) * 0.5f, 62f, w, 14f);
-                GUI.Label(new Rect(bar.x, bar.y - 30f, w, 28f), displayName.ToUpperInvariant(), _nameStyle);
-                Fill(new Rect(bar.x - 2f, bar.y - 2f, bar.width + 4f, bar.height + 4f), new Color(0f, 0f, 0f, 0.7f));
-                Fill(new Rect(bar.x, bar.y, bar.width * frac, bar.height), new Color(0.75f, 0.12f, 0.1f, 0.95f));
-                return;
+                _nameStyle.fontSize = Mathf.RoundToInt(Screen.height / 46f);
+                _nameStyle.normal.textColor = new Color(0.96f, 0.93f, 0.86f);
+                float w = Screen.width * 0.44f;
+                var bar = new Rect((Screen.width - w) * 0.5f, 54f, w, 10f);
+                GUI.Label(new Rect(bar.x, bar.y - 28f, w, 24f), displayName, _nameStyle);
+                Fill(new Rect(bar.x - 3f, bar.y - 3f, bar.width + 6f, bar.height + 6f), new Color(0.78f, 0.62f, 0.3f, 0.9f));   // gold frame
+                Fill(new Rect(bar.x - 1f, bar.y - 1f, bar.width + 2f, bar.height + 2f), new Color(0f, 0f, 0f, 0.85f));
+                Fill(new Rect(bar.x, bar.y, bar.width * _trailHealth, bar.height), new Color(0.95f, 0.92f, 0.85f, 0.8f));  // recent damage
+                Fill(new Rect(bar.x, bar.y, bar.width * frac, bar.height), new Color(0.78f, 0.13f, 0.1f, 0.98f));
             }
+
             var cam = Camera.main;
             if (cam == null) return;
-            var sp = cam.WorldToScreenPoint(_pos + Vector3.up * (_height + 0.4f));
-            if (sp.z <= 0f || sp.z > 40f) return;
-            float bw = 80f;
-            var r = new Rect(sp.x - bw * 0.5f, Screen.height - sp.y, bw, 6f);
-            Fill(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), new Color(0f, 0f, 0f, 0.7f));
-            Fill(new Rect(r.x, r.y, r.width * frac, r.height), new Color(0.8f, 0.15f, 0.1f, 0.95f));
+            var sp = cam.WorldToScreenPoint(_pos + Vector3.up * (_height + 0.45f));
+            if (sp.z <= 0f || sp.z > 45f) return;
+            float x = sp.x, y = Screen.height - sp.y;
+
+            // Detection arc above the head: white while it's becoming aware, yellow once it noticed, red when hunting.
+            float aware = engaged ? 1f : _awareness;
+            if (aware > 0.01f)
+            {
+                Color col = _state == State.Notice ? new Color(1f, 0.82f, 0.25f, 0.95f)
+                          : engaged ? new Color(0.9f, 0.2f, 0.15f, 0.95f) : new Color(1f, 1f, 1f, 0.85f);
+                DrawArc(new Vector2(x, y - 10f), 26f, aware, col);
+            }
+            // Health bar under it while fighting (bosses use the big bar).
+            if (engaged && !boss)
+            {
+                float bw = 76f;
+                var r = new Rect(x - bw * 0.5f, y + 2f, bw, 5f);
+                Fill(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), new Color(0f, 0f, 0f, 0.7f));
+                Fill(new Rect(r.x, r.y, r.width * _trailHealth, r.height), new Color(0.95f, 0.92f, 0.85f, 0.6f));
+                Fill(new Rect(r.x, r.y, r.width * frac, r.height), new Color(0.8f, 0.15f, 0.1f, 0.95f));
+            }
+        }
+
+        /// <summary>A shallow chevron-like arc (like Far Cry Primal's detection meter), filled left to right.</summary>
+        static void DrawArc(Vector2 c, float radius, float fill, Color col)
+        {
+            if (_arcTex == null)
+            {
+                _arcTex = new Texture2D(8, 8) { hideFlags = HideFlags.DontSave };
+                var px = new Color[64]; for (int k = 0; k < 64; k++) px[k] = Color.white;
+                _arcTex.SetPixels(px); _arcTex.Apply();
+            }
+            const int seg = 18;
+            var old = GUI.color;
+            for (int k = 0; k < seg; k++)
+            {
+                float t = (k + 0.5f) / seg;
+                float a = Mathf.Lerp(-55f, 55f, t) * Mathf.Deg2Rad;
+                var p = c + new Vector2(Mathf.Sin(a), -Mathf.Cos(a) * 0.35f) * radius;
+                bool lit = t <= fill;
+                GUI.color = lit ? col : new Color(0f, 0f, 0f, 0.45f);
+                float thick = 3f + 2f * (1f - Mathf.Abs(t - 0.5f) * 2f);
+                GUI.DrawTexture(new Rect(p.x - 2f, p.y - thick * 0.5f, 4.5f, thick), _arcTex);
+            }
+            GUI.color = old;
         }
 
         static void Fill(Rect r, Color c)

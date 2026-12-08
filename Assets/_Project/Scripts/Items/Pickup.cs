@@ -22,6 +22,12 @@ namespace Subject22.Items
         [SerializeField] bool consumeImmediately;
         [SerializeField] AfterPickup afterPickup = AfterPickup.Hide;
         [SerializeField] UnityEvent onPickedUp = new UnityEvent();
+        [Tooltip("Optional: a story flag needed before this can be taken (e.g. crowbar_tier2 for the organizer loot boxes).")]
+        [SerializeField] string requiresFlag = "";
+        [Tooltip("Shown (greyed out) until the flag is set.")]
+        [SerializeField] string lockedPrompt = "Locked";
+
+        bool Locked => !string.IsNullOrEmpty(requiresFlag) && !Subject22.Story.StoryState.Has(requiresFlag);
 
         bool _taken;
         public bool Taken => _taken;
@@ -38,6 +44,7 @@ namespace Subject22.Items
 
         public string GetPrompt(PlayerInteractor interactor)
         {
+            if (Locked && !_taken) return lockedPrompt;
             if (!string.IsNullOrEmpty(customPrompt)) return customPrompt;
             if (items.Count == 0 || items[0].item == null) return "Take";
             if (consumeImmediately) return "Eat " + items[0].item.DisplayName;
@@ -48,7 +55,7 @@ namespace Subject22.Items
 
         public bool CanInteract(PlayerInteractor interactor)
         {
-            if (_taken || interactor == null || interactor.Inventory == null) return false;
+            if (_taken || interactor == null || interactor.Inventory == null || Locked) return false;
             return consumeImmediately || AnythingToTake(interactor.Inventory);
         }
 

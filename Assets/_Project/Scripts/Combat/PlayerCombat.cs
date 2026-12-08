@@ -30,6 +30,15 @@ namespace Subject22.Combat
             public float reach;
             [Tooltip("Length of the blade in the stand-in first-person model.")]
             public float bladeLength;
+            [Tooltip("Optional real model for the first-person view (replaces the grey stand-in).")]
+            public GameObject model;
+            public Material modelMaterial;
+            [Tooltip("In the model's own axes: from the handle towards the tip.")]
+            public Vector3 modelTip;
+            [Tooltip("In the model's own axes: the blade's spine side (up in the hand).")]
+            public Vector3 modelUp;
+            [Tooltip("Overall length in the hand, in metres.")]
+            public float modelLength;
         }
 
         [SerializeField] List<Weapon> weapons = new List<Weapon>();
@@ -231,12 +240,25 @@ namespace Subject22.Combat
             }
         }
 
+        /// <summary>The weapon chosen in the inventory wheel. Null (or not carried): the best one carried is used.</summary>
+        public ItemDefinition Preferred { get; set; }
+
+        /// <summary>True if this item is a melee weapon the combat system knows.</summary>
+        public bool IsWeapon(ItemDefinition item)
+        {
+            foreach (var w in weapons) if (w.item == item) return true;
+            return false;
+        }
+
         void PickWeapon()
         {
             Weapon? best = null;
             if (_inventory != null)
                 foreach (var w in weapons)
                     if (w.item != null && _inventory.Has(w.item) && (!best.HasValue || w.light > best.Value.light)) best = w;
+            if (Preferred != null && _inventory != null && _inventory.Has(Preferred))
+                foreach (var w in weapons)
+                    if (w.item == Preferred) { best = w; break; }
             bool changed = best.HasValue != _current.HasValue || (best.HasValue && best.Value.item != _current.Value.item);
             _current = best;
             if (changed) BuildView();
@@ -248,9 +270,12 @@ namespace Subject22.Combat
         /// A creature's attack reaches the player. Dodging avoids anything; a parry stops yellow attacks only.
         /// Returns what happened so the attacker can stagger on a parry.
         /// </summary>
+        /// <summary>A parry or dodge that beat a real attack (the slow-motion/vignette effect listens).</summary>
+        public static event System.Action<AttackOutcome> PerfectDefense;
+
         public AttackOutcome ReceiveAttack(Telegraph telegraph, float damage, Vector3 from)
         {
-            if (Dodging) return AttackOutcome.Dodged;
+            if (Dodging) { PerfectDefense?.Invoke(AttackOutcome.Dodged); return AttackOutcome.Dodged; }
             if (_survivor != null && _survivor.Recovering) return AttackOutcome.Missed;
             var toAttacker = from - transform.position; toAttacker.y = 0f;
             bool facing = toAttacker.sqrMagnitude < 0.01f || Vector3.Angle(transform.forward, toAttacker) < 100f;
@@ -259,6 +284,7 @@ namespace Subject22.Combat
                 if (telegraph == Telegraph.Yellow)
                 {
                     Play(CombatSounds.Clang, 1f, 1f);
+                    PerfectDefense?.Invoke(AttackOutcome.Parried);
                     return AttackOutcome.Parried;
                 }
                 if (!_taughtRed) { _taughtRed = true; ScreenUI.Hint("Red attacks can't be parried. Dodge them (Left Ctrl).", 4f); }
@@ -307,11 +333,47 @@ namespace Subject22.Combat
             _view.localPosition = new Vector3(0.3f, -0.3f, 0.42f);
             _blade = new GameObject("Blade_Pivot").transform;
             _blade.SetParent(_view, false);
+            if (_current.Value.model != null && ShowModel(_current.Value)) return;
             var steel = MakeMat(new Color(0.55f, 0.55f, 0.53f), 0.75f, 0.55f);
             var grip = MakeMat(new Color(0.16f, 0.11f, 0.08f), 0f, 0.2f);
             Part(_blade, "Grip", new Vector3(0f, 0f, 0.06f), new Vector3(0.035f, 0.035f, 0.13f), grip);
             Part(_blade, "Guard", new Vector3(0f, 0f, 0.13f), new Vector3(0.12f, 0.02f, 0.02f), steel);
             Part(_blade, "Blade", new Vector3(0f, 0f, 0.14f + len * 0.5f), new Vector3(0.045f, 0.008f, len), steel);
+        }
+
+        /// <summary>The weapon's real model in the hand: tip forward, spine up, handle at the grip.</summary>
+        bool ShowModel(Weapon w)
+        {
+            var m = Instantiate(w.model, _blade);
+            m.name = "Model";
+            foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var r in m.GetComponentsInChildren<Renderer>())
+            {
+                if (w.modelMaterial != null) r.sharedMaterial = w.modelMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            Vector3 tip = w.modelTip.sqrMagnitude > 0f ? w.modelTip.normalized : Vector3.forward;
+            Vector3 up = w.modelUp.sqrMagnitude > 0f ? w.modelUp.normalized : Vector3.up;
+            m.transform.localRotation = Quaternion.Inverse(Quaternion.LookRotation(tip, up));
+            m.transform.localPosition = Vector3.zero;
+            m.transform.localScale = Vector3.one;
+            // Measure along the blade (in the blade pivot's space), then scale and slide the handle into the hand.
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (var mf in m.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    float z = _blade.InverseTransformPoint(mf.transform.TransformPoint(v)).z;
+                    lo = Mathf.Min(lo, z); hi = Mathf.Max(hi, z);
+                }
+            }
+            if (hi <= lo) { Destroy(m); return false; }
+            float s = (w.modelLength > 0f ? w.modelLength : _current.Value.bladeLength + 0.15f) / (hi - lo);
+            m.transform.localScale = Vector3.one * s;
+            m.transform.localPosition = new Vector3(0f, 0f, -lo * s - 0.04f);
+            return true;
         }
 
         internal static Material MakeMat(Color c, float metal, float smooth)

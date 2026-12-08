@@ -8,7 +8,7 @@ namespace Subject22.Combat
     /// How the player feels a hit (TODO F5):
     /// - the view is knocked away from the blow, then settles; smaller knocks for bleeding, falls and radiation;
     /// - a red mark at the screen's edge points to where the blow came from;
-    /// - a thump on every hit; below 30% health a heartbeat and a red edge that pulse with it;
+    /// - a thump on every hit; below 30% health a heartbeat (the red critical-health vignette is PlayerDebugHUD's);
     /// - at 0 health the view drops to the ground (the death screen, <see cref="DeathScreen"/>, takes over).
     /// The view offsets are put on the camera in LateUpdate and taken off again at the start of the next frame,
     /// before the controller's Update, so the controller (and aiming) always work from the real camera.
@@ -36,10 +36,9 @@ namespace Subject22.Combat
         float _fall;                   // 0..1, the view dropping at death
         bool _dead;
         float _markAngle, _markUntil, _struckAt = -10f, _hurtSoundAt;
-        static Texture2D _vignette;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetForPlayMode() { Instance = null; _vignette = null; }
+        static void ResetForPlayMode() => Instance = null;
 
         void Awake()
         {
@@ -188,20 +187,6 @@ namespace Subject22.Combat
             if (WorldMap.IsOpen) return;
             float w = Screen.width, h = Screen.height;
 
-            // The red edge at low health, pulsing with the heartbeat.
-            float k = _survivor.Max > 0f ? _survivor.Health / _survivor.Max : 1f;
-            if (!_dead && _survivor.Health > 0f && k < lowHealth)
-            {
-                float beat = _heart.isPlaying && _heart.clip != null
-                    ? Mathf.Exp(-_heart.time * 6f) + 0.7f * Mathf.Exp(-Mathf.Max(0f, _heart.time - 0.22f) * 6f) * (_heart.time > 0.22f ? 1f : 0f)
-                    : 0f;
-                float a = Mathf.Lerp(0.55f, 0.2f, k / lowHealth) * (0.75f + 0.25f * Mathf.Clamp01(beat));
-                var old = GUI.color;
-                GUI.color = new Color(0.6f, 0.02f, 0.02f, a);
-                GUI.DrawTexture(new Rect(0f, 0f, w, h), Vignette());
-                GUI.color = old;
-            }
-
             // Where the last blow came from: a red mark round the centre, pointing at it.
             if (Time.time < _markUntil)
             {
@@ -224,26 +209,6 @@ namespace Subject22.Combat
                 GUI.color = old;
                 GUI.matrix = m;
             }
-        }
-
-        /// <summary>Clear in the middle, solid at the corners.</summary>
-        static Texture2D Vignette()
-        {
-            if (_vignette != null) return _vignette;
-            const int n = 128;
-            _vignette = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "HitVignette" };
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
-                    float d = Mathf.Sqrt(dx * dx + dy * dy) / 1.414f;
-                    float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, d));
-                    px[y * n + x] = new Color(1f, 1f, 1f, a);
-                }
-            _vignette.SetPixels(px);
-            _vignette.Apply();
-            return _vignette;
         }
     }
 }

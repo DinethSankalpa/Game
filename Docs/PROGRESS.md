@@ -4,7 +4,7 @@ This document records everything done on the project so far: the fixes, the deci
 systems, the tools, and how to use and test each one. Update it whenever something important
 is added.
 
-- **Last updated:** 2026-12-06
+- **Last updated:** 2026-12-08
 - **Branch:** `feature/player-and-blockout` (pushed to GitHub; no pull request opened yet)
 - **Unity:** 6000.6.11f1, URP, Input System only
 - **Main scene:** `Assets/Scenes/SampleScene.unity`
@@ -450,6 +450,26 @@ Namespaces: `Subject22.Player`, `Subject22.Interaction`, `Subject22.Items`, `Sub
 - The old second terrain (`Cube (2)`), **hidden**; it was replaced by the generated Island 2
 
 Not in the scene yet: the **Act I bunker** (run `Build Act I Bunker`).
+
+## 14b. Sound, day and night, sleep and the GDD story pass (8 Dec, `fix/cave-junction-swim`)
+
+All built by step 6 (run **Subject 22 > Build Steps > 6**, then **Verify World**: 882 checks, 0 failures).
+
+| What | How it works | Where |
+|---|---|---|
+| **Day and night** | `DayNightCycle` on `DirectionalLight_Sun`: a 24-minute day starting at 11:00. It turns the sun, adds moonlight at night, and fades the ambient light, reflections and fog colour. `SkipTo(hour)` jumps the clock (sleeping uses it). | `Scripts/World/DayNightCycle.cs` |
+| **Ambience** | `AmbienceDirector` on the player plays 2D beds from the sound bank: day birds by day, night insects at night, wind outside (louder higher up the mountain), and a muffled bed underwater. Under a roof they fade out. 3D sources: lake waves, water at the radioactive ponds and the moat, the waterfall, bunker atmosphere. | `Scripts/Audio/AmbienceDirector.cs`, `Editor/AudioBuilder.cs` |
+| **Other sounds** | The metal door sound on both bunker hatches (`HatchSound`), creaking floors in buildings, heavy breathing on low stamina (`PlayerSounds`). Animal voices stop when they die. New bank keys: `Amb.*`, `World.MetalDoor`, `Radio.Static`, `Radio.Morse`, `Music.Drum`. | `Assets/Audio/Sounds` (see `SOURCES.txt`) |
+| **Sleep** | `SleepSpot` on both bunker beds and the rock shelter bedroll: hold E, the screen fades, the clock jumps to 07:00 (or 19:00), stamina refills, and `act{N}_slept` is set. | `Scripts/Story/SleepSpot.cs` |
+| **Pause menu** | Esc: Resume, **Developer: free roam** (turns the act gates off and wakes every creature, for testing the world), Quit. | `Scripts/UI/PauseMenu.cs` |
+| **Parry and dodge feel** | A perfect parry or dodge slows time to 30% for 0.7 s with a dark vignette and a PARRY/DODGE label. Bosses step back after a hit (every 2.5 s at most) to give you room. | `Scripts/UI/DefenseSlowMo.cs`, `Creature.cs` |
+| **Bear ambush** | The bear is hidden and silent until you walk down the path past the rock shelter in Act III; then it leaps from the rocks with a roar and a drum hit. | `Scripts/Combat/BearAmbush.cs` |
+| **Story (GDD)** | The team's objective chain (`Progress/ObjectiveTable`, drawn top left by `Progress/Objectives`) now follows the GDD for Acts I–III: sleep after the radio and after the antenna, the sword in **the camp bag** (locked until the white wolf is dead), the firetorch and lighter at the cave entrance. My earlier `StoryFlow` was folded into it and removed. | `Scripts/Progress/ObjectiveTable.cs` |
+| **Loot (GDD)** | No bandages or arrows as loot (they're crafted). Organizer crates need the Tier 2 crowbar (`Pickup.requiresFlag`). 12 food cans in the town and housing buildings. The firetorch and the lighter are at the cave entrance; an electric torch is on the bunker's small table. | `PlayableBuilder` |
+| **Inventory wheel** | 12 fixed slots, empty until found, highlighted when equipped. | `Scripts/UI/InventoryWheel.cs` |
+| **Bunker** | The war radio stands on a real table; furniture has colliders. | `Editor/BunkerDressing.cs` |
+| **Hand-placed objects** | **Subject 22 > Keep Selected As Hand-Placed** moves the selection under `Hand_Placed`, which no builder touches. The camp builder skips any `Tent_N` kept there. | `Editor/HandPlaced.cs` |
+| **Camera** | The eye is a little higher (95% of the standing height, was 90%). | `FirstPersonController` |
 
 ## 15. Known limitations
 

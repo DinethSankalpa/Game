@@ -1,0 +1,135 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f9879a56147b3b4dbd89417811d023e, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::Subject22.Audio.SoundBank
+  entries:
+  - key: Wolf.Alert
+    clips:
+    - {fileID: 8300000, guid: 899c19e508b9585468270c216af19684, type: 3}
+    - {fileID: 8300000, guid: 1e6ab4436d167e64d96704171698ab94, type: 3}
+  - key: Wolf.Idle
+    clips:
+    - {fileID: 8300000, guid: 1e6ab4436d167e64d96704171698ab94, type: 3}
+  - key: Wolf.Snarl
+    clips:
+    - {fileID: 8300000, guid: 34afab1601afe1a4eb0ac29cf55c3719, type: 3}
+  - key: Wolf.Chase
+    clips:
+    - {fileID: 8300000, guid: 34afab1601afe1a4eb0ac29cf55c3719, type: 3}
+  - key: Wolf.Hurt
+    clips:
+    - {fileID: 8300000, guid: 34afab1601afe1a4eb0ac29cf55c3719, type: 3}
+  - key: Dog.Alert
+    clips:
+    - {fileID: 8300000, guid: c9a683dfc6b8d6b4bb2edfb8ff843680, type: 3}
+    - {fileID: 8300000, guid: 9f40c5e574f596243bc62b3acddf3113, type: 3}
+  - key: Dog.Snarl
+    clips:
+    - {fileID: 8300000, guid: 9f40c5e574f596243bc62b3acddf3113, type: 3}
+  - key: Dog.Chase
+    clips:
+    - {fileID: 8300000, guid: c9a683dfc6b8d6b4bb2edfb8ff843680, type: 3}
+  - key: Dog.Idle
+    clips:
+    - {fileID: 8300000, guid: 88faef9335b18e0499f7142ccee46919, type: 3}
+  - key: Bear.Alert
+    clips:
+    - {fileID: 8300000, guid: d7eab128120fb444a87551c849d58122, type: 3}
+  - key: Bear.Snarl
+    clips:
+    - {fileID: 8300000, guid: b3a0c2b3b74fe0744af46cac57a7c79b, type: 3}
+  - key: Bear.Chase
+    clips:
+    - {fileID: 8300000, guid: e1cbc5f92398a264e8861d5fe47d4694, type: 3}
+  - key: Bear.Hurt
+    clips:
+    - {fileID: 8300000, guid: e1cbc5f92398a264e8861d5fe47d4694, type: 3}
+  - key: Bear.Idle
+    clips:
+    - {fileID: 8300000, guid: e1cbc5f92398a264e8861d5fe47d4694, type: 3}
+  - key: Eagle.Alert
+    clips:
+    - {fileID: 8300000, guid: a03bd33b496441c4992cf0c148f8f934, type: 3}
+    - {fileID: 8300000, guid: 3e60b94b6dea3aa4ba6d1155e85becf6, type: 3}
+  - key: Combat.Swing
+    clips:
+    - {fileID: 8300000, guid: 1b65ae016ea8b574b88c7409e724934e, type: 3}
+    - {fileID: 8300000, guid: a737e591a5b8a054ea14f457a185493e, type: 3}
+    - {fileID: 8300000, guid: 076d0ceaaaba0a64297e1b9546bc375e, type: 3}
+  - key: Combat.Hit
+    clips:
+    - {fileID: 8300000, guid: 58dbaa275c9cf2345a38f49dbd602a7e, type: 3}
+  - key: Combat.Clang
+    clips:
+    - {fileID: 8300000, guid: 4ce320bfc5f127e409ce0cba7b7fd01d, type: 3}
+  - key: Combat.Growl
+    clips:
+    - {fileID: 8300000, guid: 34afab1601afe1a4eb0ac29cf55c3719, type: 3}
+  - key: Combat.Roar
+    clips:
+    - {fileID: 8300000, guid: d7eab128120fb444a87551c849d58122, type: 3}
+  - key: Combat.Draw
+    clips:
+    - {fileID: 8300000, guid: c832d6ad30758a545a7db89d2c2f69c8, type: 3}
+  - key: Bow.Twang
+    clips:
+    - {fileID: 8300000, guid: 10e3fc49691f13448b7f1863f1d043c0, type: 3}
+  - key: Bow.Impact
+    clips:
+    - {fileID: 8300000, guid: 8f989ff621a70854681982397fdbb3cc, type: 3}
+  - key: Player.Splash
+    clips:
+    - {fileID: 8300000, guid: 36f8072c0c0fa2c48ac4f1c87eca0797, type: 3}
+  - key: Player.Breathing
+    clips:
+    - {fileID: 8300000, guid: f7593f310d02f3c4a8967b07db5448f8, type: 3}
+  - key: Boat.Paddle
+    clips:
+    - {fileID: 8300000, guid: 6217e75a32ea8d8468f486b22e70d361, type: 3}
+  - key: World.FloorCreak
+    clips:
+    - {fileID: 8300000, guid: c8f99899dfa4bc6458bc1a40a1b84a2e, type: 3}
+  - key: World.Stairs
+    clips:
+    - {fileID: 8300000, guid: 9018fd10aeec26649b147f9878f42869, type: 3}
+  - key: World.MetalDoor
+    clips:
+    - {fileID: 8300000, guid: 05a70bf37a7fdf447a670d3e731035e1, type: 3}
+  - key: Amb.Day
+    clips:
+    - {fileID: 8300000, guid: ff14adda6b4c64847a3fd122671be5b0, type: 3}
+  - key: Amb.Night
+    clips:
+    - {fileID: 8300000, guid: bb9bf50a9ccc9b143b5df948f412618e, type: 3}
+  - key: Amb.Wind
+    clips:
+    - {fileID: 8300000, guid: 013d2cbf8a313c144a1d43daf051d79d, type: 3}
+  - key: Amb.Underwater
+    clips:
+    - {fileID: 8300000, guid: 0d230a16fab6b1b498256f94cdcef5f8, type: 3}
+  - key: Amb.Rain
+    clips:
+    - {fileID: 8300000, guid: bece6a9060583d14aa0acee48b16d231, type: 3}
+  - key: Radio.Static
+    clips:
+    - {fileID: 8300000, guid: c5f7682cc677446458031b8f16f32813, type: 3}
+    - {fileID: 8300000, guid: e3967ccb0dd02424885e3549300d935c, type: 3}
+  - key: Radio.Morse
+    clips:
+    - {fileID: 8300000, guid: 844dea86fa023424d810fd73e29e7e82, type: 3}
+  - key: Music.Drum
+    clips:
+    - {fileID: 8300000, guid: 770db61c6a9fad64d93a70310c73a79e, type: 3}
+  - key: World.ClockTick
+    clips:
+    - {fileID: 8300000, guid: 4ef62e9cb04826747a9f891c2cf74515, type: 3}

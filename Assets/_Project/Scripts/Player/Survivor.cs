@@ -99,6 +99,8 @@ namespace Subject22.Player
                 GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
                 GUI.color=color;
             }
+            // The Tab list is replaced by the inventory wheel (UI/InventoryWheel) when the Player has one.
+            if(GetComponent<Subject22.UI.InventoryWheel>())return;
             if(Keyboard.current==null || !Keyboard.current.tabKey.isPressed)return;
             var rect=new Rect(16,112,246,Mathf.Min(76+bag.Items.Count*23,Screen.height-120));
             GUI.Box(rect,"FIELD PACK     /     LEVEL "+Level);

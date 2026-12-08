@@ -40,7 +40,7 @@ namespace Subject22.Player
         [SerializeField] float standingHeight = 1.8f;
         [SerializeField] float crouchHeight = 1.0f;
         [Tooltip("Camera height above the feet, as a fraction of the capsule height.")]
-        [SerializeField] float eyeHeightRatio = 0.9f;
+        [SerializeField] float eyeHeightRatio = 0.95f;
         [SerializeField] float crouchTransitionSpeed = 10f;
         [Tooltip("Off: tap C to toggle crouch. On: hold C to stay crouched.")]
         [SerializeField] bool holdToCrouch;
