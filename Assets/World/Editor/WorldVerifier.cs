@@ -53,6 +53,7 @@ namespace Subject22.World
             CheckLakeTrinkets(r);
             CheckMapAndTravel(r);
             CheckCombat(r);
+            CheckProgress(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -124,6 +125,73 @@ namespace Subject22.World
         }
 
         // U2, M1, M2: named areas cover the places you can stand, campsites are safe to arrive at, the map covers both.
+        /// <summary>U3 and S4: the GDD level curve, the XP tables, and every objective's target and condition.</summary>
+        private static void CheckProgress(Report r)
+        {
+            var fpc = Object.FindAnyObjectByType<Subject22.Player.FirstPersonController>();
+            r.Check(fpc != null && fpc.GetComponent<Subject22.Progress.Experience>() != null, "the player has no Experience (XP, U3; run step 8)");
+            r.Check(fpc != null && fpc.GetComponent<Subject22.Progress.Objectives>() != null, "the player has no Objectives (objective HUD, S4; run step 8)");
+            if (fpc != null) r.Check(fpc.GetComponents<Subject22.Player.Survivor>().Length == 1, "the player has more than one Survivor");
+
+            // GDD 3.3 leveling curve.
+            float[] gdd = { 100f, 120f, 140f, 180f, 200f, 220f, 250f };
+            for (int l = 1; l <= gdd.Length; l++)
+                r.Check(Mathf.Approximately(Subject22.Player.Survivor.MaxFor(l), gdd[l - 1]),
+                        $"level {l} max health/stamina is {Subject22.Player.Survivor.MaxFor(l)}, the GDD says {gdd[l - 1]}");
+            var xp = Subject22.Progress.Experience.LevelXp;
+            r.Check(xp.Length == Subject22.Progress.Experience.MaxLevel && xp[0] == 0, "the XP table needs one entry per level, starting at 0");
+            for (int i = 1; i < xp.Length; i++) r.Check(xp[i] > xp[i - 1], $"XP for level {i + 1} isn't above level {i}");
+            var milestoneLevels = new HashSet<int>();
+            foreach (var m in Subject22.Progress.Experience.Milestones) r.Check(milestoneLevels.Add(m.level), $"two milestones for level {m.level}");
+            for (int l = 2; l <= 7; l++) r.Check(milestoneLevels.Contains(l), $"no GDD milestone brings level {l}");
+
+            // Objective targets: every one must be in the scene (pickups may be hidden, so inactive ones count).
+            var names = new HashSet<string>();
+            foreach (var t in Resources.FindObjectsOfTypeAll<Transform>())
+                if (t.gameObject.scene.IsValid() && !EditorUtility.IsPersistent(t)) names.Add(t.name);
+            var creatures = new HashSet<string>();
+            foreach (var c in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (!string.IsNullOrEmpty(c.KilledFlag)) creatures.Add(c.KilledFlag);
+            var items = new HashSet<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:ItemDefinition"))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<Subject22.Items.ItemDefinition>(AssetDatabase.GUIDToAssetPath(guid));
+                if (def != null) { items.Add(Norm(def.Id)); items.Add(Norm(def.name)); }
+            }
+            string Norm(string s) => (s ?? "").Replace("_", "").Replace(" ", "").ToLowerInvariant();
+
+            var ids = new HashSet<string>();
+            var acts = new HashSet<int>();
+            int lastAct = 1;
+            foreach (var s in Subject22.Progress.ObjectiveTable.Steps)
+            {
+                r.Check(ids.Add(s.id), $"two objectives share the id '{s.id}'");
+                r.Check(s.act >= lastAct && s.act <= 7, $"objective {s.id} is out of act order (act {s.act})");
+                lastAct = Mathf.Max(lastAct, s.act);
+                acts.Add(s.act);
+                r.Check(!string.IsNullOrWhiteSpace(s.text), $"objective {s.id} has no text");
+                r.Check(names.Contains(s.target), $"objective {s.id} ('{s.text}'): its target '{s.target}' isn't in the scene");
+                switch (s.kind)
+                {
+                    case Subject22.Progress.ObjectiveKind.Item:
+                        r.Check(items.Contains(Norm(s.item)), $"objective {s.id}: there is no item '{s.item}'");
+                        break;
+                    case Subject22.Progress.ObjectiveKind.Flag:
+                        r.Check(s.flags != null && s.flags.Length > 0, $"objective {s.id} waits for no flag");
+                        break;
+                    case Subject22.Progress.ObjectiveKind.Kill:
+                        bool all = s.flags != null && s.flags.Length > 0;
+                        if (all) foreach (var f in s.flags) all &= creatures.Contains(f);
+                        r.Warn(all, $"objective {s.id} ('{s.text}'): no creature sets {string.Join(", ", s.flags ?? new string[0])} yet, so reaching '{s.target}' completes it");
+                        break;
+                    case Subject22.Progress.ObjectiveKind.Reach:
+                        r.Check(s.radius >= 1.5f, $"objective {s.id}: reach radius {s.radius} m is too small to trigger");
+                        break;
+                }
+            }
+            for (int a = 1; a <= 7; a++) r.Check(acts.Contains(a), $"act {a} has no objectives");
+        }
+
         private static void CheckMapAndTravel(Report r)
         {
             var areas = Object.FindObjectsByType<WorldArea>(FindObjectsSortMode.None);

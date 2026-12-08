@@ -133,6 +133,9 @@ namespace Subject22.World
             player.AddComponent<Subject22.UI.WorldMap>();
             player.AddComponent<PlayerDevTools>();
             player.AddComponent<Survivor>();   // the team's health system (radiation zones and falls hurt through it)
+            // U3, S4: XP and levels, and the objective chain with its HUD marker.
+            player.AddComponent<Subject22.Progress.Experience>();
+            player.AddComponent<Subject22.Progress.Objectives>();
 
             report.Add($"Player at {player.transform.position:F1} (scene camera '{(sceneCam ? sceneCam.name : "none")}' turned off)");
             return player;

@@ -28,15 +28,18 @@ namespace Subject22.UI
 
         static Vector3? _objective;
         static string _objectiveLabel;
+        static float _objectiveRadius;
 
         /// <summary>True while the map is open (other UI can stay out of the way).</summary>
         public static bool IsOpen { get; private set; }
 
         /// <summary>Mark the current objective on the map (the objective system, S4, calls this).</summary>
-        public static void SetObjective(Vector3 position, string label)
+        /// <param name="searchRadius">Above 0: draw a search circle of this radius (metres) round the position.</param>
+        public static void SetObjective(Vector3 position, string label, float searchRadius = 0f)
         {
             _objective = position;
             _objectiveLabel = label;
+            _objectiveRadius = searchRadius;
         }
 
         public static void ClearObjective() { _objective = null; _objectiveLabel = null; }
@@ -229,6 +232,19 @@ namespace Subject22.UI
             if (_objective.HasValue)
             {
                 var c = ToScreen(map, _objective.Value);
+                if (_objectiveRadius > 0f)
+                {
+                    // The GDD's search circle: a ring of dots.
+                    float rr = Mathf.Abs(ToScreen(map, _objective.Value + Vector3.right * _objectiveRadius).x - c.x);
+                    GUI.color = new Color(1f, 0.8f, 0.2f, 0.85f);
+                    int dots = Mathf.Clamp(Mathf.RoundToInt(rr * 0.6f), 16, 90);
+                    for (int i = 0; i < dots; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / dots;
+                        GUI.DrawTexture(new Rect(c.x + Mathf.Cos(a) * rr - 1.5f, c.y + Mathf.Sin(a) * rr - 1.5f, 3f, 3f), Texture2D.whiteTexture);
+                    }
+                    GUI.color = Color.white;
+                }
                 var m = GUI.matrix;
                 GUIUtility.RotateAroundPivot(45f, c);
                 GUI.color = new Color(0f, 0f, 0f, 0.8f);
