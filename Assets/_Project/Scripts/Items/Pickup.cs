@@ -27,7 +27,8 @@ namespace Subject22.Items
         [Tooltip("Shown (greyed out) until the flag is set.")]
         [SerializeField] string lockedPrompt = "Locked";
 
-        bool Locked => !string.IsNullOrEmpty(requiresFlag) && !Subject22.Story.StoryState.Has(requiresFlag);
+        // Developer mode (pause menu) skips story locks: anything can be looted.
+        bool Locked => Subject22.Story.ActGate.Enforced && !string.IsNullOrEmpty(requiresFlag) && !Subject22.Story.StoryState.Has(requiresFlag);
 
         bool _taken;
         public bool Taken => _taken;

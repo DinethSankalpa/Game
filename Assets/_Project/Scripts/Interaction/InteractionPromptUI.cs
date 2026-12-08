@@ -27,6 +27,14 @@ namespace Subject22.Interaction
             string prompt = target.GetPrompt(interactor);
             if (string.IsNullOrEmpty(prompt)) return;
 
+            // Loot: the E key in a ring with "Loot" beside it; the ring's edge fills while E is held (story loot is
+            // a long press, ordinary loot a tap). What it is goes small underneath.
+            if (can && PlayerInteractor.IsLoot(target))
+            {
+                DrawLoot(target, prompt, S);
+                return;
+            }
+
             // A key glyph in a ring (it fills gold while holding), then the action. Greyed with no key when it
             // can't be done (locked, already have it...).
             var st = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.BodyBold, 21f, TextAnchor.MiddleLeft, false);
@@ -46,6 +54,24 @@ namespace Subject22.Interaction
                 var small = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 13f, TextAnchor.UpperCenter, false);
                 Subject22.UI.HudStyle.Text(new Rect(Screen.width * 0.5f - 100f, y + 20f * S, 200f, 16f * S), "HOLD", small, Subject22.UI.HudStyle.Dim, 0.9f);
             }
+        }
+
+        void DrawLoot(IInteractable target, string what, float S)
+        {
+            bool hold = target.HoldDuration > 0f;
+            var st = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.BodyBold, 22f, TextAnchor.MiddleLeft, false);
+            string label = "Loot";
+            float key = 38f * S;
+            var size = st.CalcSize(new GUIContent(label));
+            float total = key + 12f * S + size.x;
+            float x = Screen.width * 0.5f - total * 0.5f, y = Screen.height * 0.5f + 64f * S;
+            Subject22.UI.HudStyle.KeyCap(new Vector2(x + key * 0.5f, y), keyLabel, key, interactor.HoldProgress);
+            Subject22.UI.HudStyle.Text(new Rect(x + key + 12f * S, y - size.y * 0.5f, size.x + 4f, size.y), label, st, Subject22.UI.HudStyle.Cream, 1f);
+
+            var small = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 13f, TextAnchor.UpperCenter, false);
+            string under = hold ? what + "   ·   HOLD" : what;
+            Subject22.UI.HudStyle.Text(new Rect(Screen.width * 0.5f - 200f * S, y + key * 0.5f + 6f * S, 400f * S, 18f * S), under, small,
+                Subject22.UI.HudStyle.Dim, 0.95f);
         }
     }
 }

@@ -22,7 +22,7 @@ namespace Subject22.Items
 
         public bool IsMet(Inventory inventory)
         {
-            if (IsEmpty) return true;
+            if (IsEmpty || !Subject22.Story.ActGate.Enforced) return true;   // developer mode: no item needs
             return inventory != null && inventory.HasAll(items);
         }
 
@@ -48,7 +48,7 @@ namespace Subject22.Items
         /// <summary>Removes the items if this requirement consumes them. Call after a successful use.</summary>
         public void ConsumeFrom(Inventory inventory)
         {
-            if (consume && !IsEmpty && inventory != null) inventory.RemoveAll(items);
+            if (consume && !IsEmpty && inventory != null && inventory.HasAll(items)) inventory.RemoveAll(items);
         }
     }
 }

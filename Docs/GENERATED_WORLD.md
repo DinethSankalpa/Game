@@ -20,7 +20,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 |---|---|
 | WASD, mouse | Move, look. **Esc** frees the mouse; click to look again. |
 | Shift / Space / C | Sprint / jump / crouch (sprint and jump use stamina) |
-| E (or hold E) | Use, open, pick up, search (crates take a 1.2 s hold) |
+| E (or hold E) | Use, open, pick up, search. Loot shows E in a ring with "Loot": ordinary loot (crates, food, trinkets, bodies) is a tap, story loot a 1.5 s hold (the ring fills) |
 | E at a camp's toolbox | Crafting: W/S choose, Enter craft, E/Esc close. Arrows (2 Wood + 1 Scrap = 5, needs a bow), Bandage (2 Tape), Sword-Bow Hybrid (Rusty Sword + Makeshift Bow + 4 Tape + 2 Scrap, level 7) |
 | W + Space | A forward leap (about 4 m) for gaps and stepping stones. |
 | W + Space at an obstacle | Vault over low, thin things (up to 1.35 m); climb onto anything up to 2.1 m. Terrain is never mantled, so routes stay honest. |
@@ -28,9 +28,9 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | W into a ladder | Climb with W/S, Space jumps off. Both bunker shafts have one; open the hatch with E first. |
 | Deep water | You swim (Shift faster). After 30 s you tire and are put back on the last solid ground. Space climbs onto a bank or dock up to 1.9 m above the water. |
 | Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
-| F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
-| Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
-| Shift + F5–F9 | Cave chamber B (Act V shortcut); fights (press O first to wake the animals): the eagle on the descent ledge, then 12 m from the bear boss, the wolf pack and the housing dogs |
+| F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, inside the church bunker, the church door, housing |
+| Shift + F2–F5 | Island 2 port; waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
+| Shift + F6–F10 | Cave chamber B (Act V shortcut); fights (press O first to wake the animals): the eagle on the descent ledge, then 12 m from the bear boss, the wolf pack and the housing dogs |
 | O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII), and lets you take the Act IV boat early. Teleports still go anywhere |
 | M | World map: the places you've found, found camps, you and the objective. Wheel zooms, drag pans. Click a green camp, then click it again (or Enter) to fast travel. Fast travel opens at the church bunker (or with O) |
 | F | Switch your light: electric torch, lantern, firetorch (needs the lighter), off |
@@ -116,7 +116,7 @@ Pitfalls learned the hard way:
 - **Cave:** shared entrance → chamber A → the main route (Act III) or the shortcut (Act V; it floods, with a rubble blocker) → chamber B → exit. All story markers are placed.
 - **Town and housing:** Flooded Grounds buildings, with:
   - furnished interiors and some furniture knocked over
-  - rubble heaps inside and out, debris, planks and wrecked cars
+  - wrecked cars (the old rubble heaps with a plank and cobbles were removed after the 8 Dec playtest; step 6 deletes them)
   - dead trees, weeds, drifting leaves and indoor dust
   - Low Poly Street props, some knocked over
 - **Roads:** a dirt-path layer (`WorldLayout.Paths`) links bunker → cliff edge → town → camp → pond/cave, cave exit → shelter → dock, town → housing, and housing → around the moat → bridge.
@@ -143,7 +143,7 @@ Their legs move in code (`Combat/LegMotion`, A3): a walk when slow, a trot when 
 | Mutated dog | Town | I | 120 | bite (red) |
 | 2 mutated dogs | Housing area | VII | 120 | bite (red) |
 | Crocodile | Lurking at the boat-break point on the lake | IV | — | lunge bite at a swimmer (red: swim away during the wind-up) |
-| 3 eagles (`Combat/Eagle.cs`) | Over the waterfall descent ledge (y 95) and the bridge (Act VI), and the housing area (Act VII) | VI, VII | 100 | circle overhead, then dive: red (dodge) until the last split second, when it flashes yellow: a parry then is the GDD parry-strike (50 damage) and knocks it to the ground, where blades reach it. A swoop does 20 plus 20 bleeding. The model is static; step 8 bends its wings in code to flap |
+| 4 eagles (`Combat/Eagle.cs`) | Halfway up mountain road B (Act IV climb), over the waterfall descent ledge (y 95) and the bridge (Act VI), and the housing area (Act VII) | IV, VI, VII | 100 | circle overhead, scream (a warning heard anywhere), then dive at the player's face, strike and fly off; they give up while you're underground. The dive is red (dodge) until the last split second, when it flashes yellow: a parry then is the GDD parry-strike (50 damage) and knocks it to the ground, where blades reach it. A swoop does 20 plus 20 bleeding. The model is static; step 8 bends its wings in code to flap |
 
 ### XP, levels and objectives
 - **XP** (`Progress/Experience.cs`, amounts in its tables): objective 40, act complete 150, area found 50, campsite 75, kill = half the animal's health, items 5 (materials, food) up to 75 (trinkets). The XP bar is under the stamina bar; gains pop up on the right.

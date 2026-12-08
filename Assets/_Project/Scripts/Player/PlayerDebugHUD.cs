@@ -56,9 +56,11 @@ namespace Subject22.Player
                 if (_lastHealth >= 0f && survivor.Health < _lastHealth - 0.5f) _hitAt = Time.unscaledTime;
                 _lastHealth = survivor.Health;
                 _ghost = Mathf.MoveTowards(Mathf.Max(_ghost, hp), hp, Time.unscaledDeltaTime * 0.35f);
-                float crit = Mathf.InverseLerp(0.4f, 0.1f, hp);
+                // Only below 20% health (playtest: the red edge showed far too early). Above that, no red at all.
+                bool low = hp < 0.2f;
+                float crit = low ? Mathf.Lerp(0.45f, 1f, Mathf.InverseLerp(0.2f, 0.05f, hp)) : 0f;
                 float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.Lerp(5f, 9f, crit));
-                float flash = Mathf.Clamp01(1f - (Time.unscaledTime - _hitAt) / 0.45f);
+                float flash = low ? Mathf.Clamp01(1f - (Time.unscaledTime - _hitAt) / 0.45f) : 0f;
                 float a = Mathf.Max(crit * (0.55f + 0.3f * beat), flash * 0.6f);
                 if (a > 0.01f && !survivor.Recovering)
                 {

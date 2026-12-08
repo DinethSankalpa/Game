@@ -12,19 +12,18 @@ namespace Subject22.UI
     /// - the current objective: a gold diamond in a ring over the place, with the distance; it sticks to the
     ///   screen edge, pointing the right way, when the place is off screen
     /// - loot: a small diamond over every lootable thing within 14 m that the player can see (crates, bags,
-    ///   unsearched bodies); it shows the key when close enough to search
+    ///   unsearched bodies); the one E would take now is ringed (the E key and "Loot" show under the crosshair)
     /// Lives on the Player (PlayableBuilder, step 8). Hidden while the map or the inventory wheel is open.
     /// </summary>
     public sealed class WorldMarkers : MonoBehaviour
     {
         [SerializeField] float lootRange = 14f;
-        [SerializeField] float searchRange = 3f;
 
         PlayerInteractor _interactor;
         readonly List<(Transform t, Vector3 offset)> _loot = new List<(Transform, Vector3)>();
         float _nextScan;
         Texture2D _diamond, _ring;
-        GUIStyle _dist, _key;
+        GUIStyle _dist;
 
         void Awake() => _interactor = GetComponent<PlayerInteractor>();
 
@@ -57,8 +56,6 @@ namespace Subject22.UI
             _ring = Make(64, (u, v) => { float d = new Vector2(u - 0.5f, v - 0.5f).magnitude; return d < 0.48f && d > 0.4f ? 1f : 0f; });
             _dist = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 12, fontStyle = FontStyle.Bold };
             _dist.normal.textColor = new Color(0.98f, 0.9f, 0.7f);
-            _key = new GUIStyle(_dist) { fontSize = 11 };
-            _key.normal.textColor = Color.white;
         }
 
         void OnGUI()
@@ -81,8 +78,15 @@ namespace Subject22.UI
                 float dist = sp.z;
                 float s = Mathf.Lerp(16f, 9f, Mathf.InverseLerp(2f, lootRange, dist));
                 var r = new Rect(sp.x - s * 0.5f, Screen.height - sp.y - s * 0.5f, s, s);
-                Draw(r, _diamond, new Color(1f, 0.85f, 0.45f, 0.9f));
-                if (dist < searchRange) GUI.Label(new Rect(r.center.x - 20f, r.yMax + 1f, 40f, 16f), "E", _key);
+                // The one E would take now is brighter and ringed; the E key itself is shown by the prompt under the
+                // crosshair (InteractionPromptUI), so a marker never shows an E that pressing wouldn't act on.
+                bool focused = _interactor != null && _interactor.Current is Component fc && fc != null && (fc.transform == t || fc.transform.IsChildOf(t));
+                if (focused)
+                {
+                    var rr = new Rect(r.center.x - s * 0.95f, r.center.y - s * 0.95f, s * 1.9f, s * 1.9f);
+                    Draw(rr, _ring, new Color(1f, 0.9f, 0.6f, 0.95f));
+                }
+                Draw(r, _diamond, new Color(1f, 0.85f, 0.45f, focused ? 1f : 0.75f));
             }
 
             // The objective marker is drawn by Progress/Objectives.

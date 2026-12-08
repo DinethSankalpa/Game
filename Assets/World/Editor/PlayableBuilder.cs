@@ -365,18 +365,20 @@ namespace Subject22.World
             public Loot Locked(string flag, string text) { lockFlag = flag; lockedPrompt = text; return this; }
         }
 
+        /// <summary>Story-needed loot is a long press of E; everything else (crates, food, trinkets, bodies) is a quick tap.</summary>
+        public const float StoryHold = 1.5f;
+
         static readonly Loot[] StoryLoot =
         {
             // GDD Act II: the rusty sword, 5 scrap and 15 wires are in the bag by the camp generator, reachable once the white wolf is dead.
-            new Loot("Pickup_Crowbar_T1", "", 0f, ("Crowbar", 1)),
-            new Loot("Pickup_GrapplingHook_Y65", "", 0f, ("GrapplingHook", 1)),
-            new Loot("Pickup_Binoculars", "", 0f, ("Binoculars", 1)),
-            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", 0f, ("MakeshiftBow", 1), ("Arrow", 5)),
-            new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", 1f, ("RustySword", 1), ("ScrapMetal", 5), ("Wire", 15))
+            new Loot("Pickup_Crowbar_T1", "", StoryHold, ("Crowbar", 1)),
+            new Loot("Pickup_GrapplingHook_Y65", "", StoryHold, ("GrapplingHook", 1)),
+            new Loot("Pickup_Binoculars", "", StoryHold, ("Binoculars", 1)),
+            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", StoryHold, ("MakeshiftBow", 1), ("Arrow", 5)),
+            new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", StoryHold, ("RustySword", 1), ("ScrapMetal", 5), ("Wire", 15))
                 .Locked("act2_white_wolf_defeated", "The wolf won't let you near the camp"),
-            new Loot("Loot_2Batteries_Tape_Wires", "Search the shelf", 1f, ("Battery", 2), ("Tape", 1), ("Wire", 5)),
-            new Loot("Crate_10_Batteries", "Open the battery crate", 1f, ("Battery", 10)),
-            new Loot("Prop_WallClock_2Batteries", "Take the clock's batteries", 1f, ("Battery", 2)),
+            new Loot("Loot_2Batteries_Tape_Wires", "Search the shelf", StoryHold, ("Battery", 2), ("Tape", 1), ("Wire", 5)),
+            new Loot("Crate_10_Batteries", "Open the battery crate", StoryHold, ("Battery", 10)),
         };
 
         static void AddPickups(List<string> report)
@@ -393,6 +395,7 @@ namespace Subject22.World
                 MakePickup(target, l.items, l.prompt, l.hold, l.lockFlag, l.lockedPrompt);
                 n++;
             }
+            if (AddClockBeat()) n++;
             // The old camp sword stand-in: no longer a pickup (the wolf carries the sword).
             var oldSword = Find("Pickup_RustySword");
             if (oldSword != null)
@@ -405,6 +408,44 @@ namespace Subject22.World
                 }
             }
             report.Add($"{n} story pickups" + (missing.Count > 0 ? " (missing: " + string.Join(", ", missing) + ")" : ""));
+        }
+
+        /// <summary>
+        /// Act I clock (playtest): it lies among loose rubble on the upper floor of the two-storey house. Hold E to pick
+        /// it up, a short close-up, then E takes the 2 batteries out of its back (ClockBeat). No battery lies on the floor.
+        /// </summary>
+        static bool AddClockBeat()
+        {
+            var m = Find("Prop_WallClock_2Batteries");
+            if (m == null) return false;
+            foreach (var pk in m.GetComponentsInChildren<Pickup>(true)) Object.DestroyImmediate(pk);   // the old "take the batteries" pickup
+            if (Models.TryGetValue(m.name, out var model)) PlaceModel(m, model.path, model.length, model.mat());
+            var oldBox = m.Find("Placeholder");   // a grey box here looked like batteries on the floor
+            if (oldBox != null) Object.DestroyImmediate(oldBox.gameObject);
+            var clock = m.Find("PickupModel");
+            // Step 6 also drops the pack's clock (Prop_Clock_A) on this spot: keep one clock only.
+            var packClock = m.Find("Prop_Clock_A");
+            if (packClock != null)
+            {
+                if (clock != null) Object.DestroyImmediate(packClock.gameObject);
+                else { clock = packClock; if (clock.GetComponentInChildren<Collider>() == null) clock.gameObject.AddComponent<BoxCollider>(); }
+            }
+            if (clock != null && clock.name == "PickupModel")
+            {
+                // Lying on its back on the boards, not standing upright.
+                var b = StoneLibrary.RenderBounds(clock.gameObject);
+                clock.rotation = Quaternion.Euler(-90f, m.name.Length * 41f % 360f, 0f);
+                var b2 = StoneLibrary.RenderBounds(clock.gameObject);
+                clock.position += new Vector3(b.center.x - b2.center.x, b.min.y - b2.min.y, b.center.z - b2.center.z);
+            }
+            if (clock == null) { ColliderTarget(m, Placeholder.Box); clock = m.Find("Placeholder"); }   // no clock model at all
+            var beat = GetOrAdd<Subject22.Story.ClockBeat>(m.gameObject);
+            beat.Configure(Item("Battery"), 2, clock != null ? clock : m);
+            EditorUtility.SetDirty(beat);
+            // Loose broken plaster round it: it fell off the wall with part of it.
+            var floorAt = clock != null ? StoneLibrary.RenderBounds(clock.gameObject).center : m.position;
+            AbandonedDressing.Debris(m.parent != null ? m.parent : m, "Clock_Rubble", new Vector3(floorAt.x, m.position.y, floorAt.z), 1.1f, 14, 22);
+            return true;
         }
 
         // ------------------------------------------------------------------ hand lights (TODO P5, B3)
@@ -640,7 +681,7 @@ namespace Subject22.World
                     break;
             }
             ColliderTarget(marker, Placeholder.Tool);
-            MakePickup(marker.gameObject, new[] { (item, 1) }, prompt, 0f);
+            MakePickup(marker.gameObject, new[] { (item, 1) }, prompt, StoryHold);   // lantern, torches, lighter: story-needed
             return true;
         }
 
@@ -752,7 +793,7 @@ namespace Subject22.World
                 var target = LootChild(box);
                 if (target == null) continue;
                 // GDD: the organizer loot boxes open with the Tier 2 crowbar (level 7).
-                MakePickup(target, CrateMixes[i % CrateMixes.Length], "Pry open the crate", 1.2f, "crowbar_tier2", "Needs a stronger crowbar (Tier 2)");
+                MakePickup(target, CrateMixes[i % CrateMixes.Length], "Pry open the crate", 0f, "crowbar_tier2", "Needs a stronger crowbar (Tier 2)");
                 AddLootSparkle(target.transform, Bounds(box));
                 i++;
             }
@@ -917,7 +958,7 @@ namespace Subject22.World
             {
                 { "Interact_AntennaJunction", "Repair antenna junction" },
                 { "Interact_DisassembleGlass", "Take apart the glass box" },
-                { "Interact_CableConnector", "Connect cable" },
+                { "Interact_CableConnector", "Start the generator" },
             };
             foreach (var kv in prompts)
             {
@@ -927,10 +968,42 @@ namespace Subject22.World
                 var sc = GetOrAdd<SphereCollider>(m.gameObject);
                 sc.radius = 0.45f;
                 string note = zm != null && !string.IsNullOrEmpty(zm.notes) ? zm.notes : kv.Value;
-                MakeInteractable(m.gameObject, kv.Value, 1f, new[] { note }, kv.Key.Replace("Interact_", "").ToLowerInvariant() + "_done");
+                if (kv.Key == "Interact_CableConnector")
+                    MakeInteractable(m.gameObject, kv.Value, StoryHold, new[] { "It's running. Now the electric box down in the bunker." }, Subject22.World.BunkerPower.GeneratorFlag);
+                else
+                    MakeInteractable(m.gameObject, kv.Value, 1f, new[] { note }, kv.Key.Replace("Interact_", "").ToLowerInvariant() + "_done");
                 n++;
             }
+            if (AddBunkerPower()) n++;
             report.Add($"{n} story interactions");
+        }
+
+        /// <summary>
+        /// Playtest: the church bunker is dark until it's powered. The generator up top (Interact_CableConnector) starts
+        /// it, then the electric box on the corridor wall by the ladder is wired; BunkerPower keeps every light in the
+        /// bunker off until then. (The cable-carry puzzle itself is TODO P4.)
+        /// </summary>
+        static bool AddBunkerPower()
+        {
+            var bunker = Find("Zone06_ChurchBunker_Campsite3");
+            var corridor = bunker != null ? FindUnder(bunker, "Corridor_Lights_PoweredByCable") : null;
+            if (bunker == null || corridor == null) return false;
+            var old = FindUnder(bunker, "Interact_ElectricBox");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            // The corridor group sits at the corridor's middle on the floor; the corridor is 14 m long and 2.4 m wide and
+            // starts at the ladder shaft on its east end (LandmarksBuilder.BuildChurchBunker).
+            var c = corridor.position;
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "Interact_ElectricBox";
+            box.transform.SetParent(bunker, true);
+            box.transform.position = new Vector3(c.x + 7f - 1.6f, c.y + 1.35f, c.z + 1.2f - 0.13f);
+            box.transform.localScale = new Vector3(0.55f, 0.7f, 0.22f);
+            box.GetComponent<Renderer>().sharedMaterial = WorldAssets.Get("M_ElectricBox", new Color(0.32f, 0.36f, 0.3f), 0.5f, 0.6f);
+            MakeInteractable(box, "Wire up the electric box", StoryHold, new[] { "There. Lights." }, Subject22.World.BunkerPower.PowerFlag);
+            var power = GetOrAdd<Subject22.World.BunkerPower>(bunker.gameObject);
+            power.Configure(box.GetComponent<Interactable>(), new[] { corridor.gameObject });
+            EditorUtility.SetDirty(power);
+            return true;
         }
 
         static void MakeInteractable(GameObject go, string prompt, float hold, string[] lines, string flag)
@@ -1468,6 +1541,8 @@ namespace Subject22.World
         /// <summary>GDD: 100 HP. Where each one hunts (marker), its act and the flag its death sets.</summary>
         public static readonly (string marker, string name, int act, string flag)[] EagleTable =
         {
+            // Playtest: an eagle on the way up, halfway along mountain road B (Act IV ascent), not on a ledge.
+            ("Spawn_Eagle_MountainRoad", "Creature_Eagle_MountainRoad", 4, "act4_road_eagle_defeated"),
             ("Spawn_Eagle_Descent", "Creature_Eagle_Descent", 6, "act6_descent_eagle_defeated"),
             ("Spawn_BridgeEagle_ActVI", "Creature_Eagle_Bridge", 6, "act6_eagle_defeated"),
             ("Spawn_Eagle_And_2Dogs_ActVII", "Creature_Eagle_Housing", 7, "act7_housing_eagle_defeated"),
@@ -1498,6 +1573,7 @@ namespace Subject22.World
             var oldGroup = Find(EaglesRoot);
             if (oldGroup != null) Object.DestroyImmediate(oldGroup.gameObject);
             var group = new GameObject(EaglesRoot).transform;
+            AddMountainRoadEagleMarker(group);
             foreach (var (markerName, name, act, flag) in EagleTable)
             {
                 var marker = Find(markerName);
@@ -1532,6 +1608,26 @@ namespace Subject22.World
                 made.Add($"{name} (act {act})");
             }
             report.Add("eagles: " + string.Join(", ", made));
+        }
+
+        /// <summary>
+        /// The mid-ascent eagle's marker: halfway along road B (the middle switchback of the Act IV climb), pushed 10 m
+        /// out over the open side of the road so it circles in the air beside the path and dives at the walkers.
+        /// </summary>
+        static void AddMountainRoadEagleMarker(Transform group)
+        {
+            var old = Find("Spawn_Eagle_MountainRoad");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var r = WorldLayout.MountainRamps[1];
+            float ang = (r.y + r.w) * 0.5f, a = ang * Mathf.Deg2Rad;
+            var c = WorldLayout.MountainCenter;
+            float rr = Island01Builder.RampRadius(1, ang) + 10f;
+            var at = new Vector3(c.x + Mathf.Cos(a) * rr, 0f, c.z + Mathf.Sin(a) * rr);
+            float roadY = Mathf.Lerp(r.z, WorldLayout.MountainRampEndY[1], 0.5f);
+            var m = new GameObject("Spawn_Eagle_MountainRoad").transform;
+            m.SetParent(group, false);
+            m.position = new Vector3(at.x, roadY, at.z);
+            m.rotation = Quaternion.Euler(0f, ang + 90f, 0f);
         }
 
         /// <summary>
@@ -1948,7 +2044,12 @@ namespace Subject22.World
                 Add("Mountain boat landing", Ground(landing.position, 3f, 10f), Quaternion.LookRotation(toPeak).eulerAngles.y);
             }
             Add("Climb wall (front face)", ClimbWallFoot("ClimbWall_West_1", out float wallYaw), wallYaw);
-            Add("Summit: church and bunker", Marker("FastTravel_Campsite3", 3f));
+            // Playtest: casting down from 3 m over the campsite marker hit the bunker's ceiling slab, so this teleport left the
+            // player standing on top of the underground room. Use the church bunker's fast-travel spot (found from below
+            // the ceiling, AddFastTravel runs first), inside the room; the church itself gets its own teleport.
+            var bunkerCamp = Find(FastTravelRoot)?.Find("FastTravel_church_bunker");
+            Add("Summit: inside the church bunker", bunkerCamp != null ? bunkerCamp.position : (Vector3?)null);
+            Add("Summit: church door", Ground(WorldLayout.ChurchCenter + new Vector3(-12f, 0f, 0f), 200f, 300f), 90f);
             Add("Housing area", Marker("Zone07_UnexploredHousing"));
             var port = Find("Zone08_AbandonedPort");
             Add("Island 2: port", port != null ? Ground(port.position, 60f, 140f) : Marker("Spawn_AlphaWolf_Pack"));

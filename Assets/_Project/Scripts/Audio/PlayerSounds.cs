@@ -5,12 +5,16 @@ namespace Subject22.Audio
 {
     /// <summary>
     /// The player's own sounds from the sound bank: a splash when falling into deep water (swimming starts),
-    /// and fast breathing when stamina runs out. Lives on the Player (step 8).
+    /// fast breathing when stamina runs out, and now and then a short creak of old boards when walking on the
+    /// wooden floors of the abandoned houses (not in bunkers, not outside, never when standing still).
+    /// Lives on the Player (step 8).
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class PlayerSounds : MonoBehaviour
     {
-        AudioSource _src;
+        AudioSource _src, _creak;
+        CharacterController _cc;
+        float _walked, _creakStop, _creakLen, _creakVol;
         PlayerTraversal _trav;
         PlayerStamina _stamina;
         bool _wasSwimming, _wasExhausted;
@@ -23,6 +27,14 @@ namespace Subject22.Audio
             _src.spatialBlend = 0f;
             _trav = GetComponent<PlayerTraversal>();
             _stamina = GetComponent<PlayerStamina>();
+            _cc = GetComponent<CharacterController>();
+            // Its own source: the creak is a short slice of the clip, faded in and out, cut off when the player stops.
+            var go = new GameObject("Sfx_FloorCreak");
+            go.transform.SetParent(transform, false);
+            _creak = go.AddComponent<AudioSource>();
+            _creak.playOnAwake = false;
+            _creak.spatialBlend = 0f;
+            _creak.loop = false;
         }
 
         void Update()
@@ -40,21 +52,56 @@ namespace Subject22.Audio
             }
             _wasExhausted = low;
 
-            // Old floorboards creak under the player in abandoned buildings and bunkers.
-            var cc = GetComponent<CharacterController>();
-            if (cc != null && cc.isGrounded && cc.velocity.sqrMagnitude > 1f && Time.time > _nextCreak
-                && Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out var floor, 0.8f, ~0, QueryTriggerInteraction.Ignore)
-                && !(floor.collider is TerrainCollider) && IsBuilding(floor.collider.transform))
-            {
-                Play("World.FloorCreak", 0.35f);
-                _nextCreak = Time.time + Random.Range(1.6f, 3.5f);
-            }
+            Creak();
         }
 
-        static bool IsBuilding(Transform t)
+        // ------------------------------------------------------------------ floor creaks
+
+        void Creak()
         {
-            for (int i = 0; t != null && i < 6; i++, t = t.parent)
-                if (t.name.StartsWith("Model_") || t.name.StartsWith("Zone01_StartingBunker") || t.name.StartsWith("Zone06_ChurchBunker") || t.name.StartsWith("FG_")) return true;
+            bool moving = _cc != null && _cc.isGrounded && _cc.velocity.sqrMagnitude > 1f;
+            bool onBoards = moving && OnWoodenFloor();
+            if (_creak.isPlaying)
+            {
+                // Fade in and out over the slice; stop at once (with a quick fade) when the player stops or steps off.
+                float left = _creakStop - Time.time, into = _creakLen - left;
+                float env = Mathf.Clamp01(into / 0.06f) * Mathf.Clamp01(left / 0.12f);
+                if (!onBoards) _creakStop = Mathf.Min(_creakStop, Time.time + 0.08f);
+                _creak.volume = _creakVol * env;
+                if (left <= 0f) _creak.Stop();
+            }
+            if (!onBoards) { _walked = 0f; return; }
+
+            // About once a stride, a chance of a creak: random, not on every step.
+            _walked += _cc.velocity.magnitude * Time.deltaTime;
+            if (_walked < 1.5f) return;
+            _walked = 0f;
+            if (_creak.isPlaying || Time.time < _nextCreak || Random.value > 0.3f) return;
+            var clip = SoundBank.Pick("World.FloorCreak");
+            if (clip == null || clip.length < 0.3f) return;
+            _creakLen = Random.Range(0.35f, Mathf.Min(0.75f, clip.length));
+            _creak.clip = clip;
+            _creak.time = Random.Range(0f, Mathf.Max(0f, clip.length - _creakLen));
+            _creak.pitch = Random.Range(0.9f, 1.08f);
+            _creakVol = Random.Range(0.22f, 0.38f);
+            _creak.volume = 0f;
+            _creakStop = Time.time + _creakLen;
+            _creak.Play();
+            _nextCreak = Time.time + Random.Range(2f, 5f);
+        }
+
+        /// <summary>Standing on the floor or stairs of an abandoned wooden-floored house (the Flooded Grounds brick
+        /// houses and cabins). Bunkers, industrial ruins, the church and the ground outside never creak.</summary>
+        bool OnWoodenFloor()
+        {
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out var floor, 0.8f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (floor.collider is TerrainCollider || floor.normal.y < 0.6f) return false;
+            var t = floor.collider.transform;
+            for (int i = 0; t != null && i < 8; i++, t = t.parent)
+            {
+                if (t.name.Contains("Bunker")) return false;
+                if (t.name.StartsWith("Model_Pref_BrickHouse") || t.name.StartsWith("Model_Pref_Cabin")) return true;
+            }
             return false;
         }
 

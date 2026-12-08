@@ -26,7 +26,7 @@ namespace Subject22.UI
         void OnFlag(string flag)
         {
             var m = ActDone.Match(flag);
-            if (!m.Success || Time.timeSinceLevelLoad < 2f) return;
+            if (!m.Success || Time.timeSinceLevelLoad < 2f || PauseMenu.DevSwitching) return;   // developer act jumps stay quiet
             Show(int.Parse(m.Groups[1].Value));
         }
 

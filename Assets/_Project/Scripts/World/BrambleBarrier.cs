@@ -91,7 +91,12 @@ namespace Subject22.World
                 var sc = _scales[i];
                 _twigs[i].transform.localScale = new Vector3(sc.x * (1f - 0.5f * k), sc.y * (1f - k), sc.z * (1f - 0.5f * k));
             }
-            if (s >= 1f) { Finish(); ScreenUI.Say("That did it."); }
+            if (s >= 1f)
+            {
+                Finish();
+                ScreenUI.Say("That did it. The gap behind is low... I'll have to crawl.");
+                TutorialCards.Show("squeeze");   // playtest: tell the player to go prone for the tight hole, like the other tutorials
+            }
         }
 
         void Finish()

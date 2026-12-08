@@ -243,11 +243,19 @@ namespace Subject22.UI
                     GUI.Label(new Rect(p.x - 46, p.y + 14, 92, 16), "empty", ls);
                     continue;
                 }
+                // Weapons and bandages show an icon, not their name (playtest). Real pictures go in
+                // Assets/_Project/Resources/Icons/<item asset name>.png; until then generated silhouettes stand in.
+                var gen = item.Icon == null ? HudStyle.ItemIcon(item.name) : null;
                 if (item.Icon != null)
                 {
                     var tr = item.Icon.textureRect; var tex = item.Icon.texture;
                     GUI.DrawTextureWithTexCoords(new Rect(p.x - 20, p.y - 26, 40, 40), tex,
                         new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+                }
+                else if (gen != null)
+                {
+                    var ic = sel ? new Color(0.12f, 0.09f, 0.05f) : new Color(0.95f, 0.92f, 0.85f);
+                    HudStyle.Draw(new Rect(p.x - 21, p.y - 29, 42, 42), gen, ic);
                 }
                 else
                 {

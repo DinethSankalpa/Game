@@ -113,6 +113,9 @@ namespace Subject22.World
                 ("Radio.Morse", new[] { "Radio_Morse.mp3" }),
                 ("Music.Drum", new[] { "Music_Drum.mp3" }),
                 ("World.ClockTick", new[] { "Clock_Ticking.mp3" }),
+                // Optional: the pause menu's hover tick and click (generated ones play until these files are added).
+                ("UI.Hover", new[] { "UI_Hover.mp3" }),
+                ("UI.Click", new[] { "UI_Click.mp3" }),
             };
             var list = new List<SoundBank.Entry>();
             foreach (var (key, files) in map)
@@ -161,9 +164,9 @@ namespace Subject22.World
             {
                 foreach (var oldTick in clock.GetComponentsInChildren<Transform>(true))
                     if (oldTick != null && oldTick.name == "Amb_ClockTick") Object.DestroyImmediate(oldTick.gameObject);
-                var pickup = clock.GetComponentInChildren<Subject22.Items.Pickup>(true);
-                var holder = pickup != null ? pickup.transform : clock.transform;
-                if (Src(holder, "Amb_ClockTick", holder.position + Vector3.up * 0.1f, C("Clock_Ticking.mp3"), 0.8f, 1f, 1.5f, 14f) > 0) n++;
+                var holder = clock.transform;   // ClockBeat stops it when the batteries come out
+                // Loud enough to be heard from the ground floor below (the playtest couldn't hear it from downstairs).
+                if (Src(holder, "Amb_ClockTick", holder.position + Vector3.up * 0.1f, C("Clock_Ticking.mp3"), 1f, 1f, 5f, 20f) > 0) n++;
             }
             var moat = GameObject.Find("Water_GreatLake_Moat");
             if (moat != null) n += Src(g, "Amb_Water_Moat", moat.transform.position + Vector3.up * 0.5f, C("Amb_LakeWaves.mp3"), 0.4f, 1f, 6f, 30f);
