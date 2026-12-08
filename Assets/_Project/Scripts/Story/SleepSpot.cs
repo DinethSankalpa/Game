@@ -9,7 +9,7 @@ namespace Subject22.Story
     /// <summary>
     /// A bed or bedroll at a campsite (GDD 3.2: "Sleep to advance time/story"). Hold E to sleep: the screen fades out,
     /// the clock jumps to the next morning (or the next evening when it's already morning), stamina refills, and
-    /// <see cref="Slept"/> fires so the story can move on (StoryFlow's "sleep" steps). Placed by step 8.
+    /// <see cref="Slept"/> fires and "act{N}_slept" is set for the current objective's act (the "sleep" objectives). Placed by step 6.
     /// </summary>
     public sealed class SleepSpot : MonoBehaviour, IInteractable
     {
@@ -31,6 +31,8 @@ namespace Subject22.Story
                 var clock = DayNightCycle.Instance;
                 if (clock != null) clock.SkipTo(clock.Hour < 12f && clock.Hour > 5f ? 19f : 7f);
                 if (stamina != null) stamina.Restore(9999f);
+                var cur = Subject22.Progress.Objectives.Current;
+                StoryState.Set($"act{(cur.HasValue ? cur.Value.act : 1)}_slept");
                 Slept?.Invoke(this);
                 _sleeping = false;
             }, 1.2f, 1f);

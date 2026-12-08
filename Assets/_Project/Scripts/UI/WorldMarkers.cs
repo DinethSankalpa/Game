@@ -85,34 +85,7 @@ namespace Subject22.UI
                 if (dist < searchRange) GUI.Label(new Rect(r.center.x - 20f, r.yMax + 1f, 40f, 16f), "E", _key);
             }
 
-            // Objective marker.
-            var flow = StoryFlow.Current;
-            var target = flow != null ? flow.Target : null;
-            if (!target.HasValue) return;
-            var tw = target.Value + Vector3.up * 2f;
-            var p = cam.WorldToScreenPoint(tw);
-            float d = Vector3.Distance(transform.position, target.Value);
-            bool behind = p.z < 0f;
-            Vector2 pos = new Vector2(p.x, Screen.height - p.y);
-            if (behind) pos = new Vector2(Screen.width - pos.x, Screen.height - pos.y);
-            const float margin = 40f;
-            bool off = behind || pos.x < margin || pos.x > Screen.width - margin || pos.y < margin || pos.y > Screen.height - margin;
-            if (off)
-            {
-                var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-                var dir = (pos - centre);
-                if (behind) dir.y = Mathf.Abs(dir.y);   // behind: show at the bottom edge
-                if (dir.sqrMagnitude < 1f) dir = Vector2.down;
-                dir.Normalize();
-                float sx = (Screen.width * 0.5f - margin) / Mathf.Max(0.001f, Mathf.Abs(dir.x));
-                float sy = (Screen.height * 0.5f - margin) / Mathf.Max(0.001f, Mathf.Abs(dir.y));
-                pos = centre + dir * Mathf.Min(sx, sy);
-            }
-            const float size = 30f;
-            var rr = new Rect(pos.x - size * 0.5f, pos.y - size * 0.5f, size, size);
-            Draw(rr, _ring, new Color(0.98f, 0.78f, 0.3f, 0.9f));
-            Draw(new Rect(rr.x + 8f, rr.y + 8f, size - 16f, size - 16f), _diamond, new Color(0.98f, 0.78f, 0.3f, 0.95f));
-            GUI.Label(new Rect(pos.x - 40f, rr.yMax + 1f, 80f, 18f), $"{d:0} m", _dist);
+            // The objective marker is drawn by Progress/Objectives.
         }
 
         static void Draw(Rect r, Texture t, Color c)

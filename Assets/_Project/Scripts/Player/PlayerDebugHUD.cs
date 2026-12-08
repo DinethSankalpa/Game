@@ -46,20 +46,7 @@ namespace Subject22.Player
             if (!ShowVitals) return;
             if (!survivor) survivor = GetComponent<Survivor>();
 
-            // ---- Top left: the current objective.
-            var flow = Subject22.Story.StoryFlow.Current;
-            string objective = flow != null && !string.IsNullOrEmpty(flow.Objective) ? flow.Objective : "Explore the island";
-            string act = flow != null ? $"ACT {Roman(flow.Act)}" : "OBJECTIVE";
-            // Measure exactly what's drawn (with the diamond) so a long objective wraps instead of being cut off.
-            string line = "◆  " + objective;
-            float ow = Mathf.Clamp(Screen.width * 0.32f, 300f, 420f);
-            float oh = _objective.CalcHeight(new GUIContent(line), ow - 34f) + 32f;
-            DrawRect(new Rect(16, 16, ow, oh), new Color(0f, 0f, 0f, 0.45f));
-            DrawRect(new Rect(16, 16, 3, oh), new Color(0.95f, 0.75f, 0.3f, 0.95f));
-            var head = new GUIStyle(_small) { alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Bold };
-            head.normal.textColor = new Color(0.95f, 0.75f, 0.3f);
-            GUI.Label(new Rect(28, 20, ow - 20, 16), act, head);
-            GUI.Label(new Rect(28, 38, ow - 34, oh - 22), line, _objective);
+            // The objective is drawn by Progress/Objectives (top left).
 
             // ---- Top right: health and stamina.
             const float w = 230f, h = 10f;

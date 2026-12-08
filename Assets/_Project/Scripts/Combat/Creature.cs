@@ -81,6 +81,7 @@ namespace Subject22.Combat
         Light _glow;
         AudioSource _audio;
         AnimalKind _kind;
+        LegMotion _legs;
         float _nextCall, _hurtCallAt;
         GameObject _fx;
 
@@ -114,6 +115,7 @@ namespace Subject22.Combat
         public string KilledFlag => killedFlag;
         public IReadOnlyList<Loot> LootTable => loot;
         public float RunSpeed => runSpeed;
+        public Quaternion ModelRotation => modelRotation;
         bool Engaged => _state == State.Notice || _state == State.Chase || _state == State.Attack || _state == State.Recover || _state == State.Stagger;
         bool AwakeNow => !ActGate.Enforced || ActGate.ActReached(activeFromAct);
 
@@ -156,6 +158,7 @@ namespace Subject22.Combat
             _pos = transform.position - Vector3.up * _footOffset;
             _home = _pos;
             _fx = transform.Find("MutationFX")?.gameObject;
+            _legs = GetComponent<LegMotion>();
 
             var list = new List<Renderer>();
             foreach (var r in GetComponentsInChildren<Renderer>())
@@ -250,6 +253,23 @@ namespace Subject22.Combat
             UpdateAura(dt);
             UpdateTelegraph();
             Pose();
+            DriveLegs(dt);
+        }
+
+        /// <summary>A3: the legs follow how fast it moves and what it's doing (LegMotion).</summary>
+        void DriveLegs(float dt)
+        {
+            if (_legs == null) return;
+            bool attacking = _state == State.Attack && _move >= 0;
+            float windup = attacking && !_struck ? Mathf.Clamp01(_stateT / Mathf.Max(0.05f, Windup)) : 0f;
+            bool paw = attacking && CurrentMove.name != null && CurrentMove.name.IndexOf("paw", StringComparison.OrdinalIgnoreCase) >= 0;
+            try { _legs.Drive(runSpeed, windup, paw, attacking && _struck, _state == State.Dead, dt); }
+            catch (Exception e)
+            {
+                // Leg motion is looks only: never let it stop the animal.
+                Debug.LogException(e, this);
+                _legs = null;
+            }
         }
 
         void Go(State s)

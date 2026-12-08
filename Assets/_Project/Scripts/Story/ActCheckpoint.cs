@@ -20,6 +20,7 @@ namespace Subject22.Story
             public int[] counts;
             public int level;
             public float health;
+            public int xp;
         }
 
         Inventory bag;
@@ -68,7 +69,8 @@ namespace Subject22.Story
                 items = items.Select(i => i.Key.Id).ToArray(),
                 counts = items.Select(i => i.Value).ToArray(),
                 taken = pickups.Where(p => p.Value.Taken).Select(p => p.Key).ToArray(),
-                level = survivor.Level, health = survivor.Health
+                level = survivor.Level, health = survivor.Health,
+                xp = Progress.Experience.Instance != null ? Progress.Experience.Instance.Total : 0
             });
         }
 
@@ -81,8 +83,22 @@ namespace Subject22.Story
                 data.taken == null || data.items.Length != data.counts.Length ||
                 data.items.Any(id => string.IsNullOrEmpty(id) || !catalog.ContainsKey(id)) ||
                 data.taken.Any(id => string.IsNullOrEmpty(id) || !pickups.ContainsKey(id)) ||
-                data.level < 1 || data.level > 3 || !(data.health > 0)) return false;
+                data.level < 1 || data.level > Progress.Experience.MaxLevel || !(data.health > 0)) return false;
 
+            // Setting the saved flags and items again mustn't give XP for them a second time.
+            Progress.Experience.Muted = true;
+            try { RestoreState(data); }
+            finally { Progress.Experience.Muted = false; }
+            if (Progress.Experience.Instance != null) Progress.Experience.Instance.Restore(data.xp);
+            survivor.SetLevel(data.level, data.health);
+            var bed = survivor.Respawn;
+            GetComponent<FirstPersonController>().Teleport(bed.position, bed.eulerAngles.y);
+            journey.Inside = true;
+            return true;
+        }
+
+        void RestoreState(Data data)
+        {
             foreach (var flag in StoryState.All.ToArray()) StoryState.Clear(flag);
             foreach (var flag in data.flags) StoryState.Set(flag);
             foreach (var item in bag.Items.ToArray()) bag.Remove(item.Key, item.Value);
@@ -92,11 +108,6 @@ namespace Subject22.Story
             radio.enabled = !StoryState.Has(Act1Bunker.FlagRadioTested);
             hound.SetActive(!StoryState.Has("act1_hound_safe"));
             GetComponent<PlayerDebugHUD>().ShowVitals = StoryState.Has(Act1Bunker.FlagAteFood);
-            survivor.SetLevel(data.level, data.health);
-            var bed = survivor.Respawn;
-            GetComponent<FirstPersonController>().Teleport(bed.position, bed.eulerAngles.y);
-            journey.Inside = true;
-            return true;
         }
     }
 }

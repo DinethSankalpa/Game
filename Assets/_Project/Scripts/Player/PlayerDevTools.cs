@@ -131,7 +131,7 @@ namespace Subject22.Player
                 "Hold E at a rope anchor (needs the grappling hook): S rope down, W climb, C let go",
                 "V fly mode (Space up, C down, Shift fast)    G ghost fly: through walls, for testing",
                 "O opens / closes every act gate (the invisible walls that keep you out of later acts' places; also lets you take the Act IV boat early)",
-                "K floods the cave shortcut now (Act V)",
+                "K floods the cave shortcut now (Act V)    J completes the current objective (XP and act end included)",
                 "",
                 "TELEPORTS"
             };

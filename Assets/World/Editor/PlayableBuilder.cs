@@ -54,6 +54,7 @@ namespace Subject22.World
             AddCaveFlood(report);
             FixParticleVelocityModes(report);
             AddCreatureCombat(report);
+            AddEagles(report);
             AddAreas(report);
             AddFastTravel(player, report);
             AddWorldMap(player, report);
@@ -159,8 +160,10 @@ namespace Subject22.World
                 }
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
-            player.AddComponent<Subject22.Story.StoryFlow>();     // objectives and act flags for this scene
-            player.AddComponent<Subject22.UI.WorldMarkers>();     // objective marker and loot markers
+            player.AddComponent<Subject22.UI.WorldMarkers>();     // loot markers (the objective marker is Objectives')
+            // U3, S4: XP and levels, and the objective chain with its HUD marker.
+            player.AddComponent<Subject22.Progress.Experience>();
+            player.AddComponent<Subject22.Progress.Objectives>();
 
             report.Add($"Player at {player.transform.position:F1} (scene camera '{(sceneCam ? sceneCam.name : "none")}' turned off)");
             return player;
@@ -1331,8 +1334,96 @@ namespace Subject22.World
         };
 
         /// <summary>A1: makes each Creature_* model fight: a body collider and the Creature brain with its stats.</summary>
+        // ------------------------------------------------------------------ eagles (A4)
+
+        const string EagleModel = "Assets/Characters/Eagle/Eagle.obj";
+        const string EagleTexture = "Assets/Characters/Eagle/Textures/Eagle_BaseColor.jpg";
+        /// <summary>Wingspan in metres: a golden eagle is about 2.1 m, and these are mutated.</summary>
+        public const float EagleWingspan = 2.6f;
+        /// <summary>How high over its marker an eagle soars (Eagle.soarHeight); step 8 places it there.</summary>
+        public const float EagleSoarHeight = 12f;
+        const string EaglesRoot = "World_Eagles";
+
+        /// <summary>GDD: 100 HP. Where each one hunts (marker), its act and the flag its death sets.</summary>
+        public static readonly (string marker, string name, int act, string flag)[] EagleTable =
+        {
+            ("Spawn_Eagle_Descent", "Creature_Eagle_Descent", 6, "act6_descent_eagle_defeated"),
+            ("Spawn_BridgeEagle_ActVI", "Creature_Eagle_Bridge", 6, "act6_eagle_defeated"),
+            ("Spawn_Eagle_And_2Dogs_ActVII", "Creature_Eagle_Housing", 7, "act7_housing_eagle_defeated"),
+        };
+
+        /// <summary>
+        /// A4: a mutated eagle over each eagle marker. Root (Eagle, body box, sound) → "Pose" (tilted and rolled to fly) →
+        /// the model, centred on the pose so it turns about its body. The model's mesh must be Read/Write enabled
+        /// (its wings are bent in code to flap).
+        /// </summary>
+        static void AddEagles(List<string> report)
+        {
+            var importer = AssetImporter.GetAtPath(EagleModel) as ModelImporter;
+            if (importer == null) { report.Add("eagles: " + EagleModel + " missing"); return; }
+            // Read/Write is on in its .meta file (the wings are bent in code); not re-imported here, see BentLegModels.
+            if (!importer.isReadable) report.Add("eagles: " + EagleModel + " isn't Read/Write enabled, so the wings won't flap"); 
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(EagleModel);
+            var mat = WorldAssets.Get("M_Eagle", new Color(0.95f, 0.93f, 0.9f), 0.2f);
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(EagleTexture);
+            if (tex != null) mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", new Color(0.95f, 0.93f, 0.9f));
+            mat.SetFloat("_Cull", 0f);   // thin wing sheets: show both sides
+            mat.EnableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            EditorUtility.SetDirty(mat);
+
+            var made = new List<string>();
+            var oldGroup = Find(EaglesRoot);
+            if (oldGroup != null) Object.DestroyImmediate(oldGroup.gameObject);
+            var group = new GameObject(EaglesRoot).transform;
+            foreach (var (markerName, name, act, flag) in EagleTable)
+            {
+                var marker = Find(markerName);
+                if (marker == null) { made.Add(markerName + " missing"); continue; }
+                foreach (var old in Object.FindObjectsByType<Subject22.Combat.Eagle>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (old.name == name) Object.DestroyImmediate(old.gameObject);
+
+                // Under its own unscaled group, built facing +Z (so the wingspan is measured along x), then turned.
+                // It hangs in the air where it soars, so its body box is never in a ground check.
+                var root = new GameObject(name);
+                root.transform.SetParent(group, false);
+                root.transform.SetPositionAndRotation(marker.position + Vector3.up * EagleSoarHeight, Quaternion.identity);
+                var pose = new GameObject("Pose").transform;
+                pose.SetParent(root.transform, false);
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(model, pose);
+                inst.name = "Model";
+                foreach (var r in inst.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
+                var b = PrefabDressing.MeshBounds(inst);
+                float scale = b.size.x > 0.001f ? EagleWingspan / b.size.x : 1f;
+                inst.transform.localScale = Vector3.one * scale;
+                b = PrefabDressing.MeshBounds(inst);
+                inst.transform.position -= b.center - pose.position;   // turn about the middle of the body
+
+                var box = root.AddComponent<BoxCollider>();
+                box.center = Vector3.zero;
+                box.size = new Vector3(EagleWingspan * 0.3f, EagleWingspan * 0.35f, EagleWingspan * 0.45f);
+                box.enabled = false;   // the Eagle turns it on in play, so it never gets in the way of the editor's checks
+                root.transform.rotation = Quaternion.Euler(0f, marker.eulerAngles.y, 0f);
+                var eagle = root.AddComponent<Subject22.Combat.Eagle>();
+                eagle.Configure("Mutated eagle", 100f, act, flag, pose);
+                EditorUtility.SetDirty(eagle);
+                made.Add($"{name} (act {act})");
+            }
+            report.Add("eagles: " + string.Join(", ", made));
+        }
+
+        /// <summary>
+        /// Static animal meshes whose legs LegMotion bends: Read/Write is on in their .meta files. (Not switched on
+        /// here: re-importing a model while step 6's copies of it are in the scene lost the wolves.)
+        /// </summary>
+        public static readonly string[] BentLegModels = { "Assets/Characters/Wolf/Wolf.fbx", "Assets/Characters/MutatedDog/MutatedDog.obj" };
+
         static void AddCreatureCombat(List<string> report)
         {
+            foreach (var path in BentLegModels)
+                if (AssetImporter.GetAtPath(path) is ModelImporter mi && !mi.isReadable)
+                    report.Add($"legs: {path} isn't Read/Write enabled (tick it in its import settings), so its legs won't move");
             var made = new List<string>();
             foreach (var kv in CreatureTable)
             {
@@ -1390,7 +1481,9 @@ namespace Subject22.World
                 c.Configure(s.name, s.health, s.boss, new List<Subject22.Combat.CreatureMove>(s.moves), s.walk, s.run, s.notice,
                             s.act, s.flag, loot, modelRot);
                 EditorUtility.SetDirty(c);
-                made.Add($"{kv.Key} ({s.health:0} HP, {s.moves.Length} moves)");
+                // A3: legs that walk, trot and brace (bones on a rigged model, a bent mesh on a static one).
+                GetOrAdd<Subject22.Combat.LegMotion>(go);
+                made.Add($"{kv.Key} ({s.health:0} HP, {s.moves.Length} moves, legs: {Subject22.Combat.LegMotion.Describe(go, modelRot)})");
             }
             report.Add("creatures: " + string.Join(", ", made));
         }
@@ -1681,12 +1774,15 @@ namespace Subject22.World
             var toShortcut = sc[sc.Length - 2].p - sc[sc.Length - 1].p; toShortcut.y = 0f;
             Add("Cave chamber B: Act V flooded shortcut (K floods)", Ground(sc[sc.Length - 1].p, 1f, 3f), Quaternion.LookRotation(toShortcut).eulerAngles.y);
             // Fights: 12 m from each, facing it (press O first to wake animals from later acts).
-            foreach (var (label, creature) in new[] { ("Fight: bear boss (past the rock shelter)", "Creature_BearBoss"),
+            foreach (var (label, creature) in new[] { ("Fight: eagle (waterfall descent ledge)", "Creature_Eagle_Descent"),
+                                                      ("Fight: bear boss (past the rock shelter)", "Creature_BearBoss"),
                                                       ("Fight: wolf pack (island 2 port)", "Creature_AlphaWolf"),
                                                       ("Fight: 2 dogs (housing area)", "Creature_MutatedDog_A") })
             {
                 var c = Find(creature);
                 if (c == null) continue;
+                // An eagle hunts in the air over its marker: arrive on the marker's ground.
+                if (c.GetComponent<Subject22.Combat.Eagle>() != null) { Add(label, Ground(c.position - Vector3.up * EagleSoarHeight, 2f, 6f), c.eulerAngles.y); continue; }
                 float fy = 0f;
                 var at = AwayFromCreatures(c.position, ref fy);
                 if ((at - c.position).sqrMagnitude > 25f) Add(label, at, fy);

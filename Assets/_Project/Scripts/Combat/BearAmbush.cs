@@ -57,7 +57,7 @@ namespace Subject22.Combat
             if (_player == null) return;
             if (_leaping) { Leap(); return; }
             if (!_hidden) return;
-            bool itsTime = StoryState.Has("act3_started") || !ActGate.Enforced;
+            bool itsTime = ActGate.ActReached(3) || !ActGate.Enforced;
             var d = _player.position - _land; d.y = 0f;
             if (!itsTime || d.magnitude > triggerRange) return;
             // Start on the rocks above, on the far side from the player.

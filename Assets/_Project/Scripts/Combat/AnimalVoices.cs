@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Subject22.Combat
 {
-    public enum AnimalKind { Dog, Wolf, Bear, Crocodile }
+    public enum AnimalKind { Dog, Wolf, Bear, Crocodile, Eagle }
 
     /// <summary>What an animal is saying.</summary>
     public enum AnimalCall
@@ -35,6 +35,7 @@ namespace Subject22.Combat
             if (name.Contains("bear")) return AnimalKind.Bear;
             if (name.Contains("wolf")) return AnimalKind.Wolf;
             if (name.Contains("croc")) return AnimalKind.Crocodile;
+            if (name.Contains("eagle")) return AnimalKind.Eagle;
             return AnimalKind.Dog;
         }
 
@@ -96,6 +97,16 @@ namespace Subject22.Combat
                         case AnimalCall.Death: return Make(name, Roar(2.4f, 120f, 100f, 55f));
                         default: return Make(name, Growl(1.1f, 85f, 14f, 0.5f, 1100f, 0.55f));
                     }
+                case AnimalKind.Eagle:   // a raptor's scream: high, falling, raspy
+                    switch (call)
+                    {
+                        case AnimalCall.Alert: return Make(name, Screech(1.1f, 2600f, 1700f));
+                        case AnimalCall.Snarl: return Make(name, Screech(0.7f, 3000f, 2100f));
+                        case AnimalCall.Chase: return Make(name, Screech(0.45f, 2400f, 2000f, 0.6f));
+                        case AnimalCall.Hurt: return Make(name, Screech(0.35f, 3200f, 2400f));
+                        case AnimalCall.Death: return Make(name, Screech(1.3f, 2200f, 900f));
+                        default: return Make(name, Screech(0.9f, 2300f, 1800f, 0.55f));
+                    }
                 default:   // crocodile: hisses and a low rumble
                     switch (call)
                     {
@@ -146,6 +157,17 @@ namespace Subject22.Combat
                 return k < 0.35f ? Mathf.Lerp(start, peak, k / 0.35f) : Mathf.Lerp(peak, end, (k - 0.35f) / 0.65f);
             },
             amp = t => Env(t, s, 0.12f, 0.35f)
+        };
+
+        static Voice Screech(float s, float from, float to, float loud = 1f) => new Voice
+        {
+            seconds = s, breath = 0.3f, bright = 7500f, rattleHz = 70f, rattle = 0.35f, jitter = 0.03f,
+            pitch = t =>
+            {
+                float k = Mathf.Clamp01(t / s);
+                return Mathf.Lerp(from, to, k * k) * (1f + 0.03f * Mathf.Sin(t * 2f * Mathf.PI * 13f));
+            },
+            amp = t => Env(t, s, 0.03f, 0.55f) * loud
         };
 
         static Voice Hiss(float s) => new Voice

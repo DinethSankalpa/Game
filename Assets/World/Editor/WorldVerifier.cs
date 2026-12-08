@@ -53,6 +53,9 @@ namespace Subject22.World
             CheckLakeTrinkets(r);
             CheckMapAndTravel(r);
             CheckCombat(r);
+            CheckProgress(r);
+            CheckEagles(r);
+            CheckLegs(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -124,6 +127,127 @@ namespace Subject22.World
         }
 
         // U2, M1, M2: named areas cover the places you can stand, campsites are safe to arrive at, the map covers both.
+        /// <summary>A3: every four-legged creature has LegMotion and a way to move its legs (leg bones, or a readable mesh).</summary>
+        private static void CheckLegs(Report r)
+        {
+            foreach (var path in Subject22.World.PlayableBuilder.BentLegModels)
+            {
+                var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+                r.Check(mi == null || mi.isReadable, $"{path} isn't Read/Write enabled, so its legs can't move (tick Read/Write in its import settings)");
+            }
+            foreach (var c in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                r.Check(c.GetComponent<Subject22.Combat.LegMotion>() != null, $"{c.name} has no LegMotion (run step 8)");
+                string how = Subject22.Combat.LegMotion.Describe(c.gameObject, c.ModelRotation);
+                r.Check(how == "bones" || how == "mesh", $"{c.name}: its legs can't move ({how})");
+            }
+        }
+
+        /// <summary>A4: an eagle over each eagle marker, with GDD health, a readable (flappable) mesh and room to fly.</summary>
+        private static void CheckEagles(Report r)
+        {
+            var importer = AssetImporter.GetAtPath("Assets/Characters/Eagle/Eagle.obj") as ModelImporter;
+            r.Check(importer != null, "the eagle model Assets/Characters/Eagle/Eagle.obj is missing");
+            if (importer != null) r.Check(importer.isReadable, "the eagle model isn't Read/Write enabled, so its wings can't flap (tick Read/Write in its import settings)");
+            var flags = new HashSet<string>();
+            foreach (var (marker, name, act, flag) in Subject22.World.PlayableBuilder.EagleTable)
+            {
+                var go = GameObject.Find(name);
+                r.Check(go != null, $"{name} is missing over {marker} (run step 8)");
+                if (go == null) continue;
+                var e = go.GetComponent<Subject22.Combat.Eagle>();
+                r.Check(e != null, $"{name} has no Eagle component");
+                if (e == null) continue;
+                r.Check(Mathf.Approximately(e.MaxHealth, 100f), $"{name}: health {e.MaxHealth}, the GDD says 100");
+                r.Check(e.ActiveFromAct == act && e.KilledFlag == flag, $"{name}: act {e.ActiveFromAct} / flag '{e.KilledFlag}', expected act {act} / '{flag}'");
+                r.Check(flags.Add(e.KilledFlag), $"two eagles set '{e.KilledFlag}'");
+                r.Check(e.WindupSeconds >= 0.45f, $"{name}: a {e.WindupSeconds:0.00} s wind-up is too short to react to");
+                var mf = go.GetComponentInChildren<MeshFilter>();
+                r.Check(mf != null && mf.sharedMesh != null, $"{name} has no mesh");
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    // The wingspan: the mesh's width (x) at the model's scale, whichever way the eagle faces.
+                    float span = mf.sharedMesh.bounds.size.x * Mathf.Abs(mf.transform.lossyScale.x);
+                    float span0 = Subject22.World.PlayableBuilder.EagleWingspan;
+                    r.Check(span > span0 * 0.8f && span < span0 * 1.25f, $"{name}: wingspan {span:0.0} m, expected {span0} m");
+                }
+                foreach (var c in go.GetComponentsInChildren<Collider>())
+                    r.Check(!c.enabled, $"{name}: its body box is on in the editor, where it gets in the way of ground checks (run step 8)");
+                // Room to circle: nothing solid within a few metres of where it soars.
+                var soar = go.transform.position;
+                r.Warn(!Physics.CheckSphere(soar, 3f, ~0, QueryTriggerInteraction.Ignore), $"{name}: something solid where it soars ({soar:F0})");
+            }
+        }
+
+        /// <summary>U3 and S4: the GDD level curve, the XP tables, and every objective's target and condition.</summary>
+        private static void CheckProgress(Report r)
+        {
+            var fpc = Object.FindAnyObjectByType<Subject22.Player.FirstPersonController>();
+            r.Check(fpc != null && fpc.GetComponent<Subject22.Progress.Experience>() != null, "the player has no Experience (XP, U3; run step 8)");
+            r.Check(fpc != null && fpc.GetComponent<Subject22.Progress.Objectives>() != null, "the player has no Objectives (objective HUD, S4; run step 8)");
+            if (fpc != null) r.Check(fpc.GetComponents<Subject22.Player.Survivor>().Length == 1, "the player has more than one Survivor");
+
+            // GDD 3.3 leveling curve.
+            float[] gdd = { 100f, 120f, 140f, 180f, 200f, 220f, 250f };
+            for (int l = 1; l <= gdd.Length; l++)
+                r.Check(Mathf.Approximately(Subject22.Player.Survivor.MaxFor(l), gdd[l - 1]),
+                        $"level {l} max health/stamina is {Subject22.Player.Survivor.MaxFor(l)}, the GDD says {gdd[l - 1]}");
+            var xp = Subject22.Progress.Experience.LevelXp;
+            r.Check(xp.Length == Subject22.Progress.Experience.MaxLevel && xp[0] == 0, "the XP table needs one entry per level, starting at 0");
+            for (int i = 1; i < xp.Length; i++) r.Check(xp[i] > xp[i - 1], $"XP for level {i + 1} isn't above level {i}");
+            var milestoneLevels = new HashSet<int>();
+            foreach (var m in Subject22.Progress.Experience.Milestones) r.Check(milestoneLevels.Add(m.level), $"two milestones for level {m.level}");
+            for (int l = 2; l <= 7; l++) r.Check(milestoneLevels.Contains(l), $"no GDD milestone brings level {l}");
+
+            // Objective targets: every one must be in the scene (pickups may be hidden, so inactive ones count).
+            var names = new HashSet<string>();
+            foreach (var t in Resources.FindObjectsOfTypeAll<Transform>())
+                if (t.gameObject.scene.IsValid() && !EditorUtility.IsPersistent(t)) names.Add(t.name);
+            var creatures = new HashSet<string>();
+            foreach (var c in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (!string.IsNullOrEmpty(c.KilledFlag)) creatures.Add(c.KilledFlag);
+            foreach (var e in Object.FindObjectsByType<Subject22.Combat.Eagle>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (!string.IsNullOrEmpty(e.KilledFlag)) creatures.Add(e.KilledFlag);
+            var items = new HashSet<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:ItemDefinition"))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<Subject22.Items.ItemDefinition>(AssetDatabase.GUIDToAssetPath(guid));
+                if (def != null) { items.Add(Norm(def.Id)); items.Add(Norm(def.name)); }
+            }
+            string Norm(string s) => (s ?? "").Replace("_", "").Replace(" ", "").ToLowerInvariant();
+
+            var ids = new HashSet<string>();
+            var acts = new HashSet<int>();
+            int lastAct = 1;
+            foreach (var s in Subject22.Progress.ObjectiveTable.Steps)
+            {
+                r.Check(ids.Add(s.id), $"two objectives share the id '{s.id}'");
+                r.Check(s.act >= lastAct && s.act <= 7, $"objective {s.id} is out of act order (act {s.act})");
+                lastAct = Mathf.Max(lastAct, s.act);
+                acts.Add(s.act);
+                r.Check(!string.IsNullOrWhiteSpace(s.text), $"objective {s.id} has no text");
+                r.Check(names.Contains(s.target), $"objective {s.id} ('{s.text}'): its target '{s.target}' isn't in the scene");
+                switch (s.kind)
+                {
+                    case Subject22.Progress.ObjectiveKind.Item:
+                        r.Check(items.Contains(Norm(s.item)), $"objective {s.id}: there is no item '{s.item}'");
+                        break;
+                    case Subject22.Progress.ObjectiveKind.Flag:
+                        r.Check(s.flags != null && s.flags.Length > 0, $"objective {s.id} waits for no flag");
+                        break;
+                    case Subject22.Progress.ObjectiveKind.Kill:
+                        bool all = s.flags != null && s.flags.Length > 0;
+                        if (all) foreach (var f in s.flags) all &= creatures.Contains(f);
+                        r.Warn(all, $"objective {s.id} ('{s.text}'): no creature sets {string.Join(", ", s.flags ?? new string[0])} yet, so reaching '{s.target}' completes it");
+                        break;
+                    case Subject22.Progress.ObjectiveKind.Reach:
+                        r.Check(s.radius >= 1.5f, $"objective {s.id}: reach radius {s.radius} m is too small to trigger");
+                        break;
+                }
+            }
+            for (int a = 1; a <= 7; a++) r.Check(acts.Contains(a), $"act {a} has no objectives");
+        }
+
         private static void CheckMapAndTravel(Report r)
         {
             var areas = Object.FindObjectsByType<WorldArea>(FindObjectsSortMode.None);
