@@ -58,6 +58,7 @@ namespace Subject22.World
             AddAmbientLife(report);
             AddAreas(report);
             AddFastTravel(player, report);
+            AddCraftingStations(report);
             AddWorldMap(player, report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
@@ -173,6 +174,24 @@ namespace Subject22.World
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             player.AddComponent<Subject22.UI.WorldMarkers>();     // loot markers (the objective marker is Objectives')
+            // I4: crafting at the camps (the stations are placed by AddCraftingStations).
+            var recipes = new List<Crafting.Recipe>();
+            foreach (var r in RecipeTable)
+            {
+                var output = Item(r.output);
+                if (output == null) { report.Add($"recipe {r.id}: no item {r.output}"); continue; }
+                var inputs = new List<ItemAmount>();
+                foreach (var (item, n) in r.inputs)
+                {
+                    var def = Item(item);
+                    if (def != null) inputs.Add(new ItemAmount(def, n)); else report.Add($"recipe {r.id}: no item {item}");
+                }
+                var needs = new List<ItemDefinition>();
+                foreach (var t in r.needsAny) { var def = Item(t); if (def != null) needs.Add(def); }
+                recipes.Add(new Crafting.Recipe { id = r.id, label = r.label, description = r.description, inputs = inputs, output = output,
+                                                  outputCount = r.count, minLevel = r.level, needsAny = needs });
+            }
+            player.AddComponent<Crafting>().Configure(recipes);
             // U3, S4: XP and levels, and the objective chain with its HUD marker.
             player.AddComponent<Subject22.Progress.Experience>();
             player.AddComponent<Subject22.Progress.Objectives>();
@@ -1280,6 +1299,71 @@ namespace Subject22.World
             ("RustySword", 40f, 60f, 2.6f, 0.75f),
             ("SwordBowHybrid", 40f, 60f, 2.6f, 0.75f),
         };
+
+        /// <summary>
+        /// I4 crafting recipes (GDD 3.3): id, name, what it says, inputs, output and how many, lowest level, and
+        /// "carry one of these". Bandages aren't in the GDD's table; they aren't loot, so 2 Tape makes one.
+        /// </summary>
+        public static readonly (string id, string label, string description, (string item, int n)[] inputs, string output, int count, int level, string[] needsAny)[] RecipeTable =
+        {
+            ("arrows", "Arrows", "Five arrows from scrap tips and straight branches. Needs a bow to be worth making.",
+             new[] { ("Wood", 2), ("ScrapMetal", 1) }, "Arrow", 5, 0, new[] { "MakeshiftBow", "SwordBowHybrid" }),
+            ("bandage", "Bandage", "Tape wound into a dressing. Heals with H.",
+             new[] { ("Tape", 2) }, "Bandage", 1, 0, new string[0]),
+            ("sword_bow", "Sword-Bow Hybrid", "The rusty sword lashed to the bow: a 40 / 60 blade that also shoots (hold RMB, LMB). Uses up the sword and the bow.",
+             new[] { ("RustySword", 1), ("MakeshiftBow", 1), ("Tape", 4), ("ScrapMetal", 2) }, "SwordBowHybrid", 1, 7, new string[0]),
+        };
+
+        public const string CraftingRoot = "World_Crafting";
+
+        /// <summary>
+        /// I4: a crafting toolbox next to every campsite (the fast-travel points): on flat floor 1-2.5 m from where you
+        /// arrive, clear of walls and furniture. A stand-in box built from cubes, with a collider for E.
+        /// </summary>
+        static void AddCraftingStations(List<string> report)
+        {
+            var old = Find(CraftingRoot);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject(CraftingRoot).transform;
+            var wood = WorldAssets.Get("M_Toolbox_Wood", new Color(0.4f, 0.27f, 0.15f), 0.15f);
+            var metal = WorldAssets.Get("M_Toolbox_Metal", new Color(0.32f, 0.3f, 0.28f), 0.45f, 0.6f);
+            var made = new List<string>();
+            Physics.SyncTransforms();
+            foreach (var camp in Object.FindObjectsByType<FastTravelPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var at = camp.Arrival;
+                Vector3? spot = null;
+                float yaw = 0f;
+                for (float r = 1.2f; r <= 2.6f && !spot.HasValue; r += 0.35f)
+                    for (int i = 0; i < 12 && !spot.HasValue; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / 12f;
+                        var from = at + new Vector3(Mathf.Cos(a) * r, 1.2f, Mathf.Sin(a) * r);
+                        if (!Physics.Raycast(from, Vector3.down, out var hit, 2.4f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        if (hit.normal.y < 0.9f || Mathf.Abs(hit.point.y - at.y) > 0.6f || hit.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                        // Room for the box and a clear line back to the camp spot (not through a wall).
+                        if (Physics.CheckBox(hit.point + Vector3.up * 0.3f, new Vector3(0.4f, 0.25f, 0.3f), Quaternion.identity, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                        var eye = at + Vector3.up * 1.2f;
+                        var top = hit.point + Vector3.up * 0.5f;
+                        if (Physics.Linecast(eye, top, out var block, ~(1 << 2), QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<FirstPersonController>() == null) continue;
+                        spot = hit.point;
+                        var face = at - hit.point; face.y = 0f;
+                        yaw = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face).eulerAngles.y : 0f;
+                    }
+                if (!spot.HasValue) { made.Add(camp.Label + " (no room)"); continue; }
+                var go = new GameObject("Crafting_" + camp.Id);
+                go.transform.SetParent(root, false);
+                go.transform.SetPositionAndRotation(spot.Value, Quaternion.Euler(0f, yaw, 0f));
+                WorldAssets.Box(go.transform, "Toolbox", new Vector3(0f, 0.17f, 0f), new Vector3(0.62f, 0.34f, 0.34f), wood);
+                WorldAssets.Box(go.transform, "Toolbox_Lid", new Vector3(0f, 0.355f, 0f), new Vector3(0.64f, 0.03f, 0.36f), metal, false);
+                WorldAssets.Box(go.transform, "Toolbox_Handle", new Vector3(0f, 0.41f, 0f), new Vector3(0.3f, 0.025f, 0.03f), metal, false);
+                WorldAssets.Box(go.transform, "Hammer_Head", new Vector3(0.12f, 0.385f, 0.08f), new Vector3(0.1f, 0.03f, 0.03f), metal, false);
+                WorldAssets.Box(go.transform, "Hammer_Handle", new Vector3(0.12f, 0.385f, 0.0f), new Vector3(0.025f, 0.02f, 0.16f), wood, false);
+                go.AddComponent<CraftingStation>().Configure(camp.Label);
+                made.Add(camp.Label);
+            }
+            report.Add($"I4 crafting stations: {string.Join(", ", made)}");
+        }
 
         /// <summary>GDD 3.3 bows: item, full-draw body damage, headshot multiplier (makeshift bow: 100 body, 200 head).</summary>
         public static readonly (string item, float damage, float head)[] BowTable =

@@ -57,6 +57,7 @@ namespace Subject22.World
             CheckEagles(r);
             CheckLegs(r);
             CheckBowAndDeath(r);
+            CheckCrafting(r);
             CheckAmbientLife(r);
             CheckAssetPass(r);
 
@@ -142,6 +143,39 @@ namespace Subject22.World
                 r.Check(c.GetComponent<Subject22.Combat.LegMotion>() != null, $"{c.name} has no LegMotion (run step 8)");
                 string how = Subject22.Combat.LegMotion.Describe(c.gameObject, c.ModelRotation);
                 r.Check(how == "bones" || how == "mesh", $"{c.name}: its legs can't move ({how})");
+            }
+        }
+
+        /// <summary>I4: the GDD recipes on the player, and a reachable crafting toolbox at every campsite.</summary>
+        private static void CheckCrafting(Report r)
+        {
+            var crafting = Object.FindAnyObjectByType<Subject22.Items.Crafting>(FindObjectsInactive.Include);
+            r.Check(crafting != null, "the player has no Crafting (run step 8)");
+            if (crafting != null)
+            {
+                foreach (var t in Subject22.World.PlayableBuilder.RecipeTable)
+                {
+                    bool found = false;
+                    foreach (var rec in crafting.Recipes)
+                    {
+                        if (rec.id != t.id) continue;
+                        found = true;
+                        r.Check(rec.output != null && rec.output.name == t.output && rec.outputCount == t.count && rec.minLevel == t.level,
+                                $"recipe {t.id}: makes {rec.outputCount} {(rec.output ? rec.output.name : "nothing")} at level {rec.minLevel}, the table says {t.count} {t.output} at level {t.level}");
+                        r.Check(rec.inputs != null && rec.inputs.Count == t.inputs.Length, $"recipe {t.id}: an input item is missing (Assets/_Project/Data/Items)");
+                    }
+                    r.Check(found, $"recipe {t.id} is missing on the player (an item asset missing?)");
+                }
+            }
+            var camps = Object.FindObjectsByType<Subject22.World.FastTravelPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var stations = Object.FindObjectsByType<Subject22.Items.CraftingStation>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            r.Check(stations.Length == camps.Length, $"{stations.Length} crafting stations for {camps.Length} campsites (step 8 couldn't find room by one?)");
+            foreach (var st in stations)
+            {
+                var col = st.GetComponentInChildren<Collider>();
+                r.Check(col != null && !col.isTrigger, $"{st.name} has no solid collider, so E can't reach it");
+                bool floor = Physics.Raycast(st.transform.position + Vector3.up * 0.05f, Vector3.down, 0.4f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(floor, $"{st.name} at {st.transform.position:F1} isn't standing on a floor");
             }
         }
 
