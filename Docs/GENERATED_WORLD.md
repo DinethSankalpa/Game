@@ -39,6 +39,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | R / H | Eat a ration / use a bandage (eating moved off F, which is the light) |
 | C / Space in deep water | Dive / rise. Under water W swims where you look; 25 s of breath |
 | K | Floods the cave shortcut now (Act V) |
+| J | Completes the current objective (gives its XP; the last one of an act ends the act, which opens the next act's gates) |
 | V | Fly mode (Space up, C down, Shift fast) |
 
 Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory` and `Pickup` under `Assets/_Project`, copied in from main. On top of them:
@@ -133,6 +134,11 @@ They fight (`Combat/Creature.cs`, set up by step 8 from `PlayableBuilder.Creatur
 | Mutated dog | Town | I | 120 | bite (red) |
 | 2 mutated dogs | Housing area | VII | 120 | bite (red) |
 | Crocodile | Lurking at the boat-break point on the lake | IV | — | lunge bite at a swimmer (red: swim away during the wind-up) |
+
+### XP, levels and objectives
+- **XP** (`Progress/Experience.cs`, amounts in its tables): objective 40, act complete 150, area found 50, campsite 75, kill = half the animal's health, items 5 (materials, food) up to 75 (trinkets). The XP bar is under the stamina bar; gains pop up on the right.
+- **Levels 1-7** follow the GDD 3.3 curve (100 to 250 max health and stamina, `Survivor.MaxFor`). XP can level you early, and the GDD's story moments always bring at least their level: the dog (2), end of Act I (3), end of Act II (4), the bear (5), the church bunker (6), the bridge eagle (7). A level-up refills health and stamina.
+- **Objectives** (`Progress/ObjectiveTable.cs`, a first version until the story script S1): the current act and objective at the top right, and a gold marker. An objective with a search area points at the middle of a circle (also on the map) and snaps onto the target once you see it within 15 m. The last objective of an act sets `act{N}_complete`. The bridge eagle has no model yet, so reaching its spot completes that one.
 
 ### Props and pickups
 - All 4 organizer props are placed: bridge, 15 crates, cable and radio.

@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using Subject22.Combat;
+using Subject22.Items;
+using Subject22.Player;
+using Subject22.Story;
+using Subject22.UI;
+using Subject22.World;
+using UnityEngine;
+
+namespace Subject22.Progress
+{
+    /// <summary>
+    /// XP and levels (TODO U3). XP comes from objectives and acts (Objectives), discovering areas (AreaDiscovery),
+    /// finding campsites, killing animals (Creature.Killed) and finding items. Every amount is in the tables below.
+    ///
+    /// Levels follow the GDD 3.3 curve (Survivor.MaxFor: 100 HP and stamina at level 1, up to 250 at level 7).
+    /// XP can level you up early, and the GDD's story milestones (the dog, the end of Act I, the bear...) always
+    /// lift you to at least their level, so the curve holds however much you explore. A level-up refills health
+    /// and stamina.
+    ///
+    /// Draws an XP bar under the vitals, "+50 XP  Discovered: The Hollow Woods" pop-ups and a level-up banner.
+    /// Sits on the Player (Subject 22 > Build Steps > 8).
+    /// </summary>
+    [RequireComponent(typeof(Survivor))]
+    public sealed class Experience : MonoBehaviour
+    {
+        // ------------------------------------------------------------------ the tables
+
+        public const int MaxLevel = 7;
+
+        /// <summary>Total XP needed for each level (index 0 = level 1).</summary>
+        public static readonly int[] LevelXp = { 0, 150, 400, 800, 1400, 2100, 3000 };
+
+        public const int AreaXp = 50;
+        public const int CampXp = 75;
+        public const int ObjectiveXp = 40;
+        public const int ActXp = 150;
+        /// <summary>A kill is worth half the animal's health: dog 60, wolf 100, bear and alpha wolf 500.</summary>
+        public const float KillXpPerHealth = 0.5f;
+
+        public static int ItemXp(ItemCategory category)
+        {
+            switch (category)
+            {
+                case ItemCategory.KeyItem: return 30;
+                case ItemCategory.Weapon: return 50;
+                case ItemCategory.Trinket: return 75;
+                default: return 5;   // materials, food, medicine, ammo
+            }
+        }
+
+        /// <summary>GDD 3.3: the story moment that brings each level. Any one of the flags counts.</summary>
+        public static readonly (int level, string[] flags, string why)[] Milestones =
+        {
+            (2, new[] { "act1_dog_defeated", "act1_hound_safe" }, "The mutated dog is dead"),
+            (3, new[] { "act1_complete" }, "End of Act I"),
+            (4, new[] { "act2_complete" }, "End of Act II"),
+            (5, new[] { "act3_bear_defeated" }, "The bear is dead"),
+            (6, new[] { "camp_church_bunker" }, "Found the church bunker"),
+            (7, new[] { "act6_eagle_defeated", "act6_complete" }, "The bridge eagle is dead"),
+        };
+
+        public static int LevelFor(int xp)
+        {
+            int level = 1;
+            for (int i = 1; i < LevelXp.Length; i++) if (xp >= LevelXp[i]) level = i + 1;
+            return level;
+        }
+
+        // ------------------------------------------------------------------ state
+
+        /// <summary>Raised on every gain: (amount, reason).</summary>
+        public static event Action<int, string> Gained;
+        /// <summary>Raised when the level goes up: the new level.</summary>
+        public static event Action<int> LeveledUp;
+        /// <summary>While true nothing gives XP (a save being restored sets its flags and items again).</summary>
+        public static bool Muted;
+        public static Experience Instance { get; private set; }
+
+        public int Total { get; private set; }
+        public int Level => LevelFor(Total);
+        /// <summary>0-1 progress from this level to the next (1 at the top level).</summary>
+        public float Progress
+        {
+            get
+            {
+                int l = Level;
+                if (l >= MaxLevel) return 1f;
+                return Mathf.InverseLerp(LevelXp[l - 1], LevelXp[l], Total);
+            }
+        }
+
+        Survivor _survivor;
+        Inventory _bag;
+        PlayerDebugHUD _hud;
+
+        struct Popup { public int amount; public string text; public float time; }
+        readonly List<Popup> _popups = new List<Popup>();
+        float _bannerAt = -99f;
+        int _bannerLevel;
+        string _bannerWhy;
+        GUIStyle _small, _popupStyle, _bannerStyle, _bannerSub;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetForPlayMode() { Gained = null; LeveledUp = null; Muted = false; Instance = null; }
+
+        void Awake()
+        {
+            Instance = this;
+            _survivor = GetComponent<Survivor>();
+            _bag = GetComponent<Inventory>();
+        }
+
+        void OnEnable()
+        {
+            AreaDiscovery.Discovered += OnArea;
+            Creature.Killed += OnKill;
+            StoryState.FlagSet += OnFlag;
+            if (_bag != null) _bag.Changed += OnItem;
+        }
+
+        void OnDisable()
+        {
+            AreaDiscovery.Discovered -= OnArea;
+            Creature.Killed -= OnKill;
+            StoryState.FlagSet -= OnFlag;
+            if (_bag != null) _bag.Changed -= OnItem;
+        }
+
+        void Start()
+        {
+            // Milestones already passed (a loaded save, or flags set before play): no pop-ups.
+            foreach (var m in Milestones)
+                foreach (var f in m.flags)
+                    if (StoryState.Has(f)) Total = Mathf.Max(Total, LevelXp[m.level - 1]);
+            Total = Mathf.Max(Total, LevelXp[Mathf.Clamp(_survivor.Level, 1, MaxLevel) - 1]);
+            if (_survivor.Level != Level) _survivor.SetLevel(Level, _survivor.Health);
+        }
+
+        void Update()
+        {
+            // Something else raised the level (the Act I bunker scenes call Survivor.SetLevel): catch up.
+            if (_survivor.Level > Level) Total = LevelXp[_survivor.Level - 1];
+        }
+
+        // ------------------------------------------------------------------ sources
+
+        /// <summary>Give XP with the reason shown in the pop-up ("Objective: Kill the white wolf").</summary>
+        public void Add(int amount, string reason)
+        {
+            if (Muted || amount <= 0) return;
+            int before = Level;
+            Total += amount;
+            Gained?.Invoke(amount, reason);
+            ShowPopup(amount, reason);
+            AfterChange(before, null);
+        }
+
+        /// <summary>Set the XP from a save, without pop-ups.</summary>
+        public void Restore(int total)
+        {
+            Total = Mathf.Max(0, total);
+            _survivor.SetLevel(Level, _survivor.Health);
+        }
+
+        void OnArea(WorldArea area) => Add(AreaXp, "Discovered: " + area.Title);
+
+        void OnKill(Creature c) => Add(Mathf.RoundToInt(c.MaxHealth * KillXpPerHealth), "Killed: " + c.DisplayName);
+
+        void OnItem(ItemDefinition item, int count, int change)
+        {
+            if (change > 0 && item != null) Add(ItemXp(item.Category), "Found: " + item.DisplayName);
+        }
+
+        void OnFlag(string flag)
+        {
+            if (Muted) return;
+            if (flag.StartsWith("camp_"))
+            {
+                string label = "a campsite";
+                foreach (var p in FastTravelPoint.All) if (p.Flag == flag) label = p.Label;
+                Add(CampXp, "Campsite: " + label);
+            }
+            foreach (var m in Milestones)
+            {
+                if (Array.IndexOf(m.flags, flag) < 0 || Level >= m.level) continue;
+                int before = Level;
+                Total = LevelXp[m.level - 1];
+                AfterChange(before, m.why);
+            }
+        }
+
+        void AfterChange(int before, string why)
+        {
+            int now = Level;
+            if (now <= before) return;
+            _survivor.SetLevel(now);   // a new level refills health and stamina
+            _bannerAt = Time.time;
+            _bannerLevel = now;
+            _bannerWhy = why;
+            LeveledUp?.Invoke(now);
+        }
+
+        void ShowPopup(int amount, string text)
+        {
+            // The same reason within a second (several materials from one crate) adds up into one line.
+            for (int i = _popups.Count - 1; i >= 0; i--)
+            {
+                var p = _popups[i];
+                if (p.text == text && Time.time - p.time < 1f) { p.amount += amount; p.time = Time.time; _popups[i] = p; return; }
+            }
+            _popups.Add(new Popup { amount = amount, text = text, time = Time.time });
+            if (_popups.Count > 5) _popups.RemoveAt(0);
+        }
+
+        // ------------------------------------------------------------------ drawing
+
+        const float PopupSeconds = 3.5f;
+
+        void OnGUI()
+        {
+            if (WorldMap.IsOpen) return;
+            if (_small == null)
+            {
+                _small = new GUIStyle(GUI.skin.label) { fontSize = 12 };
+                _popupStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold };
+                _bannerStyle = new GUIStyle(GUI.skin.label) { fontSize = 40, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                _bannerSub = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter };
+            }
+            var gold = new Color(1f, 0.82f, 0.32f);
+
+            // XP bar under the stamina bar (PlayerDebugHUD draws health and stamina above it; hidden with them).
+            const float x = 20f, y = 100f, w = 202f, h = 5f;
+            if (_hud == null) _hud = GetComponent<PlayerDebugHUD>();
+            bool vitals = _hud == null || _hud.ShowVitals;
+            if (vitals) {
+            Fill(new Rect(x - 2f, y - 2f, w + 4f, h + 4f), new Color(0f, 0f, 0f, 0.6f));
+            Fill(new Rect(x, y, w * Progress, h), gold);
+            int lvl = Level;
+            string xpText = lvl >= MaxLevel ? $"LEVEL {lvl} (MAX)    {Total} XP" : $"LEVEL {lvl}    {Total} / {LevelXp[lvl]} XP";
+            Shadow(new Rect(x, y + h + 3f, 300f, 18f), xpText, _small, new Color(1f, 0.92f, 0.7f));
+            }
+
+            // Pop-ups on the right, newest at the bottom, fading out.
+            float py = Screen.height * 0.45f;
+            for (int i = 0; i < _popups.Count; i++)
+            {
+                float age = Time.time - _popups[i].time;
+                if (age > PopupSeconds) continue;
+                float a = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((PopupSeconds - age) / 0.8f);
+                var r = new Rect(Screen.width - 520f, py, 500f, 24f);
+                var c = gold; c.a = a;
+                Shadow(r, $"+{_popups[i].amount} XP   {_popups[i].text}", _popupStyle, c, a);
+                py += 26f;
+            }
+            _popups.RemoveAll(p => Time.time - p.time > PopupSeconds);
+
+            // Level-up banner.
+            float bt = Time.time - _bannerAt;
+            if (bt < 4f)
+            {
+                float a = Mathf.Clamp01(bt / 0.3f) * Mathf.Clamp01((4f - bt) / 0.8f);
+                float cy = Screen.height * 0.62f;
+                var c = gold; c.a = a;
+                Shadow(new Rect(0f, cy, Screen.width, 50f), $"LEVEL {_bannerLevel}", _bannerStyle, c, a);
+                Fill(new Rect(Screen.width * 0.5f - 120f, cy + 52f, 240f, 2f), new Color(gold.r, gold.g, gold.b, a * 0.8f));
+                string sub = $"Max health and stamina {Survivor.MaxFor(_bannerLevel):0}";
+                if (!string.IsNullOrEmpty(_bannerWhy)) sub = _bannerWhy + "    " + sub;
+                Shadow(new Rect(0f, cy + 58f, Screen.width, 26f), sub, _bannerSub, new Color(1f, 1f, 1f, a), a);
+            }
+        }
+
+        static void Fill(Rect r, Color c)
+        {
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        static void Shadow(Rect r, string text, GUIStyle style, Color colour, float alpha = 1f)
+        {
+            var old = style.normal.textColor;
+            style.normal.textColor = new Color(0f, 0f, 0f, 0.75f * alpha);
+            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), text, style);
+            style.normal.textColor = colour;
+            GUI.Label(r, text, style);
+            style.normal.textColor = old;
+        }
+    }
+}

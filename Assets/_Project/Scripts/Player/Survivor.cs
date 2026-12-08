@@ -9,7 +9,10 @@ namespace Subject22.Player
     public sealed class Survivor : MonoBehaviour
     {
         public int Level { get; private set; } = 1;
-        public float Max => 80 + 20 * Level;
+        public float Max => MaxFor(Level);
+        // GDD 3.3: max health and stamina for levels 1-7 (+20 a level, +40 at level 4, 250 at the top).
+        static readonly float[] MaxByLevel = { 100, 120, 140, 180, 200, 220, 250 };
+        public static float MaxFor(int level) => MaxByLevel[Mathf.Clamp(level, 1, MaxByLevel.Length) - 1];
         public float Health { get; private set; } = 100;
         public bool Recovering { get; private set; }
         public Transform Respawn { get; set; }
@@ -30,7 +33,7 @@ namespace Subject22.Player
         void Heal(ItemDefinition item) => Health=Mathf.Min(Max,Health+item.HealthRestore);
         public void SetLevel(int level,float hp=float.PositiveInfinity)
         {
-            Level=Mathf.Clamp(level,1,3);
+            Level=Mathf.Clamp(level,1,MaxByLevel.Length);
             Health=Mathf.Clamp(hp,1,Max);
             stamina.SetMax(Max,true);
         }
