@@ -279,7 +279,8 @@ namespace Subject22.World
         /// <summary>Glowsticks lying on the floor: small emissive sticks with a faint coloured light each.</summary>
         static int Glowsticks(Transform parent, Transform origin, float floorY, Vector3[] spots, int seed)
         {
-            var colours = new[] { new Color(0.35f, 1f, 0.3f), new Color(1f, 0.55f, 0.15f), new Color(0.3f, 0.75f, 1f), new Color(1f, 0.3f, 0.75f) };
+            // All green (8 Dec: the small bunker lights should be green), in two shades so they aren't identical.
+            var colours = new[] { new Color(0.35f, 1f, 0.3f), new Color(0.5f, 1f, 0.45f) };
             var rng = new System.Random(seed);
             int n = 0;
             foreach (var s in spots)

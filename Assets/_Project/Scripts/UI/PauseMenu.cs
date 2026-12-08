@@ -27,7 +27,7 @@ namespace Subject22.UI
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || !kb[Key.Escape].wasPressedThisFrame) return;
+            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame) return;
             if (_open) Close(); else if (!InventoryWheel.AnyOpen && !WorldMap.IsOpen) Open();
         }
 

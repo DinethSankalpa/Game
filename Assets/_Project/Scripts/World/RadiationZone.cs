@@ -19,12 +19,14 @@ namespace Subject22.World
         public float damagePerSecond = 4f;
 
         static bool _warned;
+        /// <summary>When the player was last in radioactive water (tutorial cards use it).</summary>
+        public static float LastExposure { get; private set; } = -99f;
 
         Survivor _survivor;
         Transform _player;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => _warned = false;   // domain reload is off
+        static void ResetStatics() { _warned = false; LastExposure = -99f; }   // domain reload is off
 
         void Update()
         {
@@ -40,6 +42,7 @@ namespace Subject22.World
             d.y = 0f;
             bool inWater = d.sqrMagnitude < radius * radius && _player.position.y < surfaceY + 0.05f && _player.position.y > surfaceY - 3f;
             if (!inWater) return;
+            LastExposure = Time.time;
 
             if (!_warned)
             {

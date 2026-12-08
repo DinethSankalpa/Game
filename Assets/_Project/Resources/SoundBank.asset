@@ -130,3 +130,6 @@ MonoBehaviour:
   - key: Music.Drum
     clips:
     - {fileID: 8300000, guid: 770db61c6a9fad64d93a70310c73a79e, type: 3}
+  - key: World.ClockTick
+    clips:
+    - {fileID: 8300000, guid: 4ef62e9cb04826747a9f891c2cf74515, type: 3}
