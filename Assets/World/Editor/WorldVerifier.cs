@@ -829,6 +829,16 @@ namespace Subject22.World
             {
                 bool hit = RayDown(WorldLayout.Island2Center, 300f, out var h);
                 r.Check(hit, "island 2 ground not solid at its centre");
+
+                // Dressed like island 1 (Island2Vegetation, step 6), as long as island 1 has something painted to copy.
+                var g1 = GameObject.Find("Terrain_Island01");
+                var d1 = g1 != null && g1.TryGetComponent<Terrain>(out var t1) ? t1.terrainData : null;
+                var d2 = t2.GetComponent<Terrain>().terrainData;
+                if (Island2Vegetation.Locked) d1 = null;   // hand-painted: whatever the team painted is right
+                if (d1 != null && d1.treeInstanceCount > 0)
+                    r.Check(d2.treeInstanceCount > 0, "island 2 has no trees, bushes or fences (run step 6)");
+                if (d1 != null && d1.detailPrototypes.Length > 0)
+                    r.Check(d2.detailPrototypes.Length == d1.detailPrototypes.Length, "island 2 has no grass or flowers (run step 6)");
             }
 
             // The lighthouse gallery is a flat deck to walk round (it used to be a 5.5 m dome of a collider).

@@ -70,7 +70,7 @@ Menu **Subject 22 > Build Steps** runs the steps one at a time. On a slow PC, ru
 | 3 | Island 2 (lighthouse and port), island 3 (backdrop) and the bridge | `OuterIslandsBuilder.cs` |
 | 4 | Landmarks and asset-pack dressing: town, camp, church, bunker 3, waterfall (with its splash, foam, spray, mist and sound), mountain routes, climb ledges, housing | `LandmarksBuilder.cs`, `WaterfallFx.cs` |
 | 5 | The 4 organizer must-use props: bridge, crates, cable, radio | `MustUsePropsPlacer.cs` |
-| 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs` |
+| 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow; island 2's trees, fences, grass and flowers (copied from island 1's painting) | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs`, `Island2Vegetation.cs` |
 | 7 | Sky only: rebuilds the clouds, skybox and peaks | `SkyBuilder.cs` |
 | 8 | Makes it playable: the Player in the starting bunker, ladders, opening hatches, swimmable water, pickups, searchable crates, the radio and story interactions, grappling-hook ropes, act gates (`ActGates`), teleports. Step 6 runs it too. | `PlayableBuilder.cs` |
 
@@ -122,7 +122,7 @@ Pitfalls learned the hard way:
 - **Roads:** a dirt-path layer (`WorldLayout.Paths`) links bunker → cliff edge → town → camp → pond/cave, cave exit → shelter → dock, town → housing, and housing → around the moat → bridge.
 
 ### Islands 2 and 3
-- **Island 2:** the user's raised "lifted earth" cone, a lighthouse with fence and gate, the port and port office, and the alpha wolf pack.
+- **Island 2:** the user's raised "lifted earth" cone, a lighthouse with fence and gate, the port and port office, and the alpha wolf pack. Trees, bushes, wooden fences, grass and flowers copied from island 1's hand painting (step 6, `Island2Vegetation`); repaint island 1, then re-run step 6 to follow it. To paint island 2 by hand, use **Subject 22 > Island 2 > Clear Trees, Fences, Grass And Flowers** first; step 6 then leaves it alone. Painting either island is saved to disk automatically a few seconds after each stroke (`TerrainPaintKeeper`); painting island 2 marks it hand-painted by itself. Steps 1 and 3 keep the hand painting when they rebuild a terrain.
 - **Bridge:** the organizer's bridge model, two segments with a floating rock support. Island 2 was moved closer so the bridge stays at its native scale.
 - **Island 3:** a far backdrop with a ruined city and a blinking beacon (`BeaconBlink`).
 
