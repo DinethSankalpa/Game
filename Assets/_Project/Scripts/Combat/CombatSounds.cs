@@ -86,6 +86,16 @@ namespace Subject22.Combat
             (Sine(t, 48f) * 0.7f + Sine(t, 96f) * 0.3f + n * 0.4f) * Env(t, 1.1f, 0.01f)
             + Sine(t, 2900f) * 0.09f * Mathf.Clamp01(t / 0.3f) * Mathf.Clamp01(1f - t / 2.6f), 0.7f));
 
+        static AudioClip _uiHover, _uiClick;
+
+        /// <summary>Menu: a soft, short tick when the mouse moves onto another button.</summary>
+        public static AudioClip UiHover => Subject22.Audio.SoundBank.Pick("UI.Hover") ?? (_uiHover ??= Make("UiHover", 0.06f, (t, n) =>
+            (Sine(t, 2300f) * 0.5f + Sine(t, 3450f) * 0.2f + n * 0.15f) * Mathf.Exp(-t * 70f) * Mathf.Clamp01(t / 0.0015f) * 0.5f, 0f));
+
+        /// <summary>Menu: a slightly fuller click when a button is pressed.</summary>
+        public static AudioClip UiClick => Subject22.Audio.SoundBank.Pick("UI.Click") ?? (_uiClick ??= Make("UiClick", 0.12f, (t, n) =>
+            (Sine(t, 1400f) * 0.55f + Sine(t, 700f) * 0.35f + n * 0.2f) * Mathf.Exp(-t * 38f) * Mathf.Clamp01(t / 0.002f) * 0.6f, 0f));
+
         // ------------------------------------------------------------------ building blocks
 
         static float Sine(float t, float hz) => Mathf.Sin(t * TwoPi * hz);
@@ -132,6 +142,7 @@ namespace Subject22.Combat
         {
             _swing = _hit = _heavyHit = _clang = _dodge = _growl = _bite = _roar = null;
             _bowDraw = _bowLoose = _arrowThunk = _arrowFlesh = _hurt = _heartbeat = _collapse = null;
+            _uiHover = _uiClick = null;
         }
     }
 }

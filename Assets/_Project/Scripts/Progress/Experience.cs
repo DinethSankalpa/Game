@@ -234,17 +234,11 @@ namespace Subject22.Progress
             }
             var gold = new Color(1f, 0.82f, 0.32f);
 
-            // XP bar under the stamina bar (PlayerDebugHUD draws health and stamina above it; hidden with them).
-            const float x = 20f, y = 100f, w = 202f, h = 5f;
+            // XP bar (playtest: make it modern): bottom centre, a level badge, a slim gold bar that glides up to the new
+            // value with the just-earned part bright ahead of it, quarter ticks, and the numbers. Hidden with the vitals.
             if (_hud == null) _hud = GetComponent<PlayerDebugHUD>();
-            bool vitals = _hud == null || _hud.ShowVitals;
-            if (vitals) {
-            Fill(new Rect(x - 2f, y - 2f, w + 4f, h + 4f), new Color(0f, 0f, 0f, 0.6f));
-            Fill(new Rect(x, y, w * Progress, h), gold);
-            int lvl = Level;
-            string xpText = lvl >= MaxLevel ? $"LEVEL {lvl} (MAX)    {Total} XP" : $"LEVEL {lvl}    {Total} / {LevelXp[lvl]} XP";
-            Shadow(new Rect(x, y + h + 3f, 300f, 18f), xpText, _small, new Color(1f, 0.92f, 0.7f));
-            }
+            bool vitals = (_hud == null || _hud.ShowVitals) && !InventoryWheel.AnyOpen;
+            if (vitals) DrawXpBar();
 
             // Pop-ups on the right, newest at the bottom, fading out.
             float py = Screen.height * 0.45f;
@@ -273,6 +267,49 @@ namespace Subject22.Progress
                 if (!string.IsNullOrEmpty(_bannerWhy)) sub = _bannerWhy + "    " + sub;
                 Shadow(new Rect(0f, cy + 58f, Screen.width, 26f), sub, _bannerSub, new Color(1f, 1f, 1f, a), a);
             }
+        }
+
+        float _shownProgress = -1f;
+        int _shownLevel;
+
+        void DrawXpBar()
+        {
+            float S = HudStyle.S;
+            int lvl = Level;
+            float target = lvl >= MaxLevel ? 1f : Progress;
+            if (_shownProgress < 0f || lvl != _shownLevel) { _shownProgress = lvl != _shownLevel && _shownLevel > 0 ? 0f : target; _shownLevel = lvl; }
+            _shownProgress = Mathf.MoveTowards(_shownProgress, target, Time.unscaledDeltaTime * 0.6f);
+            bool rising = target - _shownProgress > 0.002f;
+
+            float w = 360f * S, h = Mathf.Max(4f, 5f * S), badge = 30f * S;
+            float x = Screen.width * 0.5f - w * 0.5f + badge * 0.5f, y = Screen.height - 22f * S;
+            var gold = HudStyle.Gold;
+
+            // Soft dark band behind it all, so it reads over snow and sky.
+            HudStyle.Draw(new Rect(x - badge - 40f * S, y - 22f * S, w + badge + 80f * S, 44f * S), HudStyle.Band, new Color(0f, 0f, 0f, 0.35f));
+
+            // Level badge: a gold diamond with the level in it.
+            var b = new Rect(x - badge - 10f * S, y + h * 0.5f - badge * 0.5f, badge, badge);
+            HudStyle.Draw(new Rect(b.x - 2f, b.y - 2f, b.width + 4f, b.height + 4f), HudStyle.Diamond, new Color(0f, 0f, 0f, 0.6f));
+            HudStyle.Draw(b, HudStyle.Diamond, new Color(gold.r, gold.g, gold.b, 0.95f));
+            var num = HudStyle.Style(HudStyle.Title, 15f, TextAnchor.MiddleCenter, false);
+            HudStyle.Text(new Rect(b.x, b.y + 1f, b.width, b.height), lvl.ToString(), num, new Color(0.1f, 0.08f, 0.05f));
+
+            // The bar: dark track, the earned part (gold), the just-gained part (bright, ahead of the glide), ticks.
+            var bar = new Rect(x, y, w, h);
+            HudStyle.Bar(bar, _shownProgress, gold, 1f, rising ? target : -1f);
+            if (rising)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f);
+                HudStyle.Fill(new Rect(x + w * _shownProgress, y, w * (target - _shownProgress), h), new Color(1f, 0.95f, 0.75f, 0.45f + 0.35f * pulse));
+            }
+
+            // Labels: "LEVEL 3" over the left end, "120 / 300 XP" over the right end.
+            var tag = HudStyle.Style(HudStyle.Label, 12f, TextAnchor.LowerLeft, false);
+            var val = HudStyle.Style(HudStyle.Label, 12f, TextAnchor.LowerRight, false);
+            HudStyle.Text(new Rect(x, y - 18f * S, w, 16f * S), lvl >= MaxLevel ? "MAX LEVEL" : "LEVEL " + lvl, tag, gold, 0.95f);
+            string xp = lvl >= MaxLevel ? $"{Total} XP" : $"{Total} / {LevelXp[lvl]} XP";
+            HudStyle.Text(new Rect(x, y - 18f * S, w, 16f * S), xp, val, HudStyle.Cream, 0.85f);
         }
 
         static void Fill(Rect r, Color c)

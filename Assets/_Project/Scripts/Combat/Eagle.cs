@@ -44,7 +44,7 @@ namespace Subject22.Combat
         [SerializeField] float divePitch = 75f;
 
         [Header("Swoop")]
-        [SerializeField] float windup = 0.9f;
+        [SerializeField] float windup = 1.4f;   // the warning scream plays at its start
         [Tooltip("The last part of the dive (seconds) shown yellow: a parry then is the parry-strike.")]
         [SerializeField] float parryWindow = 0.3f;
         [SerializeField] float swoopDamage = 20f;
@@ -79,10 +79,10 @@ namespace Subject22.Combat
         Survivor _survivor;
         FirstPersonController _fpc;
         Collider[] _own;
-        AudioSource _audio;
+        AudioSource _audio, _warnSrc;
         float _nextCall, _hurtCallAt, _shownUntil, _flashUntil;
         float _bleedLeft, _bleedTick;
-        static bool _taughtEagle, _taughtBleed, _sleepTaught;
+        static bool _taughtEagle, _taughtBleed, _sleepTaught, _warnTaught;
 
         // Wings.
         Mesh _mesh;
@@ -95,7 +95,7 @@ namespace Subject22.Combat
         GUIStyle _nameStyle;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetForPlayMode() { Killed = null; _taughtEagle = false; _taughtBleed = false; _sleepTaught = false; }
+        static void ResetForPlayMode() { Killed = null; _taughtEagle = false; _taughtBleed = false; _sleepTaught = false; _warnTaught = false; }
 
         /// <summary>Used by the world build (step 8).</summary>
         public void Configure(string name, float health, int act, string flag, Transform posePivot)
@@ -185,6 +185,8 @@ namespace Subject22.Combat
         }
 
         Vector3 PlayerChest => _player.position + Vector3.up * 1.2f;
+        /// <summary>It goes for the eyes: the camera, or head height without one.</summary>
+        Vector3 PlayerFace => Camera.main != null && Camera.main.transform.IsChildOf(_player) ? Camera.main.transform.position : _player.position + Vector3.up * 1.6f;
 
         /// <summary>Testing aid: say why it only circles (the act gates normally keep you out of its place).</summary>
         void SleepHint()
@@ -200,12 +202,8 @@ namespace Subject22.Combat
             _circle += flySpeed * 0.7f / soarRadius * dt;
             var target = _home + new Vector3(Mathf.Cos(_circle), 0f, Mathf.Sin(_circle)) * soarRadius + Vector3.up * soarHeight;
             Fly(target, flySpeed * 0.7f, 8f, dt);
-            if (Time.time > _nextCall && Near(70f))
-            {
-                _nextCall = Time.time + UnityEngine.Random.Range(9f, 16f);
-                Call(AnimalCall.Idle, 0.6f);
-            }
-            if (_player == null || !AwakeNow) return;
+            // No idle screeches while it soars (playtest: a random scream on the mountain sounded like a death cry).
+            if (_player == null || !AwakeNow || PlayerSheltered()) return;
             if (Flat(_player.position - _pos).magnitude < noticeRange && Flat(_player.position - _home).magnitude < leashRange && SeesPlayer())
             {
                 Call(AnimalCall.Alert, 1f);
@@ -226,15 +224,10 @@ namespace Subject22.Combat
             var c = _player.position;
             var target = c + new Vector3(Mathf.Cos(_circle), 0f, Mathf.Sin(_circle)) * huntRadius + Vector3.up * huntHeight;
             Fly(target, flySpeed, 10f, dt);
-            if (Time.time > _nextCall)
-            {
-                _nextCall = Time.time + UnityEngine.Random.Range(2.5f, 4f);
-                Call(AnimalCall.Chase, 0.8f);
-            }
             if (_stateT > _huntFor && SeesPlayer())
             {
                 Go(State.Windup);
-                Call(AnimalCall.Snarl, 1f);
+                Warn();
                 _yellow = false;
                 if (PlayerCombat.Instance != null)
                     PlayerCombat.Instance.WarnIncoming(Telegraph.Red, windup + Vector3.Distance(_pos, PlayerChest) / diveSpeed);
@@ -246,9 +239,9 @@ namespace Subject22.Combat
             // Hangs in the air, rising a little, turned to the player: then commits.
             _vel = Vector3.MoveTowards(_vel, Vector3.up * 1.5f, 20f * dt);
             _pos += _vel * dt;
-            TurnTo(PlayerChest - _pos, 360f, dt);
+            TurnTo(PlayerFace - _pos, 360f, dt);
             if (_stateT < windup) return;
-            _aim = PlayerChest;
+            _aim = PlayerFace;
             _resolved = false;
             Go(State.Dive);
         }
@@ -256,9 +249,9 @@ namespace Subject22.Combat
         void UpdateDive(float dt)
         {
             // A little homing in the first half, then straight: that's the moment to dodge.
-            var chest = PlayerChest;
-            float toPlayer = Vector3.Distance(_pos, chest);
-            if (toPlayer > 6f) _aim = Vector3.Lerp(_aim, chest, 2.5f * dt);
+            var face = PlayerFace;
+            float toPlayer = Vector3.Distance(_pos, face);
+            if (toPlayer > 6f) _aim = Vector3.Lerp(_aim, face, 2.5f * dt);
             var dir = (_aim - _pos).normalized;
             _vel = Vector3.MoveTowards(_vel, dir * diveSpeed, 90f * dt);
             _pos += _vel * dt;
@@ -283,6 +276,12 @@ namespace Subject22.Combat
                     return;
                 }
                 if (outcome == AttackOutcome.Hit) StartBleed();
+                // Talons in the face, then it beats away past the player's shoulder and climbs off.
+                var off = Flat(_vel); if (off.sqrMagnitude < 0.1f) off = Flat(_pos - _player.position);
+                _vel = off.normalized * flySpeed * 1.3f + Vector3.up * 5f;
+                _yellow = false;
+                Go(State.Climb);
+                return;
             }
             // Past the player, or the aim point, or the ground: pull up.
             bool past = Vector3.Dot(_aim - _pos, _vel) < 0f;
@@ -297,9 +296,9 @@ namespace Subject22.Combat
         {
             var away = Flat(_vel);
             if (away.sqrMagnitude < 0.1f) away = Flat(transform.forward);
-            var target = _pos + away.normalized * 10f + Vector3.up * 8f;
-            Fly(target, flySpeed * 1.2f, 14f, dt);
-            if (_stateT > 1.6f) Go(LostPlayer() ? State.Return : State.Hunt);
+            var target = _pos + away.normalized * 14f + Vector3.up * 9f;
+            Fly(target, flySpeed * 1.3f, 16f, dt);
+            if (_stateT > 2.6f) Go(LostPlayer() ? State.Return : State.Hunt);   // flies right off before it circles back
         }
 
         void KnockDown()
@@ -348,7 +347,30 @@ namespace Subject22.Combat
         }
 
         bool LostPlayer() =>
-            _player == null || (_survivor != null && _survivor.Recovering) || Flat(_player.position - _home).magnitude > leashRange;
+            _player == null || (_survivor != null && _survivor.Recovering) || Flat(_player.position - _home).magnitude > leashRange
+            || PlayerSheltered();
+
+        /// <summary>Underground (a bunker, the cave): an eagle can't reach the player there, so it gives up.</summary>
+        static bool PlayerSheltered() => AreaDiscovery.Current != null && AreaDiscovery.Current.Underground;
+
+        /// <summary>The scream before the dive, loud and heard from anywhere, so the player can get ready.</summary>
+        void Warn()
+        {
+            var clip = Subject22.Audio.SoundBank.Pick("Eagle.Alert") ?? AnimalVoices.Get(AnimalKind.Eagle, AnimalCall.Alert);
+            if (clip == null) return;
+            if (_warnSrc == null)
+            {
+                _warnSrc = gameObject.AddComponent<AudioSource>();
+                _warnSrc.playOnAwake = false;
+                _warnSrc.dopplerLevel = 0f;
+                _warnSrc.spatialBlend = 0.5f;   // half 2D: always heard, still a little from its side
+                _warnSrc.rolloffMode = AudioRolloffMode.Linear;
+                _warnSrc.minDistance = 10f;
+                _warnSrc.maxDistance = 120f;
+            }
+            _warnSrc.PlayOneShot(clip, 1f);
+            if (!_warnTaught) { _warnTaught = true; ScreenUI.Hint("The eagle screams before it dives: get ready to dodge (Left Ctrl) or parry (Q).", 5f); }
+        }
 
         bool Near(float r) => _player != null && (_player.position - _pos).sqrMagnitude < r * r;
 
@@ -458,7 +480,7 @@ namespace Subject22.Combat
             _bleedLeft = 0f;
             Go(State.Falling);
             if (!string.IsNullOrEmpty(killedFlag)) StoryState.Set(killedFlag);
-            Call(AnimalCall.Death, 1f);
+            // No death scream (playtest: it sounded wrong); it just falls.
             ScreenUI.Hint($"{displayName} is dead.", 3f);
             Killed?.Invoke(this);
         }

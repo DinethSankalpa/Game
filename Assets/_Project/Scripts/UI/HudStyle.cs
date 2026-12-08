@@ -183,6 +183,90 @@ namespace Subject22.UI
             return Mathf.Max(ring, bar || dot ? 1f : 0f);
         });
 
+        // ------------------------------------------------------------------ item icons (the Tab wheel)
+
+        /// <summary>
+        /// An item's icon for the wheel: its own Sprite if it has one, else a picture in Resources/Icons named like the
+        /// item asset (e.g. Assets/_Project/Resources/Icons/RustyKnife.png), else a generated silhouette for the weapons
+        /// and the bandage. Null: no icon (the wheel shows the name).
+        /// </summary>
+        public static Texture2D ItemIcon(string itemName)
+        {
+            if (string.IsNullOrEmpty(itemName)) return null;
+            if (_icons.TryGetValue(itemName, out var cached))
+            {
+                if ((object)cached == null) return null;   // known: no icon
+                if (cached != null) return cached;         // (a destroyed one, after leaving Play mode, is made again)
+            }
+            var tex = Resources.Load<Texture2D>("Icons/" + itemName) ?? GeneratedIcon(itemName);
+            _icons[itemName] = tex;
+            return tex;
+        }
+        static readonly System.Collections.Generic.Dictionary<string, Texture2D> _icons = new System.Collections.Generic.Dictionary<string, Texture2D>();
+
+        static Texture2D GeneratedIcon(string n)
+        {
+            if (n.Contains("SwordBow")) return Make("icon_swordbow", 128, 128, (u, v) => Mathf.Max(BowShape(u, v), SwordShape(u, v, 0.8f)));
+            if (n.Contains("Bow")) return Make("icon_bow", 128, 128, BowShape);
+            if (n.Contains("Sword")) return Make("icon_sword", 128, 128, (u, v) => SwordShape(u, v, 1f));
+            if (n.Contains("Machete")) return Make("icon_machete", 128, 128, (u, v) => Blade(u, v, 0.66f, 0.085f));
+            if (n.Contains("Knife")) return Make("icon_knife", 128, 128, (u, v) => Blade(u, v, 0.5f, 0.06f));
+            if (n.Contains("Bandage")) return Make("icon_bandage", 128, 128, (u, v) =>
+            {
+                // A rolled bandage: a round end with a strip trailing off, and a small cross on it.
+                var p = new Vector2(u, v);
+                float roll = Smooth((p - new Vector2(0.38f, 0.58f)).magnitude - 0.26f, 0.02f);
+                float hole = Smooth((p - new Vector2(0.38f, 0.58f)).magnitude - 0.08f, 0.02f);
+                float strip = Smooth(Seg(p, new Vector2(0.4f, 0.33f), new Vector2(0.86f, 0.2f)) - 0.075f, 0.02f);
+                float cross = (Mathf.Abs(u - 0.38f) < 0.035f && Mathf.Abs(v - 0.58f) < 0.15f) || (Mathf.Abs(v - 0.58f) < 0.035f && Mathf.Abs(u - 0.38f) < 0.15f) ? 1f : 0f;
+                return Mathf.Max(Mathf.Clamp01(roll - hole) * (1f - cross * 0.85f), strip);
+            });
+            return null;
+        }
+
+        static float Seg(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - (a + ab * t)).magnitude;
+        }
+
+        /// <summary>A blade lying diagonally: handle bottom left, point top right; length and width as fractions.</summary>
+        static float Blade(float u, float v, float length, float width)
+        {
+            var p = new Vector2(u, v);
+            var a = new Vector2(0.3f, 0.3f);
+            var dir = new Vector2(0.7071f, 0.7071f);
+            var tip = a + dir * length;
+            float along = Mathf.Clamp01(Vector2.Dot(p - a, dir) / length);
+            float w = width * Mathf.Lerp(1f, 0.15f, Mathf.Pow(along, 3f));   // tapers to a point
+            float blade = Smooth(Seg(p, a, tip) - w, 0.015f);
+            float handle = Smooth(Seg(p, new Vector2(0.1f, 0.1f), a - dir * 0.02f) - 0.055f, 0.015f);
+            float guard = Smooth(Seg(p, a + new Vector2(-0.09f, 0.09f), a + new Vector2(0.09f, -0.09f)) - 0.025f, 0.015f);
+            return Mathf.Max(blade, Mathf.Max(handle, guard));
+        }
+
+        static float SwordShape(float u, float v, float scale)
+        {
+            var p = new Vector2(u, v);
+            var a = new Vector2(0.24f, 0.24f);
+            var tip = a + new Vector2(0.62f, 0.62f) * scale;
+            float blade = Smooth(Seg(p, a, tip) - 0.04f, 0.015f);
+            float guard = Smooth(Seg(p, a + new Vector2(-0.13f, 0.13f), a + new Vector2(0.13f, -0.13f)) - 0.03f, 0.015f);
+            float handle = Smooth(Seg(p, new Vector2(0.08f, 0.08f), a) - 0.04f, 0.015f);
+            return Mathf.Max(blade, Mathf.Max(guard, handle));
+        }
+
+        static float BowShape(float u, float v)
+        {
+            // The limbs: an arc bulging right; the string: a straight line between the tips.
+            var c = new Vector2(-0.05f, 0.5f);
+            float d = (new Vector2(u, v) - c).magnitude;
+            float limb = u > 0.33f ? Smooth(Mathf.Abs(d - 0.6f) - 0.035f, 0.015f) : 0f;
+            float str = Smooth(Seg(new Vector2(u, v), new Vector2(0.36f, 0.04f), new Vector2(0.36f, 0.96f)) - 0.008f, 0.01f);
+            return Mathf.Max(limb, str * 0.8f);
+        }
+
         static bool Inside(Vector2 p, Vector2[] poly)
         {
             bool c = false;

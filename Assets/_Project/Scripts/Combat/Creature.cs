@@ -537,7 +537,7 @@ namespace Subject22.Combat
             if (_fx != null) _fx.SetActive(false);
             if (!string.IsNullOrEmpty(killedFlag)) StoryState.Set(killedFlag);
             if (_audio != null) _audio.Stop();   // a long howl or bark mustn't play on after it dies
-            Call(AnimalCall.Death, 1f);
+            // No death cry (playtest: the generated yelp sounded wrong); it just drops.
             ScreenUI.Hint($"{displayName} is dead.", 3f);
             Killed?.Invoke(this);
         }
@@ -567,7 +567,16 @@ namespace Subject22.Combat
 
         // ------------------------------------------------------------------ searching the body
 
-        public float HoldDuration => 1f;
+        /// <summary>A quick tap for an ordinary body; a long press when it carries something the story needs
+        /// (a unique item, e.g. the white wolf's rusty sword).</summary>
+        public float HoldDuration
+        {
+            get
+            {
+                foreach (var l in loot) if (l.item != null && l.item.IsUnique) return 1.5f;
+                return 0f;
+            }
+        }
         public string GetPrompt(PlayerInteractor interactor) => _state == State.Dead && !_looted ? $"Search the {displayName.ToLowerInvariant()}" : "";
         public bool CanInteract(PlayerInteractor interactor) => _state == State.Dead && !_looted;
 

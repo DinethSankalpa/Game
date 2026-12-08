@@ -74,14 +74,77 @@ namespace Subject22.Interaction
 
         IInteractable FindTarget()
         {
-            if (!Physics.SphereCast(viewPoint.position, aimRadius, viewPoint.forward, out var hit, reach, mask, QueryTriggerInteraction.Ignore))
+            // 1. Exactly under the crosshair. 2. A wider cast (small things, a body lying low).
+            // 3. Loot close by and roughly ahead: the loot marker shows the E ring, so E must work then.
+            var t = Cast(aimRadius) ?? Cast(0.3f) ?? NearestLoot();
+            if (t != null) return t;
+            // Keep the current one while it's still in reach and roughly ahead: head bob or a small turn
+            // mustn't drop the prompt for a frame (playtest: it flashed up and vanished before E could be pressed).
+            return StillInReach(_current) ? _current : null;
+        }
+
+        IInteractable Cast(float radius)
+        {
+            if (!Physics.SphereCast(viewPoint.position, radius, viewPoint.forward, out var hit, reach, mask, QueryTriggerInteraction.Ignore))
                 return null;
             if (hit.collider.transform.IsChildOf(transform)) return null;
-            // Find the first enabled interactable on the hit object or its parents.
-            foreach (var mb in hit.collider.GetComponentsInParent<MonoBehaviour>())
-                if (mb is IInteractable interactable && mb.isActiveAndEnabled)
-                    return interactable;
+            return Owner(hit.collider, out _);
+        }
+
+        /// <summary>The first enabled interactable on the collider's object or its parents.</summary>
+        static IInteractable Owner(Collider c, out MonoBehaviour owner)
+        {
+            foreach (var mb in c.GetComponentsInParent<MonoBehaviour>())
+                if (mb is IInteractable interactable && mb.isActiveAndEnabled) { owner = mb; return interactable; }
+            owner = null;
             return null;
+        }
+
+        /// <summary>Loot = something to take or search: pickups and dead animals.</summary>
+        public static bool IsLoot(IInteractable i) => i is Items.Pickup || i is Combat.Creature;
+
+        readonly Collider[] _near = new Collider[48];
+
+        IInteractable NearestLoot()
+        {
+            var eye = viewPoint.position;
+            int n = Physics.OverlapSphereNonAlloc(eye, reach + 0.3f, _near, mask, QueryTriggerInteraction.Ignore);
+            IInteractable best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var c = _near[i];
+                if (c == null || c.transform.IsChildOf(transform)) continue;
+                var it = Owner(c, out var owner);
+                if (it == null || !IsLoot(it) || !it.CanInteract(this)) continue;
+                if (!Ahead(c, owner, 35f, reach + 0.3f, out float angle, out float dist)) continue;
+                float score = angle + dist * 6f;
+                if (score < bestScore) { bestScore = score; best = it; }
+            }
+            return best;
+        }
+
+        bool StillInReach(IInteractable it)
+        {
+            if (!(it is MonoBehaviour mb) || mb == null || !mb.isActiveAndEnabled || !it.CanInteract(this)) return false;
+            foreach (var c in mb.GetComponentsInChildren<Collider>())
+                if (c.enabled && !c.isTrigger && Ahead(c, mb, 40f, reach + 0.5f, out _, out _)) return true;
+            return false;
+        }
+
+        /// <summary>The collider's nearest point is within range, within the angle of the view, and in sight.</summary>
+        bool Ahead(Collider c, MonoBehaviour owner, float maxAngle, float range, out float angle, out float dist)
+        {
+            var eye = viewPoint.position;
+            var p = c.ClosestPoint(eye);
+            var to = p - eye;
+            dist = to.magnitude;
+            angle = dist < 0.05f ? 0f : Vector3.Angle(viewPoint.forward, to);
+            if (dist > range || angle > maxAngle) return false;
+            if (dist > 0.05f && Physics.Raycast(eye, to / dist, out var hit, dist - 0.05f, mask, QueryTriggerInteraction.Ignore)
+                && !hit.collider.transform.IsChildOf(transform) && !hit.collider.transform.IsChildOf(owner.transform))
+                return false;   // a wall in between
+            return true;
         }
 
         // Turned off while something else owns E (e.g. rowing the boat): drop the prompt.

@@ -96,3 +96,4 @@ Each needs an end-credits / licence line. Fill in the author + source link
   Assets/Weapons/Katana/* .......................... katana (rusty sword in hand)                   Source: TODO link / author
   Assets/Audio/Sounds/* ............................ 37 sound effects (Pixabay, Pixabay Content License; original names in SOURCES.txt)
   Assets/Weapons/Crowbar/* ......................... crowbar (T1 crowbar pickup)  Source: TODO link / author (cgtrader "optimized crowbar")
+  Assets/_Project/Resources/Icons/* ................ 6 Tab-wheel icons (knife, machete, sword, bow, sword-bow, bandage)  Source: https://game-icons.net , CC BY 3.0 (credit required: "Icons by <author> from game-icons.net"; TODO: the author of each icon, shown on its page, e.g. Lorc, Delapouite)

@@ -6,9 +6,9 @@ namespace Subject22.World
 {
     /// <summary>
     /// Step 6 (part): makes the settlements look abandoned.
-    ///  - rubble piles against the outside walls and on ground floors of every
-    ///    dressed building (generated mounds in the Flooded Grounds rubble material,
-    ///    broken chunks, planks, cobbles), plus debris along the streets
+    ///  - (no more rubble piles: the playtest found the mound + plank + cobbles heap ugly, so it isn't built
+    ///    anywhere; re-running step 6 removes the old ones. Loose broken chunks, Debris(), are used instead
+    ///    where a scene needs rubble, e.g. round the Act I clock)
     ///  - dead trees, tall grass and bushes creeping round the buildings
     ///  - drifting leaves outside, dust motes inside
     /// If a rubble / debris / dead-branch pack is imported later (Destroyed Building
@@ -33,8 +33,9 @@ namespace Subject22.World
             var extra = FindPackPrefabs(new[] { "rubble", "debris", "brickpile", "brick_pile", "concrete_chunk" });
             var branches = FindPackPrefabs(new[] { "branch", "stump", "log_", "deadtree", "dead_tree", "drytree", "dry_tree", "trunk" });
 
-            foreach (var b in buildings) RubbleAround(b, terrain, noGo, extra, rng);
-            StreetDebris(world.transform, terrain, noGo, rng);
+            // Playtest: the rubble heap (mound + wooden plank + cobble stones) looked bad: remove it everywhere, build none.
+            foreach (var t in world.GetComponentsInChildren<Transform>(true))
+                if (t != null && (t.name == "Populate_Rubble" || t.name == "Populate_StreetDebris")) Object.DestroyImmediate(t.gameObject);
             Nature(world.transform, terrain, buildings, noGo, branches, rng);
 
             // The grey-box street slabs: the terrain under them is painted asphalt, so show that
@@ -131,7 +132,39 @@ namespace Subject22.World
             }
         }
 
-        /// <summary>A heap of broken masonry: mound + chunks + a plank or two + cobbles.</summary>
+        /// <summary>
+        /// Loose broken plaster and brick on a floor: a scatter of small chunks round a point, no mound, no plank,
+        /// no cobble stones. Seated on whatever is below each chunk (a floor inside a house). No colliders.
+        /// </summary>
+        public static Transform Debris(Transform parent, string name, Vector3 centre, float radius, int count, int seed)
+        {
+            var rng = new System.Random(seed);
+            var old = parent.Find(name);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var g = new GameObject(name).transform;
+            g.SetParent(parent, true);
+            g.position = centre;
+            var mat = RubbleMaterial();
+            for (int i = 0; i < count; i++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = Mathf.Sqrt((float)rng.NextDouble()) * radius;
+                var at = centre + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                float y = centre.y;
+                if (Physics.Raycast(at + Vector3.up * 0.6f, Vector3.down, out var hit, 1.5f, ~0, QueryTriggerInteraction.Ignore)) y = hit.point.y;
+                var c = new GameObject("Chunk");
+                c.transform.SetParent(g, true);
+                float s = 0.06f + (float)rng.NextDouble() * (i < 3 ? 0.3f : 0.16f);
+                c.transform.position = new Vector3(at.x, y + s * 0.2f, at.z);
+                c.transform.rotation = Quaternion.Euler((float)rng.NextDouble() * 40f - 20f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 40f - 20f);
+                c.transform.localScale = new Vector3(s * (1f + (float)rng.NextDouble()), s * 0.5f, s);
+                c.AddComponent<MeshFilter>().sharedMesh = ChunkMesh(rng.Next(3));
+                c.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            return g;
+        }
+
+        /// <summary>A heap of broken masonry: mound + chunks + a plank or two + cobbles.
+        /// Not used any more (playtest: it looked bad); kept only for reference.</summary>
         public static void Pile(Transform parent, Vector3 pos, float radius, float height, List<GameObject> extra, System.Random rng)
         {
             var pile = new GameObject("RubblePile").transform;

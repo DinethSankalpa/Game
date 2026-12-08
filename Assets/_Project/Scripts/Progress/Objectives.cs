@@ -195,6 +195,15 @@ namespace Subject22.Progress
         {
             var t = Target(s);
             if (t == null) return transform.position;
+            if (s.zone)
+            {
+                // The middle of the building's footprint (its slot isn't always at the middle of the model).
+                var rs = t.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) return t.position;
+                var b = rs[0].bounds;
+                foreach (var r in rs) b.Encapsulate(r.bounds);
+                return new Vector3(b.center.x, b.min.y, b.center.z);
+            }
             if (s.radius <= 0f) return t.position;
             float a = (s.id.GetHashCode() & 0xffff) / 65535f * Mathf.PI * 2f;
             return t.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * s.radius * 0.45f;
@@ -208,10 +217,11 @@ namespace Subject22.Progress
             var s = Current.Value;
             var t = Target(s);
             if (t == null) { WorldMap.ClearObjective(); return; }
-            if (s.radius > 0f && (_searchCentre - t.position).sqrMagnitude > s.radius * s.radius) _searchCentre = SearchCentre(s);
+            if (s.radius > 0f && !s.zone && (_searchCentre - t.position).sqrMagnitude > s.radius * s.radius) _searchCentre = SearchCentre(s);
 
             float dist = Vector3.Distance(transform.position, t.position);
-            if (!_snapped) _snapped = s.radius <= 0f || dist < SnapAlways || (dist < SnapRange && InSight(t));
+            if (s.zone) _snapped = false;   // a search zone: the marker stays on the building, never on what's inside
+            else if (!_snapped) _snapped = s.radius <= 0f || dist < SnapAlways || (dist < SnapRange && InSight(t));
             else if (s.radius > 0f && dist > SnapRange * 2f) _snapped = false;
             var flatToCentre = _searchCentre - transform.position; flatToCentre.y = 0f;
             _inside = !_snapped && flatToCentre.magnitude < s.radius;
@@ -270,7 +280,7 @@ namespace Subject22.Progress
             if (t != null && fresh >= 2.5f)
             {
                 float d = Vector3.Distance(transform.position, _snapped ? t.position : _searchCentre);
-                sub = _inside ? "Search the area" : $"{d:0} m";
+                sub = _inside ? (s.zone ? "Inside the search zone" : "Search the area") : $"{d:0} m";
                 if (s.kind == ObjectiveKind.Kill && !CreatureExists(s.flags)) sub += "   (no model for it yet: reaching the spot counts)";
             }
             Shadow(new Rect(left, 56f * k + th, tw, 18f * k), sub.ToUpperInvariant(), _tag, new Color(1f, 1f, 1f, 0.75f));

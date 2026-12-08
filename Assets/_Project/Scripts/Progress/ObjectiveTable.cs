@@ -21,6 +21,9 @@ namespace Subject22.Progress
         public string item;
         /// <summary>Reach: how close counts. Others: the search circle round the target (0 = point straight at it).</summary>
         public float radius;
+        /// <summary>A search zone round a building: the marker points at the building itself and never snaps onto what's
+        /// inside; within the radius it hides and the panel says the player is inside the search zone.</summary>
+        public bool zone;
     }
 
     /// <summary>
@@ -36,6 +39,9 @@ namespace Subject22.Progress
 
         static ObjectiveStep Flag(string id, int act, string text, string target, float search, params string[] flags) =>
             new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Flag, target = target, radius = search, flags = flags };
+
+        static ObjectiveStep Zone(string id, int act, string text, string building, float radius, params string[] flags) =>
+            new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Flag, target = building, radius = radius, flags = flags, zone = true };
 
         static ObjectiveStep Item(string id, int act, string text, string target, string item) =>
             new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Item, target = target, item = item };
@@ -62,7 +68,8 @@ namespace Subject22.Progress
             Flag("a1_cliff", 1, "Look out from the cliff edge", "Zone_CliffEdge_ActI_Reveal", 0f, "area_cliff_rim"),
             Flag("a1_town", 1, "Search the abandoned town", "Zone02_AbandonedTown", 35f, "area_town"),
             Kill("a1_dog", 1, "Kill the mutated dog", "Creature_MutatedDog", 0f, "act1_dog_defeated"),
-            Reach("a1_clock", 1, "Take the batteries from the wall clock", "Prop_WallClock_2Batteries", 2.5f),
+            // Playtest: the marker leads to the two-storey house, not to the clock; follow the ticking inside.
+            Zone("a1_clock", 1, "Find the ticking clock in the two-storey house and take its batteries", "ClockBuilding_2Storey", 9f, "act1_clock_batteries"),
             Flag("a1_radio", 1, "Go back to the bunker and try the radio", "Prop_WarRadio", 0f, "act1_radio_tested"),
             Flag("a1_sleep", 1, "Sleep in the bunker bed (hold E)", "FG_Prop_Bed_A", 0f, "act1_slept"),
 
@@ -87,6 +94,9 @@ namespace Subject22.Progress
             Flag("a4_boat", 4, "Take the boat across the lake", "Boat_ActIV", 0f, "act4_boat_boarded"),
             Flag("a4_church", 4, "Climb the mountain to the church", "Zone06_Church", 30f, "area_summit_church"),
             Flag("a4_bunker", 4, "Find the bunker by the church", "FastTravel_church_bunker", 0f, "camp_church_bunker"),
+            // Playtest: the bunker is dark until it's powered (BunkerPower).
+            Flag("a4_generator", 4, "Start the generator next to the bunker hatch", "Interact_CableConnector", 0f, "church_generator_on"),
+            Flag("a4_power", 4, "Wire up the electric box inside the bunker", "Interact_ElectricBox", 0f, "church_bunker_power"),
 
             // Act V (level 6)
             Reach("a5_lamp", 5, "Take the green lamp", "Prop_GreenLamp_Base", 2.5f),

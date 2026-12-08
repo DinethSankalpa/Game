@@ -58,6 +58,7 @@ namespace Subject22.World
             CheckLegs(r);
             CheckBowAndDeath(r);
             CheckCrafting(r);
+            CheckPlaytestFixes(r);
             CheckAmbientLife(r);
             CheckAssetPass(r);
 
@@ -147,6 +148,62 @@ namespace Subject22.World
         }
 
         /// <summary>I4: the GDD recipes on the player, and a reachable crafting toolbox at every campsite.</summary>
+        /// <summary>The 8 Dec playtest fixes: the clock beat, the teleports, the church bunker power, quick and long loot.</summary>
+        private static void CheckPlaytestFixes(Report r)
+        {
+            // The clock: picked up, then its batteries come out (no battery pickup lying on the floor).
+            var clock = GameObject.Find("Prop_WallClock_2Batteries");
+            r.Check(clock != null, "Prop_WallClock_2Batteries missing (run steps 4 and 6)");
+            if (clock != null)
+            {
+                var beat = clock.GetComponent<Subject22.Story.ClockBeat>();
+                r.Check(beat != null, "the clock has no ClockBeat (pick up, close-up, take the batteries out) - run step 8");
+                if (beat != null) r.Check(beat.Battery != null && beat.Model != null, "ClockBeat has no battery item or no clock model");
+                r.Check(clock.GetComponentInChildren<Subject22.Items.Pickup>(true) == null, "the clock is still a plain battery pickup");
+                r.Check(GameObject.Find("Clock_Rubble") != null, "no rubble round the clock");
+            }
+
+            // Teleports: each lands on ground with room to stand; the church bunker one inside the room, under its ceiling.
+            var tools = Object.FindAnyObjectByType<Subject22.Player.PlayerDevTools>();
+            if (tools != null)
+            {
+                bool bunker = false;
+                foreach (var d in tools.Destinations)
+                {
+                    var at = d.position;
+                    bool ground = Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out var g, 2.5f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+                    r.Check(ground, $"teleport '{d.label}' has no ground under it ({at:F0})");
+                    if (!d.label.Contains("church bunker")) continue;
+                    bunker = true;
+                    bool ceiling = Physics.Raycast(at + Vector3.up * 0.5f, Vector3.up, 5f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+                    r.Check(ceiling, $"teleport '{d.label}' lands with no ceiling over it: on top of the bunker, not inside ({at:F0})");
+                    r.Check(at.y < WorldLayout.ChurchBunkerHatch.y - 2f, $"teleport '{d.label}' is at y {at.y:0.0}, above the bunker room (hatch ground {WorldLayout.ChurchBunkerHatch.y:0})");
+                }
+                r.Check(bunker, "no teleport into the church bunker");
+            }
+
+            // The church bunker is dark until the generator runs and the electric box is wired.
+            var power = Object.FindAnyObjectByType<Subject22.World.BunkerPower>();
+            r.Check(power != null, "the church bunker has no BunkerPower (lights off until powered) - run step 8");
+            if (power != null) r.Check(power.ElectricBox != null, "BunkerPower has no electric box");
+            var gen = GameObject.Find("Interact_CableConnector");
+            r.Check(gen != null && gen.GetComponent<Subject22.Interaction.Interactable>() != null, "the church bunker generator can't be started");
+
+            // Quick loot for ordinary things, a long press for what the story needs.
+            int crates = 0, slowCrates = 0;
+            foreach (var p in Object.FindObjectsByType<Subject22.Items.Pickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (p.name.StartsWith("OrganizerLootBox") || (p.transform.parent != null && p.transform.parent.name.StartsWith("OrganizerLootBox")))
+                { crates++; if (p.HoldDuration > 0f) slowCrates++; }
+                if (p.name == "Loot_Bag_5Scrap_15Wires" || p.name == "Pickup_Crowbar_T1")
+                    r.Check(p.HoldDuration >= 1f, $"{p.name} is story loot: it should be a long press of E");
+            }
+            r.Check(slowCrates == 0, $"{slowCrates} of {crates} loot crates still need E held (ordinary loot is a tap)");
+            bool squeeze = false;
+            foreach (var c in Subject22.UI.TutorialCards.Cards) if (c.id == "squeeze") squeeze = true;
+            r.Check(squeeze, "no tutorial card for going prone through the cave's tight gap");
+        }
+
         private static void CheckCrafting(Report r)
         {
             var crafting = Object.FindAnyObjectByType<Subject22.Items.Crafting>(FindObjectsInactive.Include);
@@ -955,21 +1012,13 @@ namespace Subject22.World
             foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && l.isActiveAndEnabled) dirLights++;
             r.Check(dirLights <= 1, $"{dirLights} directional lights in the scene - an imported model brought its own sun");
 
-            // Abandoned look: rubble piles sit on the ground and nothing in the world renders pink.
+            // Abandoned look: no rubble heaps (mound + plank + cobbles: removed after the playtest) and nothing renders pink.
             var world = GameObject.Find("World_Root");
             if (world == null) return;
-            int piles = 0, floating = 0;
+            int piles = 0;
             foreach (var t in world.GetComponentsInChildren<Transform>())
-            {
-                if (t.name != "RubblePile") continue;
-                piles++;
-                if (!Physics.Raycast(t.position + Vector3.up * 0.3f, Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore)) floating++;
-            }
-            if (PrefabDressing.PackPresent)
-            {
-                r.Check(piles >= 25, $"only {piles} rubble piles (run step 6)");
-                r.Check(floating == 0, $"{floating} rubble piles have no ground under them");
-            }
+                if (t.name == "RubblePile") piles++;
+            r.Check(piles == 0, $"{piles} old rubble heaps (plank and stones) left in the world (run step 6 to remove them)");
             var pink = new HashSet<string>();
             foreach (var rend in world.GetComponentsInChildren<Renderer>(true))
                 foreach (var m in rend.sharedMaterials)
