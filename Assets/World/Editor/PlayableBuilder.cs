@@ -37,6 +37,11 @@ namespace Subject22.World
         public static void Build()
         {
             var report = new List<string>();
+            // The camp toolboxes are rebuilt near the end (they follow the fast travel spots). Remove the old ones
+            // first: things placed before then (the beacon, the fast travel spots) landed on top of them, then hung
+            // in the air once they were rebuilt somewhere else.
+            var oldCrafting = Find(CraftingRoot);
+            if (oldCrafting != null) Object.DestroyImmediate(oldCrafting.gameObject);
             var player = BuildPlayer(report);
             AddWater(report);
             AddLadderAndHatch(report, "Zone01_StartingBunker", "Bunker_Ladder", "Bunker_LadderShaft");
