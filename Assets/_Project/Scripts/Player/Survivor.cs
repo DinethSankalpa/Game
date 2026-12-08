@@ -17,10 +17,18 @@ namespace Subject22.Player
         public bool Recovering { get; private set; }
         public Transform Respawn { get; set; }
         public event System.Action Recovered;
+        /// <summary>Health lost (after it's taken off). F5 hit reactions listen.</summary>
+        public event System.Action<float> Damaged;
+        /// <summary>Health reached 0. With <see cref="HoldOnDeath"/> the player stays down until <see cref="Revive"/>.</summary>
+        public event System.Action Died;
+        /// <summary>Set by the death screen (F5): dying waits for it to call <see cref="Revive"/>.</summary>
+        public bool HoldOnDeath { get; set; }
+        public bool Dead { get; private set; }
         Inventory bag;
         FirstPersonController motor;
         PlayerStamina stamina;
         float hitUntil;
+        bool reviving;
 
         void Awake()
         {
@@ -42,16 +50,29 @@ namespace Subject22.Player
             if(loss<=0 || Recovering || !motor.InputEnabled)return;
             Health=Mathf.Max(0,Health-loss);
             hitUntil=Time.time+.3f;
+            Damaged?.Invoke(loss);
             if(Health>0)return;
             Recovering=true;
+            Dead=true;
             motor.InputEnabled=false;
+            Died?.Invoke();
+            if(!HoldOnDeath)Revive();
+        }
+        /// <summary>Wakes the player at <see cref="Respawn"/> (the last camp found, else the bunk) with full health.</summary>
+        public void Revive(string message="You woke up in the shelter. Your supplies are safe.")
+        {
+            if(!Dead||reviving)return;
+            reviving=true;
             ScreenUI.FadeThrough(Color.black,.35f,()=>{
                 if(Respawn)motor.Teleport(Respawn.position,Respawn.eulerAngles.y);
                 SetLevel(Level);
+                stamina.SetMax(Max,true);
                 motor.InputEnabled=true;
                 Recovering=false;
+                Dead=false;
+                reviving=false;
                 Recovered?.Invoke();
-                ScreenUI.Hint("You woke up in the shelter. Your supplies are safe.");
+                ScreenUI.Hint(message);
             },.5f,.65f);
         }
         void Update()

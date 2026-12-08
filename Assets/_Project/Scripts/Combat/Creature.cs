@@ -23,7 +23,7 @@ namespace Subject22.Combat
     /// Dormant until its act (act gates off with O wakes every creature). Dead, it can be searched (hold E) for loot.
     /// Added to the Creature_* models by Subject 22 > Build Steps > 8, which holds the stats table.
     /// </summary>
-    public class Creature : MonoBehaviour, IDamageable, IInteractable
+    public class Creature : MonoBehaviour, IDamageable, IInteractable, IHasHead
     {
         [Serializable]
         public struct Loot
@@ -93,6 +93,8 @@ namespace Subject22.Combat
         float _lungeDone;
         readonly Dictionary<int, float> _readyAt = new Dictionary<int, float>();
         float _flashUntil;
+        float _flinchAt = -10f, _flinchSize;
+        Vector3 _flinchDir;
         float _auraDamage, _auraTick;
         float _unreachableFor;
         bool _looted;
@@ -472,6 +474,10 @@ namespace Subject22.Combat
             _flashUntil = Time.time + 0.12f;
             _shownUntil = Time.time + 8f;
             if (_health <= 0f) { Die(); return; }
+            // F5 hit reaction: a jolt away from the blow, smaller for the bosses.
+            _flinchAt = Time.time;
+            _flinchDir = Flat(hit.direction).normalized;
+            _flinchSize = (hit.heavy || hit.headshot ? 1f : 0.6f) * (boss ? 0.45f : 1f);
             if (Time.time >= _hurtCallAt) { _hurtCallAt = Time.time + 0.6f; Call(AnimalCall.Hurt, 0.9f); }
 
             if (_state == State.Idle || _state == State.Dormant || _state == State.Return || _state == State.Notice)
@@ -483,6 +489,14 @@ namespace Subject22.Combat
             }
             // Heavy hits stagger (the bosses shrug off all but a heavy hit in their recovery).
             if (hit.heavy && (!boss || _state == State.Recover)) Stagger(boss ? 0.9f : 0.8f);
+        }
+
+        /// <summary>The front of the body, upper half (F4 headshots).</summary>
+        public bool IsHead(Vector3 point)
+        {
+            var d = point - _pos;
+            float ahead = Vector3.Dot(d, Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward);
+            return ahead > _halfLength * 0.5f && d.y > _height * 0.4f;
         }
 
         void Die()
@@ -685,7 +699,17 @@ namespace Subject22.Combat
                     bob = -_halfWidth * 0.5f * Mathf.Clamp01(_deathT / 0.7f);
                     break;
             }
-            transform.position = _pos + Vector3.up * (_footOffset + bob);
+            // F5: the hit jolt, on top of the state's pose (it doesn't move the creature's real position).
+            float jolt = _state == State.Dead ? 0f : 1f - Mathf.Clamp01((Time.time - _flinchAt) / 0.28f);
+            Vector3 push = Vector3.zero;
+            if (jolt > 0f)
+            {
+                jolt *= jolt * _flinchSize;
+                pitch -= 9f * jolt;
+                push = _flinchDir * (0.18f * jolt);
+                if (Vector3.Dot(_flinchDir, Quaternion.Euler(0f, _yaw, 0f) * Vector3.right) > 0f) roll -= 6f * jolt; else roll += 6f * jolt;
+            }
+            transform.position = _pos + push + Vector3.up * (_footOffset + bob);
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f) * Quaternion.Euler(pitch, 0f, roll) * modelRotation;
         }
 

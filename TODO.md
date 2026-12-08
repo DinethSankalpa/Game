@@ -76,8 +76,8 @@ Rules for all tasks:
 | F1 | **P0** | **Player melee:** knife and sword swings (light/heavy), hit detection, damage, stamina cost. Uses the inventory weapons. | Hits register on animals with feedback (sound, flash). | New `PlayerCombat.cs` | 5 h | Maneesha ✅ (stand-in blade until P6) |
 | F2 | **P0** | **Parry and dodge:** a parry (block on hit timing) and a dodge (roll/step with brief invulnerability). | A timed parry blocks and staggers; a dodge avoids the hit. | `PlayerCombat` | 4 h | Maneesha ✅ |
 | F3 | **P0** | **Attack telegraphs:** each enemy attack shows a highlight just before it lands. **Yellow = parryable** (parry or dodge). **Red = dodge only** (a parry fails and you take damage). For example: **the bear's paw strike is yellow**, while **a bull rush/charge or a bite (mouth attack) is red**. | Every animal attack is tagged parryable or dodge-only, and the glow/outline shows the right colour about 0.4 s before the hit. | Enemy attack data + an outline/emissive shader | 4 h | Maneesha ✅ (a body tint and light through the whole wind-up, 0.5-1 s, plus a PARRY / DODGE cue on the HUD) |
-| F4 | P1 | **Bow:** draw, aim, shoot and collect arrows (the bow and arrows already exist as items). | Arrows fly, hit and do damage; the count goes down. | `PlayerCombat` | 3 h | |
-| F5 | P1 | Hit reactions, a player death screen, and respawn at the last checkpoint. | Dying respawns at the checkpoint (S6). | Survivor, UI | 2 h | |
+| F4 | P1 | **Bow:** draw, aim, shoot and collect arrows (the bow and arrows already exist as items). | Arrows fly, hit and do damage; the count goes down. | `PlayerCombat` | 3 h | Maneesha ✅ (`Combat/PlayerBow` + `Arrow`: hold RMB to draw, LMB to shoot; 100 body / 200 head at full draw; arrows stick and are picked up again; an arrow knocks an eagle out of the sky) |
+| F5 | P1 | Hit reactions, a player death screen, and respawn at the last checkpoint. | Dying respawns at the checkpoint (S6). | Survivor, UI | 2 h | Maneesha ✅ (`PlayerHitReaction`: view kick, hit-direction mark, heartbeat below 30%; `UI/DeathScreen`: you wake at the last camp found, kept inventory; animals flinch when hit) |
 
 ## 6. Animals (creature mechanics)
 
@@ -89,7 +89,7 @@ Rules for all tasks:
 | A4 | **P0** | **Eagle:** the model (still missing), flying, dive-swoop attacks (red: dodge, or hit with the bow), health. It attacks on the waterfall descent platform (W1), the bridge (Act VI) and the housing area (Act VII). | The eagle fight on the descent platform can be won. | Creatures, ASSETS_NEEDED | 5 h | Maneesha ✅ (`Combat/Eagle.cs`: three eagles; the parry-strike is a yellow flash at the end of the red dive; bow hits wait for F4) |
 | A5 | P1 | **Crocodile Act IV ambush:** it lurks with only its eyes above the water (fixes B14: it sits 1.3 m too high), circles and hits the boat. | The boat break plays with the croc attack. | `PopulateBuilder.Crocodile`, AI | 2 h | Maneesha ✅ |
 | A6 | P1 | **Animal sizes** (B19): wolves ×1.3, alpha ×1.5, dogs ×1.25, bear 2.6 m, crocodile 6 m. | The verifier size checks are updated. | `PopulateBuilder` | 0.5 h | Maneesha ✅ |
-| A7 | P2 | Rats for the Act I scare, birds and fish (Simple Boids). | — | | 2 h | |
+| A7 | P2 | Rats for the Act I scare, birds and fish (Simple Boids). | — | | 2 h | Maneesha ✅ (stand-ins built in code, no pack: `BirdFlock` ×6, `FishSchool` in the lakes, `RatScare` on the clock building floor) |
 
 ## 7. Waterfall descent, eagle and grappling hook (Act VI)
 
@@ -129,7 +129,7 @@ Rules for all tasks:
 | ID | Pri | Task | Est. |
 |---|---|---|---|
 | AU1 | P1 | Footsteps (ground, wood, metal), jump/land, climbing, swimming, UI clicks, pickups. | 3 h |
-| AU2 | P1 | Creature sounds (growl, bite, roar, eagle screech), combat hits, parry clang. | 2 h |
+| AU2 | P1 | Creature sounds (growl, bite, roar, eagle screech), combat hits, parry clang. **Maneesha ✅ (generated in code: `AnimalVoices`, and `CombatSounds` with heavy hits, the bow, arrows, hurt, heartbeat and collapse; recorded sounds can replace them later).** | 2 h |
 | AU3 | P2 | Ambience zones (wind, birds, water, cave drips, waterfall) and music (*Post Apocalypse Music Pack*, owned). | 2 h |
 
 ## 11. Ship it

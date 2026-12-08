@@ -79,6 +79,9 @@ namespace Subject22.Combat
         /// <summary>True inside the parry window.</summary>
         public bool Parrying => _action == Action.Parry && _actionT <= parryWindow;
         public Weapon? CurrentWeapon => _current;
+        /// <summary>True during a swing, a parry or a dodge (the bow waits).</summary>
+        public bool Busy => _action != Action.None;
+        bool BowUp => PlayerBow.Instance != null && PlayerBow.Instance.Aiming;
         public IReadOnlyList<Weapon> Weapons => weapons;
 
         public void Configure(List<Weapon> list) => weapons = list;
@@ -116,6 +119,7 @@ namespace Subject22.Combat
             {
                 bool shift = kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed;
                 if (kb[Key.LeftCtrl].wasPressedThisFrame && Time.time >= _nextDodge) StartDodge(kb);
+                else if (BowUp) { }   // LMB looses an arrow while the bow is up (PlayerBow)
                 else if (kb[Key.Q].wasPressedThisFrame && _current.HasValue) Start(Action.Parry, parryStamina);
                 else if (mouse.leftButton.wasPressedThisFrame && _current.HasValue)
                     Start(shift ? Action.Heavy : Action.Light, shift ? heavyStamina : lightStamina);
@@ -146,6 +150,7 @@ namespace Subject22.Combat
             var dir = transform.TransformDirection(input.normalized);
             dir.y = 0f;
             if (_stamina != null && !_stamina.TrySpend(dodgeStamina)) { ScreenUI.Hint("Too tired to dodge.", 1.2f); return; }
+            if (PlayerBow.Instance != null) PlayerBow.Instance.StopAim();
             _action = Action.Dodge;
             _actionT = 0f;
             _dodgeDir = dir.normalized;
@@ -221,7 +226,7 @@ namespace Subject22.Combat
                     direction = cam.forward,
                 });
                 _hitMarkUntil = Time.time + 0.18f;
-                Play(CombatSounds.Hit, heavy ? 0.8f : 1f, 0.9f);
+                Play(heavy ? CombatSounds.HeavyHit : CombatSounds.Hit, 1f, 0.9f);
                 break;
             }
         }
@@ -259,6 +264,9 @@ namespace Subject22.Combat
                 if (!_taughtRed) { _taughtRed = true; ScreenUI.Hint("Red attacks can't be parried. Dodge them (Left Ctrl).", 4f); }
             }
             if (_survivor != null) _survivor.Damage(damage);
+            // F5: the blow knocks the view and lowers the bow.
+            PlayerHitReaction.Instance?.Struck(from, damage);
+            if (PlayerBow.Instance != null) PlayerBow.Instance.StopAim();
             return AttackOutcome.Hit;
         }
 
@@ -306,7 +314,7 @@ namespace Subject22.Combat
             Part(_blade, "Blade", new Vector3(0f, 0f, 0.14f + len * 0.5f), new Vector3(0.045f, 0.008f, len), steel);
         }
 
-        static Material MakeMat(Color c, float metal, float smooth)
+        internal static Material MakeMat(Color c, float metal, float smooth)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var m = new Material(shader) { color = c };
@@ -315,7 +323,7 @@ namespace Subject22.Combat
             return m;
         }
 
-        static void Part(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
+        internal static Transform Part(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -327,11 +335,16 @@ namespace Subject22.Combat
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
+            return go.transform;
         }
 
         void AnimateView()
         {
             if (_view == null) return;
+            // The blade is put away while the bow is up.
+            bool show = !BowUp && (PlayerBow.Instance == null || PlayerBow.Instance.Draw <= 0f);
+            if (_view.gameObject.activeSelf != show) _view.gameObject.SetActive(show);
+            if (!show) return;
             // Rest: held low on the right, tip forward and up a little.
             var rest = Quaternion.Euler(-12f, -8f, -10f);
             Quaternion rot = rest;
@@ -385,7 +398,7 @@ namespace Subject22.Combat
         {
             if (WorldMap.IsOpen) return;
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
-            if (_current.HasValue && Cursor.lockState == CursorLockMode.Locked)
+            if (_current.HasValue && Cursor.lockState == CursorLockMode.Locked && !BowUp)
             {
                 Box(new Rect(cx - 2f, cy - 2f, 4f, 4f), new Color(1f, 1f, 1f, 0.55f));
                 if (Time.time < _hitMarkUntil)

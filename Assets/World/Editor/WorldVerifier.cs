@@ -56,6 +56,8 @@ namespace Subject22.World
             CheckProgress(r);
             CheckEagles(r);
             CheckLegs(r);
+            CheckBowAndDeath(r);
+            CheckAmbientLife(r);
             CheckAssetPass(r);
 
             var sb = new StringBuilder();
@@ -140,6 +142,60 @@ namespace Subject22.World
                 r.Check(c.GetComponent<Subject22.Combat.LegMotion>() != null, $"{c.name} has no LegMotion (run step 8)");
                 string how = Subject22.Combat.LegMotion.Describe(c.gameObject, c.ModelRotation);
                 r.Check(how == "bones" || how == "mesh", $"{c.name}: its legs can't move ({how})");
+            }
+        }
+
+        /// <summary>F4, F5: the bow with GDD damage and its arrows, the hit reactions and the death screen.</summary>
+        private static void CheckBowAndDeath(Report r)
+        {
+            var player = Object.FindAnyObjectByType<Subject22.Combat.PlayerCombat>(FindObjectsInactive.Include);
+            if (player == null) return;   // CheckCombat already failed
+            var bow = player.GetComponent<Subject22.Combat.PlayerBow>();
+            r.Check(bow != null, "the player has no PlayerBow (run step 8)");
+            if (bow != null)
+            {
+                r.Check(bow.ArrowItem != null, "the bow has no Arrow item (Assets/_Project/Data/Items/Arrow.asset missing?)");
+                foreach (var (item, damage, head) in Subject22.World.PlayableBuilder.BowTable)
+                {
+                    bool found = false;
+                    foreach (var b in bow.Bows)
+                        if (b.item != null && b.item.name == item)
+                        {
+                            found = true;
+                            r.Check(Mathf.Approximately(b.damage, damage) && Mathf.Approximately(b.damage * b.headMultiplier, damage * head),
+                                    $"{item}: {b.damage} body / {b.damage * b.headMultiplier} head, the GDD says {damage} / {damage * head}");
+                        }
+                    r.Check(found, $"the player can't shoot the {item} (item asset missing?)");
+                }
+                r.Check(GameObject.Find("MakeshiftBow_Model") == null || bow.Bows.Count > 0, "the bow lies in the world but can't be used");
+            }
+            r.Check(player.GetComponent<Subject22.Combat.PlayerHitReaction>() != null, "the player has no PlayerHitReaction (run step 8)");
+            r.Check(player.GetComponent<Subject22.UI.DeathScreen>() != null, "the player has no DeathScreen (run step 8)");
+        }
+
+        /// <summary>A7: bird flocks, fish schools in water at least a metre deep, and the Act I rat scare.</summary>
+        private static void CheckAmbientLife(Report r)
+        {
+            var root = GameObject.Find(Subject22.World.PlayableBuilder.AmbientRoot);
+            r.Check(root != null, $"{Subject22.World.PlayableBuilder.AmbientRoot} is missing (run step 8)");
+            if (root == null) return;
+            var flocks = root.GetComponentsInChildren<Subject22.World.BirdFlock>(true);
+            r.Check(flocks.Length == Subject22.World.PlayableBuilder.FlockTable.Length,
+                    $"{flocks.Length} bird flocks, {Subject22.World.PlayableBuilder.FlockTable.Length} expected");
+            var fish = root.GetComponentsInChildren<Subject22.World.FishSchool>(true);
+            r.Check(fish.Length >= 2, $"only {fish.Length} fish schools: the lake spots are too shallow (see lakeSpots in PlayableBuilder.AddAmbientLife)");
+            foreach (var f in fish)
+            {
+                var p = f.transform.position;
+                bool deep = !Physics.Raycast(p + Vector3.down * 0.05f, Vector3.down, out var hit, 1f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(deep, $"{f.name} at {p:F0} is in water under a metre deep (hit {(hit.collider ? hit.collider.name : "")})");
+            }
+            var rats = root.GetComponentInChildren<Subject22.World.RatScare>(true);
+            r.Check(rats != null, "no Act I rat scare (Trigger_Rats_GroundFloor missing? run step 6, then 8)");
+            if (rats != null)
+            {
+                bool floor = Physics.Raycast(rats.transform.position + Vector3.up * 0.3f, Vector3.down, 1f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(floor, $"the rat scare at {rats.transform.position:F1} isn't on a floor");
             }
         }
 

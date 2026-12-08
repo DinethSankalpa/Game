@@ -20,7 +20,7 @@ namespace Subject22.Combat
     /// creature tilts it forward to fly, and flaps by bending the wing vertices round each shoulder every frame.
     /// Built by Subject 22 > Build Steps > 8 (PlayableBuilder.AddEagles) on the Spawn_*Eagle* markers.
     /// </summary>
-    public class Eagle : MonoBehaviour, IDamageable
+    public class Eagle : MonoBehaviour, IDamageable, IHasHead
     {
         [SerializeField] string displayName = "Mutated eagle";
         [SerializeField] float maxHealth = 100f;
@@ -317,6 +317,7 @@ namespace Subject22.Combat
                 _vel.y = Mathf.Max(_vel.y - 14f * dt, -9f);
                 _pos += _vel * dt;
                 if (_pos.y < g + 0.35f) { _pos.y = g + 0.35f; _vel = Vector3.zero; }
+                else _stateT = Mathf.Min(_stateT, 0.3f);   // the time on the ground counts from landing
             }
             else _vel = Vector3.zero;
             if (_stateT > 2.2f) Go(State.Climb);
@@ -428,8 +429,16 @@ namespace Subject22.Combat
         {
             if (!Alive) return;
             Damage(hit.damage, false);
-            // A blade that reaches it in the air (on the way down or out of a dive) knocks it down.
-            if (Alive && (_state == State.Dive || _state == State.Climb || _state == State.Windup)) KnockDown();
+            // A blade that reaches it in the air (on the way down or out of a dive) knocks it down, and so does an
+            // arrow anywhere in the sky (F4): it tumbles to the ground, in reach of a blade.
+            if (Alive && (hit.ranged || _state == State.Dive || _state == State.Climb || _state == State.Windup)) KnockDown();
+        }
+
+        /// <summary>The front fifth of the body, along its heading (F4 headshots).</summary>
+        public bool IsHead(Vector3 point)
+        {
+            var fwd = _vel.sqrMagnitude > 0.01f ? _vel.normalized : transform.forward;
+            return Vector3.Dot(point - _pos, fwd) > 0.22f;
         }
 
         void Damage(float amount, bool parry)

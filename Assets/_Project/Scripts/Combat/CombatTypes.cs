@@ -50,6 +50,16 @@ namespace Subject22.Combat
         public bool heavy;
         public Vector3 point;
         public Vector3 direction;
+        /// <summary>An arrow, not a blade.</summary>
+        public bool ranged;
+        /// <summary>An arrow that hit the head (the damage already includes the headshot bonus).</summary>
+        public bool headshot;
+    }
+
+    /// <summary>Something whose head an arrow can hit for extra damage (GDD: bow 100 body, 200 headshot).</summary>
+    public interface IHasHead
+    {
+        bool IsHead(Vector3 point);
     }
 
     /// <summary>Anything the player's weapon can hurt.</summary>
