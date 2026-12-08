@@ -72,7 +72,7 @@ Menu **Subject 22 > Build Steps** runs the steps one at a time. On a slow PC, ru
 | 5 | The 4 organizer must-use props: bridge, crates, cable, radio | `MustUsePropsPlacer.cs` |
 | 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow; island 2's trees, fences, grass and flowers (copied from island 1's painting) | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs`, `Island2Vegetation.cs` |
 | 7 | Sky only: rebuilds the clouds, skybox and peaks | `SkyBuilder.cs` |
-| 8 | Makes it playable: the Player in the starting bunker, ladders, opening hatches, swimmable water, pickups, searchable crates, the radio and story interactions, grappling-hook ropes, act gates (`ActGates`, one-way: they keep the player out but never trap anyone already past them), the lighthouse gate (crowbar) and barricade, teleports. Step 6 runs it too. | `PlayableBuilder.cs` |
+| 8 | Makes it playable: the Player in the starting bunker, ladders, opening hatches, swimmable water, pickups, searchable crates, the radio and story interactions, grappling-hook ropes, act gates (`ActGates`, one-way: they keep the player out but never trap anyone already past them), the lighthouse gate (crowbar) and barricade, the Act VII items and the lighthouse beacon (`Act7Builder`), teleports. Step 6 runs it too. | `PlayableBuilder.cs` |
 
 **Subject 22 > Build Main Island World (all steps)** runs everything, which takes about 25 s.
 
@@ -123,6 +123,7 @@ Pitfalls learned the hard way:
 
 ### Islands 2 and 3
 - **Island 2:** the user's raised "lifted earth" cone, a lighthouse with fence and gate, the port and port office, and the alpha wolf pack. Trees, bushes, wooden fences, grass and flowers copied from island 1's hand painting (step 6, `Island2Vegetation`); repaint island 1, then re-run step 6 to follow it. To paint island 2 by hand, use **Subject 22 > Island 2 > Clear Trees, Fences, Grass And Flowers** first; step 6 then leaves it alone. Painting either island is saved to disk automatically a few seconds after each stroke (`TerrainPaintKeeper`); painting island 2 marks it hand-painted by itself. Steps 1 and 3 keep the hand painting when they rebuild a terrain.
+- **Act VII on the lighthouse gallery** (`Story/LighthouseBeacon`, step 8): look at the lamp stand by the rail and hold E to smash the cracked glass, fit the spare lens, light the signal fire (20 wood + the gasoline can; each lighting uses half the can), then signal with the cardboard (S-O-S). The gasoline is in the steel box at the port (needs the Tier 2 crowbar, level 7), the cardboard is on the gallery, the spare lens beside the glass case in the big forgotten house on island 1.
 - **Bridge:** the organizer's bridge model, two segments with a floating rock support. Island 2 was moved closer so the bridge stays at its native scale.
 - **Island 3:** a far backdrop with a ruined city and a blinking beacon (`BeaconBlink`).
 
@@ -147,7 +148,7 @@ Their legs move in code (`Combat/LegMotion`, A3): a walk when slow, a trot when 
 
 ### XP, levels and objectives
 - **XP** (`Progress/Experience.cs`, amounts in its tables): objective 40, act complete 150, area found 50, campsite 75, kill = half the animal's health, items 5 (materials, food) up to 75 (trinkets). The XP bar is under the stamina bar; gains pop up on the right.
-- **Levels 1-7** follow the GDD 3.3 curve (100 to 250 max health and stamina, `Survivor.MaxFor`). XP can level you early, and the GDD's story moments always bring at least their level: the dog (2), end of Act I (3), end of Act II (4), the bear (5), the church bunker (6), the bridge eagle (7). A level-up refills health and stamina.
+- **Levels 1-7** follow the GDD 3.3 curve (100 to 250 max health and stamina, `Survivor.MaxFor`). XP can level you early, and the GDD's story moments always bring at least their level: the dog (2), end of Act I (3), end of Act II (4), the bear (5), the church bunker (6), the bridge eagle (7). A level-up refills health and stamina. Level 7 upgrades the crowbar to Tier 2 (`crowbar_tier2`: organizer crates and the port steel box).
 - **Objectives** (`Progress/ObjectiveTable.cs`, a first version until the story script S1): the current act and objective at the top right, and a gold marker. An objective with a search area points at the middle of a circle (also on the map) and snaps onto the target once you see it within 15 m. The last objective of an act sets `act{N}_complete`. The bridge eagle has no model yet, so reaching its spot completes that one.
 
 ### Props and pickups

@@ -859,6 +859,55 @@ namespace Subject22.World
             r.Check(open == 0, $"lighthouse gate: {open}/9 spots across the gate have no leaf (the ring has a gap)");
         }
 
+        /// <summary>Act VII: the steel box, the cardboard, the spare lens and the lighthouse beacon (Act7Builder, step 8).</summary>
+        private static void CheckAct7(Report r)
+        {
+            var box = GameObject.Find("SteelBox_Gasoline_CrowbarT2");
+            var lid = box != null ? box.transform.parent.Find("SteelBox_Lid") : null;
+            var lidPickup = lid != null ? lid.GetComponent<Subject22.Items.Pickup>() : null;
+            r.Check(lidPickup != null && lidPickup.Items.Count == 1 && lidPickup.Items[0].item != null && lidPickup.Items[0].item.name == "GasolineCan",
+                "Act VII: the port steel box doesn't give the gasoline can (run step 8)");
+            if (lidPickup != null)
+                r.Check(new SerializedObject(lidPickup).FindProperty("requiresFlag").stringValue == Act7Builder.Tier2Flag,
+                    "Act VII: the steel box isn't locked to the Tier 2 crowbar");
+
+            foreach (var (marker, item) in new[] { ("Pickup_Cardboard", "Cardboard"), ("Pickup_SpareLens", "SpareLens") })
+            {
+                var go = GameObject.Find(marker);
+                var p = go != null ? go.GetComponent<Subject22.Items.Pickup>() : null;
+                r.Check(p != null && p.Items.Count == 1 && p.Items[0].item != null && p.Items[0].item.name == item,
+                    $"Act VII: {marker} missing or doesn't give the {item} (run step 8)");
+                if (go != null) r.Check(FloorUnder(go.transform, go.transform.position), $"Act VII: {marker} has no floor under it");
+            }
+            r.Check(GameObject.Find("Interact_DisassembleGlass") == null, "Act VII: the old 'take apart the glass box' point is still there (run step 8)");
+
+            var point = GameObject.Find("SignalFire_GlassLens_Point");
+            var beacon = point != null ? point.GetComponent<Subject22.Story.LighthouseBeacon>() : null;
+            r.Check(beacon != null, "Act VII: no lighthouse beacon on SignalFire_GlassLens_Point (run step 8)");
+            if (beacon == null) return;
+            r.Check(beacon.SpareLens != null && beacon.Wood != null && beacon.Gasoline != null && beacon.Cardboard != null,
+                "Act VII: the beacon is missing an item (spare lens, wood, gasoline or cardboard)");
+            r.Check(beacon.CrackedGlass != null && beacon.CrackedGlass.activeSelf, "Act VII: the beacon's cracked lamp glass is missing or hidden");
+            r.Check(beacon.Lens != null && !beacon.Lens.activeSelf, "Act VII: the beacon's lens is missing or already fitted");
+            r.Check(beacon.Fire != null && !beacon.Fire.activeSelf, "Act VII: the beacon's fire is missing or already lit");
+            r.Check(beacon.Beam != null && beacon.Shutter != null, "Act VII: the beacon's beam or cardboard shutter is missing");
+            // Every piece stands on the gallery floor, not over the edge.
+            foreach (var n in new[] { "Beacon_Stand", "Beacon_FireDrum" })
+            {
+                var t = point.transform.Find(n);
+                r.Check(t != null && FloorUnder(point.transform, t.position), $"Act VII: {n} isn't standing on the gallery floor");
+            }
+        }
+
+        /// <summary>Something solid within 1.5 m below the point that isn't part of `self`.</summary>
+        private static bool FloorUnder(Transform self, Vector3 p)
+        {
+            Physics.SyncTransforms();
+            foreach (var h in Physics.RaycastAll(p + Vector3.up * 0.3f, Vector3.down, 1.8f, ~0, QueryTriggerInteraction.Ignore))
+                if (!h.collider.transform.IsChildOf(self)) return true;
+            return false;
+        }
+
         private static void CheckIsland2AndBridge(Report r)
         {
             var t2 = GameObject.Find("Terrain_Island02");
@@ -903,6 +952,7 @@ namespace Subject22.World
             }
 
             CheckLighthouseGate(r);
+            CheckAct7(r);
 
             var br = GameObject.Find("Bridge_OrganizerAsset_PLACEHOLDER");
             r.Check(br != null, "bridge missing (run step 3)");

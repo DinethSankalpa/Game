@@ -43,8 +43,9 @@ namespace Subject22.Progress
         static ObjectiveStep Zone(string id, int act, string text, string building, float radius, params string[] flags) =>
             new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Flag, target = building, radius = radius, flags = flags, zone = true };
 
-        static ObjectiveStep Item(string id, int act, string text, string target, string item) =>
-            new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Item, target = target, item = item };
+        /// <param name="usedFlags">Any of these set also counts: the item was already used up (the lens fitted).</param>
+        static ObjectiveStep Item(string id, int act, string text, string target, string item, params string[] usedFlags) =>
+            new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Item, target = target, item = item, flags = usedFlags };
 
         static ObjectiveStep Kill(string id, int act, string text, string target, float search, params string[] flags) =>
             new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Kill, target = target, radius = search, flags = flags };
@@ -114,11 +115,17 @@ namespace Subject22.Progress
             Flag("a7_island", 7, "Cross the bridge to the lighthouse isle", "ActGate_Bridge_Island2", 0f, "area_island2"),
             Kill("a7_pack", 7, "Kill the alpha wolf and its pack at the port", "Creature_AlphaWolf", 0f,
                  "act7_alpha_wolf_defeated", "act7_pack_wolf_a_defeated", "act7_pack_wolf_b_defeated", "act7_pack_wolf_c_defeated"),
-            Kill("a7_houses", 7, "Clear the eagle and the dogs from the forgotten houses", "Zone07_UnexploredHousing", 30f,
-                 "act7_housing_dog_a_defeated", "act7_housing_dog_b_defeated", "act7_housing_eagle_defeated"),
+            Item("a7_gasoline", 7, "Pry open the steel box at the port for the gasoline", "SteelBox_Gasoline_CrowbarT2", "GasolineCan", "act7_beacon_lit"),
             Flag("a7_gate", 7, "Pry open the lighthouse gate", "Gate_Locked_CrowbarT1", 0f, "act7_lighthouse_gate_open"),
             Item("a7_binoculars", 7, "Climb to the lighthouse gallery and take the binoculars", "Pickup_Binoculars", "Binoculars"),
-            Reach("a7_beacon", 7, "Light the lighthouse beacon", "FastTravel_lighthouse", 4f),
+            Item("a7_cardboard", 7, "Take the cardboard for a signal shutter", "Pickup_Cardboard", "Cardboard", "act7_signalled"),
+            Flag("a7_smash", 7, "Smash the cracked old lamp", "SignalFire_GlassLens_Point", 0f, "act7_lamp_smashed"),
+            Kill("a7_houses", 7, "Clear the eagle and the dogs from the forgotten houses", "Zone07_UnexploredHousing", 30f,
+                 "act7_housing_dog_a_defeated", "act7_housing_dog_b_defeated", "act7_housing_eagle_defeated"),
+            Item("a7_lens", 7, "Find the spare beacon lens in the forgotten houses", "Pickup_SpareLens", "SpareLens", "act7_lens_fitted"),
+            Flag("a7_fit", 7, "Fit the spare lens in the lighthouse lamp", "SignalFire_GlassLens_Point", 0f, "act7_lens_fitted"),
+            Flag("a7_fire", 7, "Light the signal fire (20 wood and the gasoline)", "SignalFire_GlassLens_Point", 0f, "act7_beacon_lit"),
+            Flag("a7_signal", 7, "Signal with the cardboard shutter", "SignalFire_GlassLens_Point", 0f, "act7_signalled"),
         };
     }
 }

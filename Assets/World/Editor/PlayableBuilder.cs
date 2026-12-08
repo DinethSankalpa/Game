@@ -51,6 +51,7 @@ namespace Subject22.World
             AddGrappleRopes(report);
             AddActGates(report);
             AddLighthouseGate(report);
+            Act7Builder.Build(report);
             AddBoat(report);
             AddCaveFlood(report);
             FixParticleVelocityModes(report);
@@ -919,7 +920,7 @@ namespace Subject22.World
             l.type = LightType.Point; l.color = new Color(1f, 0.8f, 0.45f); l.range = 2.2f; l.intensity = 0.7f; l.shadows = LightShadows.None;
         }
 
-        static void MakePickup(GameObject go, (string item, int n)[] items, string prompt, float hold, string lockFlag = null, string lockedPrompt = null)
+        internal static void MakePickup(GameObject go, (string item, int n)[] items, string prompt, float hold, string lockFlag = null, string lockedPrompt = null)
         {
             var p = GetOrAdd<Pickup>(go);
             var so = new SerializedObject(p);
@@ -958,7 +959,6 @@ namespace Subject22.World
             var prompts = new Dictionary<string, string>
             {
                 { "Interact_AntennaJunction", "Repair antenna junction" },
-                { "Interact_DisassembleGlass", "Take apart the glass box" },
                 { "Interact_CableConnector", "Start the generator" },
             };
             foreach (var kv in prompts)
@@ -2281,7 +2281,7 @@ namespace Subject22.World
             return marker.gameObject;
         }
 
-        static Vector3 Ground(Vector3 p, float above, float depth)
+        internal static Vector3 Ground(Vector3 p, float above, float depth)
         {
             var hits = Physics.RaycastAll(p + Vector3.up * above, Vector3.down, above + depth, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
@@ -2304,22 +2304,22 @@ namespace Subject22.World
         }
 
         // Unity's fake-null components don't work with ??, so look up and add explicitly.
-        static T GetOrAdd<T>(GameObject go) where T : Component
+        internal static T GetOrAdd<T>(GameObject go) where T : Component
         {
             var c = go.GetComponent<T>();
             return c != null ? c : go.AddComponent<T>();
         }
 
-        static ItemDefinition Item(string name) => AssetDatabase.LoadAssetAtPath<ItemDefinition>(ItemFolder + name + ".asset");
+        internal static ItemDefinition Item(string name) => AssetDatabase.LoadAssetAtPath<ItemDefinition>(ItemFolder + name + ".asset");
 
-        static Transform Find(string name)
+        internal static Transform Find(string name)
         {
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
                 if (t.name == name) return t;
             return null;
         }
 
-        static Transform FindUnder(Transform root, string name)
+        internal static Transform FindUnder(Transform root, string name)
         {
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (t.name == name) return t;
