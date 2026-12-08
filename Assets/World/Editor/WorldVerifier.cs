@@ -819,6 +819,46 @@ namespace Subject22.World
             r.Check(Exists("Corridor_Lights_PoweredByCable"), "church bunker corridor lights missing");
         }
 
+        /// <summary>P9: the lighthouse compound opens with the crowbar, has a barricade to vault, and no way round.</summary>
+        private static void CheckLighthouseGate(Report r)
+        {
+            var compound = GameObject.Find("Zone09_LighthouseCompound");
+            if (compound == null) return;
+            var leaves = new List<Subject22.Interaction.Openable>();
+            foreach (var n in new[] { "Gate_Hinge_L", "Gate_Hinge_R" })
+            {
+                var h = compound.transform.Find(n);
+                var o = h != null ? h.GetComponent<Subject22.Interaction.Openable>() : null;
+                r.Check(o != null, $"lighthouse gate: {n} missing or can't open (run step 8)");
+                if (o == null) continue;
+                leaves.Add(o);
+                var so = new SerializedObject(o);
+                r.Check(so.FindProperty("requiresToOpen").FindPropertyRelative("items").arraySize == 1, $"lighthouse gate: {n} doesn't need the crowbar");
+                r.Check(so.FindProperty("storyFlag").stringValue == PlayableBuilder.LighthouseGateFlag, $"lighthouse gate: {n} doesn't remember being opened");
+                r.Check(!o.IsOpen, $"lighthouse gate: {n} starts open");
+            }
+            var bar = compound.transform.Find("Gate_Barricade_Vault");
+            r.Check(bar != null, "lighthouse gate: no barricade to vault inside it (run step 8)");
+            if (bar != null)
+            {
+                float h = bar.GetComponent<Collider>().bounds.size.y;
+                r.Check(h >= 0.6f && h <= 1.3f, $"lighthouse gate: the barricade is {h:0.00} m tall, not vaultable (0.6-1.3 m)");
+            }
+            if (leaves.Count < 2) return;
+
+            // Closed, the gate fills the gap: a walker straight at it hits a leaf all the way across.
+            Physics.SyncTransforms();
+            Vector3 a = leaves[0].transform.position, b = leaves[1].transform.position;
+            Vector3 inward = compound.transform.position - (a + b) * 0.5f; inward.y = 0f; inward.Normalize();
+            int open = 0;
+            for (int k = 1; k < 10; k++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, k / 10f) + Vector3.up * 1.6f - inward * 2f;
+                if (!Physics.Raycast(p, inward, 3f, ~0, QueryTriggerInteraction.Ignore)) open++;
+            }
+            r.Check(open == 0, $"lighthouse gate: {open}/9 spots across the gate have no leaf (the ring has a gap)");
+        }
+
         private static void CheckIsland2AndBridge(Report r)
         {
             var t2 = GameObject.Find("Terrain_Island02");
@@ -862,12 +902,22 @@ namespace Subject22.World
                 r.Check(domed == 0, $"lighthouse gallery: {domed}/32 spots on the deck aren't flat floor at its top (run step 3)");
             }
 
+            CheckLighthouseGate(r);
+
             var br = GameObject.Find("Bridge_OrganizerAsset_PLACEHOLDER");
             r.Check(br != null, "bridge missing (run step 3)");
             if (br == null) return;
             var deck = br.transform.Find("Deck");
             float len = deck.localScale.z;
             r.Check(len > 8f && len < 40f, $"bridge deck is {len:F1} m (expected ~15-30 m: island 2 rim to island 1 rim)");
+            // The model's planks are where the player walks (the deck's top), not a metre above or below.
+            var seg0 = br.transform.Find("OrganizerBridge_Model/BridgeSegment_0");
+            if (seg0 != null)
+            {
+                float planks = MustUsePropsPlacer.PlankHeight(seg0.gameObject, br.transform);
+                r.Check(!float.IsNaN(planks) && Mathf.Abs(planks) < 0.15f,
+                    $"bridge model's planks are {planks:+0.00;-0.00} m from the walkable deck (run step 5)");
+            }
             float pitch = Mathf.Abs(Mathf.DeltaAngle(0f, br.transform.eulerAngles.x));
             r.Check(pitch < 12f, $"bridge slope {pitch:F1} deg is too steep");
             // Both ends must land on ground: look for island terrain within 2 m below the deck end.

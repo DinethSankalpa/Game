@@ -116,6 +116,8 @@ namespace Subject22.Progress
                  "act7_alpha_wolf_defeated", "act7_pack_wolf_a_defeated", "act7_pack_wolf_b_defeated", "act7_pack_wolf_c_defeated"),
             Kill("a7_houses", 7, "Clear the eagle and the dogs from the forgotten houses", "Zone07_UnexploredHousing", 30f,
                  "act7_housing_dog_a_defeated", "act7_housing_dog_b_defeated", "act7_housing_eagle_defeated"),
+            Flag("a7_gate", 7, "Pry open the lighthouse gate", "Gate_Locked_CrowbarT1", 0f, "act7_lighthouse_gate_open"),
+            Item("a7_binoculars", 7, "Climb to the lighthouse gallery and take the binoculars", "Pickup_Binoculars", "Binoculars"),
             Reach("a7_beacon", 7, "Light the lighthouse beacon", "FastTravel_lighthouse", 4f),
         };
     }

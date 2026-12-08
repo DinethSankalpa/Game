@@ -72,7 +72,7 @@ Menu **Subject 22 > Build Steps** runs the steps one at a time. On a slow PC, ru
 | 5 | The 4 organizer must-use props: bridge, crates, cable, radio | `MustUsePropsPlacer.cs` |
 | 6 | Life: furniture, street props, rubble and the abandoned look, creatures and FX, the bow; island 2's trees, fences, grass and flowers (copied from island 1's painting) | `PopulateBuilder.cs`, `AbandonedDressing.cs`, `CreatureLook.cs`, `Island2Vegetation.cs` |
 | 7 | Sky only: rebuilds the clouds, skybox and peaks | `SkyBuilder.cs` |
-| 8 | Makes it playable: the Player in the starting bunker, ladders, opening hatches, swimmable water, pickups, searchable crates, the radio and story interactions, grappling-hook ropes, act gates (`ActGates`), teleports. Step 6 runs it too. | `PlayableBuilder.cs` |
+| 8 | Makes it playable: the Player in the starting bunker, ladders, opening hatches, swimmable water, pickups, searchable crates, the radio and story interactions, grappling-hook ropes, act gates (`ActGates`, one-way: they keep the player out but never trap anyone already past them), the lighthouse gate (crowbar) and barricade, teleports. Step 6 runs it too. | `PlayableBuilder.cs` |
 
 **Subject 22 > Build Main Island World (all steps)** runs everything, which takes about 25 s.
 

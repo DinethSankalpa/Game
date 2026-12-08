@@ -50,6 +50,7 @@ namespace Subject22.World
             AddStoryInteractions(report);
             AddGrappleRopes(report);
             AddActGates(report);
+            AddLighthouseGate(report);
             AddBoat(report);
             AddCaveFlood(report);
             FixParticleVelocityModes(report);
@@ -1302,6 +1303,112 @@ namespace Subject22.World
         /// A gate standing on floor, facing forward (into the gated place): a solid wall width x height
         /// (from 1 m under the floor) and a trigger zone 3.5 m either side of it for the line.
         /// </summary>
+        // ------------------------------------------------------------------ lighthouse gate (TODO P9)
+
+        /// <summary>Set when the lighthouse gate is pried open; the gate starts open in later sessions.</summary>
+        public const string LighthouseGateFlag = "act7_lighthouse_gate_open";
+
+        /// <summary>
+        /// The lighthouse compound's gate (Act VII): a double gate across the whole gap in the fence ring that opens
+        /// with the crowbar (hold E), then a low barricade just inside to vault (W + Space). Inside, the gallery rope
+        /// (grappling hook) climbs to the top. Step 3's gate box was 4 m in a 7 m gap, so it never closed the ring;
+        /// it is kept hidden as the objective's target.
+        /// </summary>
+        static void AddLighthouseGate(List<string> report)
+        {
+            var gate = Find("Gate_Locked_CrowbarT1");
+            var compound = gate != null ? gate.parent : null;
+            if (compound == null) { report.Add("lighthouse gate: missing (run step 3)"); return; }
+            foreach (var n in new[] { "Gate_Hinge_L", "Gate_Hinge_R", "Gate_Barricade_Vault" })
+            {
+                var old = compound.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+
+            var gateRenderer = gate.GetComponent<Renderer>();
+            var metal = gateRenderer != null ? gateRenderer.sharedMaterial : WorldAssets.Get("M_MetalDark", new Color(0.18f, 0.18f, 0.19f), 0.35f, 0.6f);
+            if (gateRenderer != null) gateRenderer.enabled = false;
+            if (gate.GetComponent<Collider>() is Collider gc) gc.enabled = false;
+
+            float ground = gate.position.y - gate.lossyScale.y * 0.5f;
+            Vector3 radial = gate.position - compound.position; radial.y = 0f;
+            radial = radial.sqrMagnitude > 1e-4f ? radial.normalized : Vector3.forward;   // outward, toward the port
+            Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+
+            // The fence pieces either side of the gap: the ends nearest the gate are the gate posts.
+            Vector3 left = gate.position + tangent * 2f, right = gate.position - tangent * 2f;
+            float bestL = float.MaxValue, bestR = float.MaxValue;
+            foreach (Transform f in compound)
+            {
+                if (!f.name.StartsWith("Fence_")) continue;
+                Vector3 half = f.forward * f.lossyScale.z * 0.5f;
+                foreach (var end in new[] { f.position + half, f.position - half })
+                {
+                    Vector3 d = end - gate.position; d.y = 0f;
+                    float side = Vector3.Dot(d, tangent), dist = d.magnitude;
+                    if (side > 0f && dist < bestL) { bestL = dist; left = end; }
+                    if (side < 0f && dist < bestR) { bestR = dist; right = end; }
+                }
+            }
+            left.y = right.y = ground;
+            Vector3 mid = (left + right) * 0.5f;
+            float gap = Vector3.Distance(left, right);
+
+            var crowbar = Item("Crowbar");
+            var leaves = new List<Openable>();
+            foreach (var (name, post) in new[] { ("Gate_Hinge_L", left), ("Gate_Hinge_R", right) })
+            {
+                Vector3 along = mid - post; along.y = 0f;
+                float len = along.magnitude;
+                along /= Mathf.Max(1e-4f, len);
+                var hinge = new GameObject(name).transform;
+                hinge.SetParent(compound, true);
+                hinge.SetPositionAndRotation(post, Quaternion.LookRotation(along, Vector3.up));
+                // A few cm past the middle, so the two closed leaves overlap rather than leave a slit (set 4 cm apart sideways,
+                // each to its own side, so the overlap doesn't flicker).
+                WorldAssets.Box(hinge, "Leaf", new Vector3(0.04f, 1.3f, len * 0.5f + 0.03f), new Vector3(0.12f, 2.6f, len + 0.06f), metal, true);
+                for (int k = 1; k <= 3; k++)   // bars, so it reads as a gate rather than a wall
+                    WorldAssets.Box(hinge, "Bar_" + k, new Vector3(0f, 1.3f, len * k / 4f), new Vector3(0.18f, 2.7f, 0.08f), metal, false);
+
+                // Swings out toward the player, away from the barricade.
+                float sign = Vector3.Dot(Quaternion.AngleAxis(90f, Vector3.up) * along, radial) > 0f ? 1f : -1f;
+                var open = hinge.gameObject.AddComponent<Openable>();
+                var so = new SerializedObject(open);
+                so.FindProperty("movingPart").objectReferenceValue = hinge;
+                so.FindProperty("motion").enumValueIndex = 0;
+                so.FindProperty("swingAngle").floatValue = 95f * sign;
+                so.FindProperty("swingAxis").vector3Value = Vector3.up;
+                so.FindProperty("openSeconds").floatValue = 1.4f;
+                so.FindProperty("canClose").boolValue = false;
+                so.FindProperty("openPrompt").stringValue = "Pry the gate open";
+                so.FindProperty("holdDuration").floatValue = 1.5f;
+                so.FindProperty("storyFlag").stringValue = LighthouseGateFlag;
+                var req = so.FindProperty("requiresToOpen");
+                var items = req.FindPropertyRelative("items");
+                items.arraySize = crowbar != null ? 1 : 0;
+                if (crowbar != null)
+                {
+                    items.GetArrayElementAtIndex(0).FindPropertyRelative("item").objectReferenceValue = crowbar;
+                    items.GetArrayElementAtIndex(0).FindPropertyRelative("amount").intValue = 1;
+                }
+                req.FindPropertyRelative("consume").boolValue = false;
+                req.FindPropertyRelative("missingPrompt").stringValue = "Chained shut. A crowbar would pry it open";
+                so.ApplyModifiedPropertiesWithoutUndo();
+                leaves.Add(open);
+            }
+            // Prying either leaf opens both.
+            UnityEditor.Events.UnityEventTools.AddVoidPersistentListener(leaves[0].OnOpened, leaves[1].Open);
+            UnityEditor.Events.UnityEventTools.AddVoidPersistentListener(leaves[1].OnOpened, leaves[0].Open);
+            foreach (var l in leaves) EditorUtility.SetDirty(l);
+
+            // Fallen fence panels just inside, across the whole gap: low enough to vault (TODO P9 / GDD: pry, vault, grapple).
+            var wood = WorldAssets.Get("M_WoodOld", new Color(0.36f, 0.27f, 0.19f));
+            var barricade = WorldAssets.Box(compound, "Gate_Barricade_Vault", Vector3.zero, new Vector3(0.45f, 1.1f, gap + 0.9f), wood, true);
+            barricade.transform.SetPositionAndRotation(mid - radial * 0.6f + Vector3.up * 0.55f, Quaternion.LookRotation(tangent, Vector3.up));
+
+            report.Add($"lighthouse gate: two leaves across the {gap:0.0} m gap (crowbar, hold E), barricade to vault inside");
+        }
+
         static Subject22.Story.ActGate Gate(Transform parent, string name, Vector3 floor, Vector3 forward, float width, float height,
             int opensAtAct, int closesAfterAct, string line)
         {

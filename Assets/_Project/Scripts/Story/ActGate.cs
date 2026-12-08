@@ -14,6 +14,9 @@ namespace Subject22.Story
     ///
     /// An act counts as reached when "act{N}_started" or "act{N-1}_complete" is set (Act I sets act1_complete).
     /// The act state machine (S2) should set those flags. Dev tools: O turns every gate off and on.
+    ///
+    /// One-way (B48): the wall only keeps people out. Someone already past it (teleported there for testing, or there
+    /// in free roam when it was turned off) can always walk back out; it closes behind them once they are outside.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
     public sealed class ActGate : MonoBehaviour
@@ -30,6 +33,8 @@ namespace Subject22.Story
         public static bool Enforced = true;
 
         float _nextSay;
+        bool _playerInside;
+        static FirstPersonController _player;
 
         public int OpensAtAct => opensAtAct;
         public int ClosesAfterAct => closesAfterAct;
@@ -53,7 +58,21 @@ namespace Subject22.Story
 
         void Update()
         {
-            if (wall != null) wall.enabled = !IsOpen;
+            if (wall == null) return;
+            bool open = IsOpen;
+            if (!open)
+            {
+                if (_player == null) _player = FindFirstObjectByType<FirstPersonController>();
+                if (_player != null)
+                {
+                    // Which side of the wall the player is on, with a band either side of the wall (0.6 m thick) so the
+                    // wall never switches on around them.
+                    float side = Vector3.Dot(_player.transform.position - wall.transform.position, wall.transform.forward);
+                    if (side > 0.9f) _playerInside = true;
+                    else if (side < -0.9f) _playerInside = false;
+                }
+            }
+            wall.enabled = !open && !_playerInside;
         }
 
         void OnTriggerEnter(Collider other) => TrySay(other);
@@ -71,7 +90,7 @@ namespace Subject22.Story
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetForPlayMode() => Enforced = true;
+        static void ResetForPlayMode() { Enforced = true; _player = null; }
 
         // Outline only, so the Game view (with Gizmos on) isn't washed red when you stand at a gate.
         // The wall is filled in only while the gate is selected.
