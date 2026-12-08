@@ -56,6 +56,9 @@ Import every package into its default folder. Do not rename or move it.
     Folder : Assets/Forst
     Link   : https://assetstore.unity.com/packages/3d/vegetation/trees/conifers-botd-142076
     (Asset Store product id 142076 - REQUIRED: without it the painted trees are missing)
+    ALSO REQUIRED: after importing, double-click
+    Assets/Forst/Conifers [BOTD]/Conifers_URP.unitypackage and import it. Island 1's
+    painted conifers use its "PF Conifer Small/Medium BOTD URP" prefabs.
 
 OPTIONAL - the world build uses these automatically if they are imported
 (rubble / dead branches are matched by prefab name), and builds fine without them:

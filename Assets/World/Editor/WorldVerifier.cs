@@ -838,7 +838,7 @@ namespace Subject22.World
                 // A tree type with no prefab stops Unity building the terrain's collision (everything falls through).
                 r.Check(TerrainPaintKeeper.MissingTreeCount(d2) == 0, "island 2 has a tree type with no prefab, so its ground isn't solid (click in the editor: it removes them in 2 s)");
                 if (d1 != null)
-                    r.Warn(TerrainPaintKeeper.MissingTreeCount(d1) == 0, $"island 1 has {TerrainPaintKeeper.MissingTreeCount(d1)} tree type(s) whose prefab isn't on this PC (a pack Dineth painted with isn't imported here)");
+                    r.Warn(TerrainPaintKeeper.MissingTreeCount(d1) == 0, $"island 1 has {TerrainPaintKeeper.MissingTreeCount(d1)} tree type(s) whose prefab isn't on this PC (import Assets/Forst/Conifers [BOTD]/Conifers_URP.unitypackage, see REQUIREMENTS.txt [9])");
                 if (Island2Vegetation.Locked) d1 = null;   // hand-painted: whatever the team painted is right
                 if (d1 != null && d1.treeInstanceCount > 0)
                     r.Check(d2.treeInstanceCount > 0, "island 2 has no trees, bushes or fences (run step 6)");
