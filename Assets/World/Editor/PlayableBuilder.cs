@@ -1334,23 +1334,36 @@ namespace Subject22.World
                 var at = camp.Arrival;
                 Vector3? spot = null;
                 float yaw = 0f;
-                for (float r = 1.2f; r <= 2.6f && !spot.HasValue; r += 0.35f)
-                    for (int i = 0; i < 12 && !spot.HasValue; i++)
-                    {
-                        float a = i * Mathf.PI * 2f / 12f;
-                        var from = at + new Vector3(Mathf.Cos(a) * r, 1.2f, Mathf.Sin(a) * r);
-                        if (!Physics.Raycast(from, Vector3.down, out var hit, 2.4f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                        if (hit.normal.y < 0.9f || Mathf.Abs(hit.point.y - at.y) > 0.6f || hit.collider.GetComponentInParent<FirstPersonController>() != null) continue;
-                        // Room for the box and a clear line back to the camp spot (not through a wall).
-                        if (Physics.CheckBox(hit.point + Vector3.up * 0.3f, new Vector3(0.4f, 0.25f, 0.3f), Quaternion.identity, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
-                        var eye = at + Vector3.up * 1.2f;
-                        var top = hit.point + Vector3.up * 0.5f;
-                        if (Physics.Linecast(eye, top, out var block, ~(1 << 2), QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<FirstPersonController>() == null) continue;
-                        spot = hit.point;
-                        var face = at - hit.point; face.y = 0f;
-                        yaw = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face).eulerAngles.y : 0f;
-                    }
-                if (!spot.HasValue) { made.Add(camp.Label + " (no room)"); continue; }
+                int usedPass = 0;
+                // Pass 0: roomy and in plain sight. Pass 1: closer or further, a smaller box (narrow places like the
+                // lighthouse gallery). Pass 2: any flat floor near the camp, so every camp gets a toolbox.
+                for (int pass = 0; pass < 3 && !spot.HasValue; pass++)
+                {
+                    float r0 = pass == 0 ? 1.2f : 0.7f, r1 = pass == 0 ? 2.6f : 3.6f;
+                    int dirs = pass == 0 ? 12 : 16;
+                    var half = pass == 0 ? new Vector3(0.4f, 0.25f, 0.3f) : new Vector3(0.3f, 0.17f, 0.18f);
+                    for (float r = r0; r <= r1 && !spot.HasValue; r += 0.3f)
+                        for (int i = 0; i < dirs && !spot.HasValue; i++)
+                        {
+                            float a = i * Mathf.PI * 2f / dirs;
+                            var from = at + new Vector3(Mathf.Cos(a) * r, 1.2f, Mathf.Sin(a) * r);
+                            if (!Physics.Raycast(from, Vector3.down, out var hit, 2.4f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                            if (hit.normal.y < (pass == 2 ? 0.8f : 0.9f) || Mathf.Abs(hit.point.y - at.y) > 0.6f || hit.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                            if (pass < 2)
+                            {
+                                // Room for the box and a clear line back to the camp spot (not through a wall).
+                                if (Physics.CheckBox(hit.point + Vector3.up * (half.y + 0.06f), half, Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
+                                var eye = at + Vector3.up * (pass == 0 ? 1.2f : 0.9f);
+                                var top = hit.point + Vector3.up * 0.5f;
+                                if (Physics.Linecast(eye, top, out var block, ~(1 << 2), QueryTriggerInteraction.Ignore) && block.collider.GetComponentInParent<FirstPersonController>() == null) continue;
+                            }
+                            spot = hit.point;
+                            var face = at - hit.point; face.y = 0f;
+                            yaw = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face).eulerAngles.y : 0f;
+                            usedPass = pass;
+                        }
+                }
+                if (!spot.HasValue) { made.Add(camp.Label + " (NO FLOOR NEAR IT)"); continue; }
                 var go = new GameObject("Crafting_" + camp.Id);
                 go.transform.SetParent(root, false);
                 go.transform.SetPositionAndRotation(spot.Value, Quaternion.Euler(0f, yaw, 0f));
@@ -1360,7 +1373,7 @@ namespace Subject22.World
                 WorldAssets.Box(go.transform, "Hammer_Head", new Vector3(0.12f, 0.385f, 0.08f), new Vector3(0.1f, 0.03f, 0.03f), metal, false);
                 WorldAssets.Box(go.transform, "Hammer_Handle", new Vector3(0.12f, 0.385f, 0.0f), new Vector3(0.025f, 0.02f, 0.16f), wood, false);
                 go.AddComponent<CraftingStation>().Configure(camp.Label);
-                made.Add(camp.Label);
+                made.Add(usedPass > 0 ? $"{camp.Label} (looser pass {usedPass})" : camp.Label);
             }
             report.Add($"I4 crafting stations: {string.Join(", ", made)}");
         }
