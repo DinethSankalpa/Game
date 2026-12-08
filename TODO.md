@@ -179,3 +179,23 @@ These are working now; see [Docs/PROGRESS.md](Docs/PROGRESS.md) and [Docs/GENERA
 - **Player:** walk/sprint/crouch/prone, jump, the W + Space front jump, vault/mantle, ledge climbing, ladders, swimming, stamina, health (`Survivor`).
 - **Interaction:** pickups, inventory, story flags, subtitles, the Act I bunker opening with checkpoints (`Team_Blockout` scene).
 - **Tools:** the world verifier (508 checks), the dev teleports and fly mode.
+
+
+[manually added, place these with appropriate priorities the next ai who opens up should clean this file by removing this manually added section by placing them at the correct position. below are the manually added ones ]
+- don't add creaking sounds in the bunker and the creaking sound used in here is too repetitive and hard to focus with that. trim a small creek sound section and use it only walking inside abounded houses with wood floors. after coming out or doesn't moving inside a building the creaking sound shouldn't be heard and the creaking sound should be a random one not happens always inside walking in a building
+- the clock should be placed on the floor of a 2nd storied building with the rubles and the batteries shouldn't be placed on the floor. after picking up the clock there will be a cutscene after the cut scene then prompt the user to take the batteries out. and the objective marker should be placed to the building and when the player is inside the building show "inside the search zone" don't point out to the clock. let the ticking sound be heard from the lower story of that building.
+- there are 'E' around the map but when press E nothing happens, after killing the 1st dog also this happens. find what is the intended idea behind it and if it's a looting don't show 'E' instead show  E in a circle and next to it 'Loot' when pressing E the circle boundary should filled up to show the progress instead of a progress bar. if you want let quick loot to normal loot able items and add that long press E to story needed loot able items.
+- when going to the pause menu stop the bg sounds. and add small sound effects to moving the mouse between tiles in the pause menu
+- starting a session after a PR ask the user to manually add the 3d models or sound effects for the missing things so a user will add them and notify you. 
+- the red vignette effect should be shown when the health is lower than 20%
+- remove that weird sound effect when an animal is dying 
+- in the developer mode let the player to loot anything kill any animal and do anything a player can do without gatekeeping behind act completion. change the acts when a player goes to the intended act location. 
+- change the progress bar to something modern for the xp meter. 
+- in the weapon wheel [tab] we need to remove the texts for the weapons and bandages instead we need icons for them, if you can't find them ask to add them to an icons folder
+-  after burning the woods inside the cave ask the user to go prone to go through the tight hole same way as the tutorials we are using.
+-  the teleportation to mountain top bunker doesn't work as intended, still moves the player to the top of the underground bunker not into the bunker. check the tests too.
+-  remove that random sound [the same thing comming when killing an animal] in the ascend to the mountain top and also remove that random prop in the ascend like the one with a wooden plank and stones, that prop is bad remove that prop from everywhere don't use it.
+-  now the eagles are there, in the eagle mechanics let the eagle come to our face and hit us and then fly off, before comming to the face make that eagle sound so the player can ready. add a eagle in the mid ascend [while walking up in the middle of the mountain not on a ledge]
+-  sometimes the loot option shows for a split second but don't stay up and can't press E to interact.
+-  when the person goes inside the bunker the eagle can't attack and stop the creak sound in the bunker too. no lights will be inside the bunker before starting the generator and wiring up the electric box. 
+fix these issues immediately they needed to be solved if you can't add them to todo list in proper places. 
