@@ -77,6 +77,7 @@ namespace Subject22.World
 
         private static void Save(string msg)
         {
+            AssetDatabase.SaveAssets();   // terrain data too, so the paint auto-saver doesn't take a rebuild for hand painting
             var scene = SceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -108,6 +109,9 @@ namespace Subject22.World
                 if (k != null) k.transform.SetParent(null, true);
             }
 
+            // Dineth's hand painting (trees, fences, grass, flowers, ground paint) is put back on the new terrain.
+            var painted1 = TerrainPaintKeeper.Take(Terrain1);
+
             var oldRoot = GameObject.Find("World_Root");
             if (oldRoot != null) Object.DestroyImmediate(oldRoot);
 
@@ -123,7 +127,8 @@ namespace Subject22.World
             Adopt(atmosphere, "Global Volume");
 
             var zones = Child(island1, "Zones");
-            Island01Builder.Build(island1);
+            var t1 = Island01Builder.Build(island1);
+            if (painted1 != null) UnityEngine.Debug.Log("[World] Island 1: " + TerrainPaintKeeper.Restore(t1, painted1));
             Island01Builder.BuildWater(island1);
             BuildZoneMarkers(zones);
             PlacePlayerCapsule();
@@ -156,11 +161,17 @@ namespace Subject22.World
             var t1 = Terrain1;
             if (!Require(island2, "ISLAND_02_LIGHTHOUSE") || !Require(t1, "Terrain_Island01")) return;
 
+            // Island 2's hand painting (if it is marked hand-painted) is put back on the rebuilt terrain.
+            var old2 = island2.Find("Terrain_Island02");
+            var painted2 = Island2Vegetation.Locked && old2 != null ? TerrainPaintKeeper.Take(old2.GetComponent<Terrain>()) : null;
+
             DetachUserCone();
             ClearChildren(island2);
             ClearChildren(island3);
 
             OuterIslandsBuilder.BuildIsland2(island2);
+            if (painted2 != null)
+                UnityEngine.Debug.Log("[World] Island 2: " + TerrainPaintKeeper.Restore(island2.Find("Terrain_Island02").GetComponent<Terrain>(), painted2));
             OuterIslandsBuilder.BuildBridge(island2, t1, island2.Find("Terrain_Island02").GetComponent<Terrain>());
             OuterIslandsBuilder.BuildIsland3(island3);
         }
@@ -192,6 +203,7 @@ namespace Subject22.World
             UnityEngine.Debug.Log(WaterfallDressing.Build());   // real waterfall texture and plunge-pool boulders
             RadPondBuilder.Build();    // radioactive pond FX, extra radioactive pools, radiation zones
             PlayableBuilder.Build();   // step 8: player, ladders, hatches, water, pickups
+            UnityEngine.Debug.Log(Island2Vegetation.Build());  // island 1's painted trees, fences, grass and flowers copied onto island 2
             UnityEngine.Debug.Log(AudioBuilder.Build());       // recorded sounds: bank, ambience, player sounds
         }
 

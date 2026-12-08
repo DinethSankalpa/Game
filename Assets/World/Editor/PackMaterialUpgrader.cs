@@ -11,7 +11,7 @@ namespace Subject22.World
     /// </summary>
     public static class PackMaterialUpgrader
     {
-        public static readonly string[] PackFolders = { "Assets/Flooded_Grounds", "Assets/kawetofe_Assets", "Assets/LowpolyStreetPack" };
+        public static readonly string[] PackFolders = { "Assets/Flooded_Grounds", "Assets/kawetofe_Assets", "Assets/LowpolyStreetPack", "Assets/Coconut Palm Tree Pack" };
 
         [MenuItem("Subject 22/Build Steps/Convert pack materials to URP", false, 20)]
         public static void ConvertFromMenu()
