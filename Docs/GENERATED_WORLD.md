@@ -29,7 +29,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 | Hold E at a rope anchor | Needs the grappling hook (on the y 65 descent platform). Hooks on and ropes down; at a rope's foot, throws the hook up and climbs. On the rope: S down (Shift slides), W up (uses stamina), C or Space lets go. |
 | F2–F12 | Play-test teleports: bunker, cliff edge, town, camp, cave, dock, boat landing, climb wall, summit, housing, island 2 |
 | Shift + F2–F4 | Waterfall descent: eagle platform (y 95), grappling hook platform (y 65); island 2: the lighthouse rope |
-| Shift + F5–F8 | Cave chamber B (Act V shortcut); fights, 12 m from the animals: bear boss, wolf pack, housing dogs (press O first to wake them) |
+| Shift + F5–F9 | Cave chamber B (Act V shortcut); fights (press O first to wake the animals): the eagle on the descent ledge, then 12 m from the bear boss, the wolf pack and the housing dogs |
 | O | Turns every act gate off / on (they keep you out of the cave before Act III, mountain road A before Act IV and the bridge before Act VII), and lets you take the Act IV boat early. Teleports still go anywhere |
 | M | World map: the places you've found, found camps, you and the objective. Wheel zooms, drag pans. Click a green camp, then click it again (or Enter) to fast travel. Fast travel opens at the church bunker (or with O) |
 | F | Switch your light: electric torch, lantern, firetorch (needs the lighter), off |
@@ -47,7 +47,7 @@ Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory
 - `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
 - `Ladder` and `WaterVolume`: small world components the build places.
 
-Not done yet: saving, the bow, the eagle and creature leg animation. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
+Not done yet: saving, the bow and creature leg animation. The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.
 
 ---
 
@@ -134,6 +134,7 @@ They fight (`Combat/Creature.cs`, set up by step 8 from `PlayableBuilder.Creatur
 | Mutated dog | Town | I | 120 | bite (red) |
 | 2 mutated dogs | Housing area | VII | 120 | bite (red) |
 | Crocodile | Lurking at the boat-break point on the lake | IV | — | lunge bite at a swimmer (red: swim away during the wind-up) |
+| 3 eagles (`Combat/Eagle.cs`) | Over the waterfall descent ledge (y 95) and the bridge (Act VI), and the housing area (Act VII) | VI, VII | 100 | circle overhead, then dive: red (dodge) until the last split second, when it flashes yellow: a parry then is the GDD parry-strike (50 damage) and knocks it to the ground, where blades reach it. A swoop does 20 plus 20 bleeding. The model is static; step 8 bends its wings in code to flap |
 
 ### XP, levels and objectives
 - **XP** (`Progress/Experience.cs`, amounts in its tables): objective 40, act complete 150, area found 50, campsite 75, kill = half the animal's health, items 5 (materials, food) up to 75 (trinkets). The XP bar is under the stamina bar; gains pop up on the right.

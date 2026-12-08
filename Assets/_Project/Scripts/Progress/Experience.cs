@@ -116,6 +116,7 @@ namespace Subject22.Progress
         {
             AreaDiscovery.Discovered += OnArea;
             Creature.Killed += OnKill;
+            Eagle.Killed += OnEagle;
             StoryState.FlagSet += OnFlag;
             if (_bag != null) _bag.Changed += OnItem;
         }
@@ -124,6 +125,7 @@ namespace Subject22.Progress
         {
             AreaDiscovery.Discovered -= OnArea;
             Creature.Killed -= OnKill;
+            Eagle.Killed -= OnEagle;
             StoryState.FlagSet -= OnFlag;
             if (_bag != null) _bag.Changed -= OnItem;
         }
@@ -167,6 +169,8 @@ namespace Subject22.Progress
         void OnArea(WorldArea area) => Add(AreaXp, "Discovered: " + area.Title);
 
         void OnKill(Creature c) => Add(Mathf.RoundToInt(c.MaxHealth * KillXpPerHealth), "Killed: " + c.DisplayName);
+
+        void OnEagle(Eagle e) => Add(Mathf.RoundToInt(e.MaxHealth * KillXpPerHealth), "Killed: " + e.DisplayName);
 
         void OnItem(ItemDefinition item, int count, int change)
         {

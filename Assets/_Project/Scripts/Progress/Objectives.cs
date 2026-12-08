@@ -152,6 +152,8 @@ namespace Subject22.Progress
             bool found = false;
             foreach (var c in FindObjectsByType<Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (c.KilledFlag == flags[0]) { found = true; break; }
+            foreach (var e in FindObjectsByType<Eagle>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (e.KilledFlag == flags[0]) { found = true; break; }
             _hasCreature[flags[0]] = found;
             return found;
         }
@@ -170,10 +172,19 @@ namespace Subject22.Progress
             if (Time.time < _nextFind && Current.HasValue && Current.Value.id == s.id) return null;
             _nextFind = Time.time + 1f;
             var go = string.IsNullOrEmpty(s.target) ? null : GameObject.Find(s.target);
-            // A kill step follows the live animal rather than its spawn marker.
-            if (s.kind == ObjectiveKind.Kill && s.flags != null && s.flags.Length > 0)
-                foreach (var c in FindObjectsByType<Creature>(FindObjectsSortMode.None))
-                    if (c.KilledFlag == s.flags[0] && c.Alive) { go = c.gameObject; break; }
+            // A kill step follows a live animal still to kill rather than the spawn marker.
+            if (s.kind == ObjectiveKind.Kill && s.flags != null)
+            {
+                GameObject live = null;
+                foreach (var f in s.flags)
+                {
+                    if (StoryState.Has(f)) continue;
+                    foreach (var c in Creature.All) if (c.KilledFlag == f && c.Alive) { live = c.gameObject; break; }
+                    if (live == null) foreach (var e in Eagle.All) if (e.KilledFlag == f && e.Alive) { live = e.gameObject; break; }
+                    if (live != null) break;
+                }
+                if (live != null) go = live;
+            }
             var t = go != null ? go.transform : null;
             if (Current.HasValue && Current.Value.id == s.id) _target = t;
             return t;
