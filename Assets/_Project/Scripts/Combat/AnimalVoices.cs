@@ -41,6 +41,9 @@ namespace Subject22.Combat
 
         public static AudioClip Get(AnimalKind kind, AnimalCall call)
         {
+            // A recorded sound wins over the generated one (Audio/SoundBank, keys like "Wolf.Alert").
+            var real = Subject22.Audio.SoundBank.Pick(kind + "." + call);
+            if (real != null) return real;
             if (Cache.TryGetValue((kind, call), out var clip) && clip != null) return clip;
             clip = Build(kind, call);
             Cache[(kind, call)] = clip;

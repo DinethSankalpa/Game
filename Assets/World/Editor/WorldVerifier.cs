@@ -283,7 +283,7 @@ namespace Subject22.World
             if (player != null) InArea("the player's start", player.transform.position, "bunker");
 
             var camps = Object.FindObjectsByType<FastTravelPoint>(FindObjectsSortMode.None);
-            r.Check(camps.Length >= 3, $"{camps.Length} fast travel camps, 4 expected (run step 8)");
+            r.Check(camps.Length >= 4, $"{camps.Length} fast travel camps, 4 expected (run step 8)");
             int unlockers = 0;
             foreach (var c in camps)
             {
@@ -291,6 +291,16 @@ namespace Subject22.World
                 var p = c.Arrival;
                 bool floor = Physics.Raycast(p + Vector3.up * 1f, Vector3.down, out var f, 1.6f, ~0, QueryTriggerInteraction.Ignore);
                 r.Check(floor, $"fast travel {c.Id}: nothing to stand on at the arrival point");
+                // Underground (below the terrain there): it must be inside a room, with a ceiling above, not on top of
+                // the ceiling slab inside the hill (B47: the church bunker arrival was on its roof).
+                foreach (var terr in Terrain.activeTerrains)
+                {
+                    var tp = terr.transform.position; var ts = terr.terrainData.size;
+                    if (p.x < tp.x || p.z < tp.z || p.x > tp.x + ts.x || p.z > tp.z + ts.z) continue;
+                    if (p.y > terr.SampleHeight(p) + tp.y - 0.5f) continue;
+                    bool ceiling = Physics.Raycast(p + Vector3.up * 0.3f, Vector3.up, out var up, 5f, ~0, QueryTriggerInteraction.Ignore) && !(up.collider is TerrainCollider);
+                    r.Check(ceiling, $"fast travel {c.Id}: the arrival point is buried in the ground (no room ceiling above it)");
+                }
                 bool clear = true;
                 foreach (var hitCol in Physics.OverlapCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.45f, 0.3f, ~(1 << 2), QueryTriggerInteraction.Ignore))
                     if (!(hitCol is CharacterController)) clear = false;   // the player standing at the start is fine

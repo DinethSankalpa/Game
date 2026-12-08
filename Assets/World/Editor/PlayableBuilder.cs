@@ -46,6 +46,7 @@ namespace Subject22.World
             AddLakeTrinkets(report);
             AddBrambleBarrier(report);
             AddLootCrates(report);
+            AddFoodCans(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
             AddActGates(report);
@@ -127,13 +128,39 @@ namespace Subject22.World
             foreach (var (item, light, heavy, reach, blade) in WeaponTable)
             {
                 var def = Item(item);
-                if (def != null) weapons.Add(new Subject22.Combat.PlayerCombat.Weapon { item = def, light = light, heavy = heavy, reach = reach, bladeLength = blade });
+                if (def == null) continue;
+                var w = new Subject22.Combat.PlayerCombat.Weapon { item = def, light = light, heavy = heavy, reach = reach, bladeLength = blade };
+                // Real models from 3dmodels (8 Dec): kitchen knife = rusty knife, machete, katana = rusty sword.
+                if (WeaponModels.TryGetValue(item, out var wm))
+                {
+                    w.model = AssetDatabase.LoadAssetAtPath<GameObject>(wm.path);
+                    w.modelMaterial = PbrMaterial(wm.mat, wm.texPrefix, wm.albedo, wm.normal, wm.ao, 0.45f, 0.75f);
+                    w.modelTip = wm.tip; w.modelUp = wm.up; w.modelLength = wm.length;
+                }
+                weapons.Add(w);
             }
             player.AddComponent<Subject22.Combat.PlayerCombat>().Configure(weapons);
             player.AddComponent<Subject22.UI.AreaDiscovery>();
             player.AddComponent<Subject22.UI.WorldMap>();
             player.AddComponent<PlayerDevTools>();
             player.AddComponent<Survivor>();   // the team's health system (radiation zones and falls hurt through it)
+            var wheel = player.AddComponent<Subject22.UI.InventoryWheel>();   // hold Tab (I1)
+            {
+                // Fixed slots: weapons, lights, food and tools always in the same place, empty until found.
+                var so = new SerializedObject(wheel);
+                var list = so.FindProperty("fixedSlots");
+                list.arraySize = 0;
+                foreach (var name in new[] { "RustyKnife", "MacheteKnife", "RustySword", "SwordBowHybrid", "MakeshiftBow", "Crowbar",
+                                             "ElectricTorch", "Lantern", "Firetorch", "CanOfFood", "GrapplingHook", "Binoculars" })
+                {
+                    var def = Item(name);
+                    if (def == null) continue;
+                    list.arraySize++;
+                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = def;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            player.AddComponent<Subject22.UI.WorldMarkers>();     // loot markers (the objective marker is Objectives')
             // U3, S4: XP and levels, and the objective chain with its HUD marker.
             player.AddComponent<Subject22.Progress.Experience>();
             player.AddComponent<Subject22.Progress.Objectives>();
@@ -299,19 +326,21 @@ namespace Subject22.World
 
         struct Loot
         {
-            public string marker, prompt; public float hold; public (string item, int n)[] items;
+            public string marker, prompt; public float hold; public (string item, int n)[] items; public string lockFlag, lockedPrompt;
             public Loot(string marker, string prompt, float hold, params (string, int)[] items)
-            { this.marker = marker; this.prompt = prompt; this.hold = hold; this.items = items; }
+            { this.marker = marker; this.prompt = prompt; this.hold = hold; this.items = items; lockFlag = null; lockedPrompt = null; }
+            public Loot Locked(string flag, string text) { lockFlag = flag; lockedPrompt = text; return this; }
         }
 
         static readonly Loot[] StoryLoot =
         {
-            new Loot("Pickup_RustySword", "", 0f, ("RustySword", 1)),
+            // GDD Act II: the rusty sword, 5 scrap and 15 wires are in the bag by the camp generator, reachable once the white wolf is dead.
             new Loot("Pickup_Crowbar_T1", "", 0f, ("Crowbar", 1)),
             new Loot("Pickup_GrapplingHook_Y65", "", 0f, ("GrapplingHook", 1)),
             new Loot("Pickup_Binoculars", "", 0f, ("Binoculars", 1)),
             new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", 0f, ("MakeshiftBow", 1), ("Arrow", 5)),
-            new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", 1f, ("ScrapMetal", 5), ("Wire", 15)),
+            new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", 1f, ("RustySword", 1), ("ScrapMetal", 5), ("Wire", 15))
+                .Locked("act2_white_wolf_defeated", "The wolf won't let you near the camp"),
             new Loot("Loot_2Batteries_Tape_Wires", "Search the shelf", 1f, ("Battery", 2), ("Tape", 1), ("Wire", 5)),
             new Loot("Crate_10_Batteries", "Open the battery crate", 1f, ("Battery", 10)),
             new Loot("Prop_WallClock_2Batteries", "Take the clock's batteries", 1f, ("Battery", 2)),
@@ -328,15 +357,26 @@ namespace Subject22.World
                 // A real model where we have one (the crowbar), else the marker's own model, else a small stand-in.
                 if (Models.TryGetValue(l.marker, out var model)) PlaceModel(m, model.path, model.length, model.mat());
                 var target = ColliderTarget(m, l.marker.StartsWith("Pickup_") ? Placeholder.Tool : Placeholder.Box);
-                MakePickup(target, l.items, l.prompt, l.hold);
+                MakePickup(target, l.items, l.prompt, l.hold, l.lockFlag, l.lockedPrompt);
                 n++;
+            }
+            // The old camp sword stand-in: no longer a pickup (the wolf carries the sword).
+            var oldSword = Find("Pickup_RustySword");
+            if (oldSword != null)
+            {
+                foreach (var pk in oldSword.GetComponents<Pickup>()) Object.DestroyImmediate(pk);
+                foreach (var n2 in new[] { "Placeholder", "PickupModel", "PickupCollider" })
+                {
+                    var ch = oldSword.Find(n2);
+                    if (ch != null) Object.DestroyImmediate(ch.gameObject);
+                }
             }
             report.Add($"{n} story pickups" + (missing.Count > 0 ? " (missing: " + string.Join(", ", missing) + ")" : ""));
         }
 
         // ------------------------------------------------------------------ hand lights (TODO P5, B3)
 
-        enum LightModel { Lantern, Firetorch, Lighter }
+        enum LightModel { Lantern, Firetorch, Lighter, Electric }
 
         /// <summary>
         /// The lights the player carries (HandLight, F): the lantern on the dock (Act IV), the firetorch at the woods
@@ -357,16 +397,43 @@ namespace Subject22.World
             }
             if (LightPickup(lantern, LightModel.Lantern, "Lantern", "Take the lantern")) made.Add("lantern (dock)");
 
+            // GDD Act III: the firetorch lies at the cave entrance by a dead survivor, with the lighter to light it.
+            // (Was at the woods camp.) The body is still to come (TODO P10).
             var camp = Find("Camp_ActII");
-            if (camp != null)
+            var oldTorch = camp != null ? FindUnder(camp, "Pickup_Firetorch") : null;
+            if (oldTorch != null) Object.DestroyImmediate(oldTorch.gameObject);
+            var mouth = Find("Marker_CaveMouth_Entrance");
+            if (mouth != null)
             {
-                var torch = FindUnder(camp, "Pickup_Firetorch");
-                if (torch == null) { torch = new GameObject("Pickup_Firetorch").transform; torch.SetParent(camp, false); }
-                torch.position = Ground(camp.position + new Vector3(2.2f, 0f, -1.4f), 3f, 8f) + Vector3.up * 0.3f;
-                if (LightPickup(torch, LightModel.Firetorch, "Firetorch", "Take the torch")) made.Add("firetorch (camp)");
+                var into = mouth.position - WorldLayout.RadPondCenter; into.y = 0f; into.Normalize();
+                var side = Vector3.Cross(Vector3.up, into);
+                var world = Find("World_Root");
+                var spot = world != null ? world.Find("CaveEntrance_Survivor") : null;
+                if (spot == null) { spot = new GameObject("CaveEntrance_Survivor").transform; spot.SetParent(world, false); }
+                var torch = FindUnder(spot, "Pickup_Firetorch");
+                if (torch == null) { torch = new GameObject("Pickup_Firetorch").transform; torch.SetParent(spot, false); }
+                torch.position = Ground(mouth.position + into * 1.5f + side * 1.4f, 1.2f, 6f) + Vector3.up * 0.3f;   // from head height: not onto the rock above
+                if (LightPickup(torch, LightModel.Firetorch, "Firetorch", "Take the torch")) made.Add("firetorch (cave entrance)");
+                var lighterAt = Find("Marker_SurvivorCorpse_Lighter");
+                if (lighterAt != null)
+                {
+                    lighterAt.position = Ground(mouth.position + into * 1.9f + side * 0.8f, 1.2f, 6f) + Vector3.up * 0.3f;
+                    if (LightPickup(lighterAt, LightModel.Lighter, "Lighter", "Take the lighter")) made.Add("lighter (cave entrance)");
+                }
             }
 
-            if (LightPickup(Find("Marker_SurvivorCorpse_Lighter"), LightModel.Lighter, "Lighter", "Take the lighter")) made.Add("lighter (cave corpse)");
+            // The electric torch in the starting bunker, on the small table by the lamp (the player asked for one there;
+            // in the GDD it comes out of the backpack in Act III - S8).
+            var smallTable = Find("FG_Prop_SmallTable_B");
+            if (smallTable != null)
+            {
+                Physics.SyncTransforms();   // the bunker furniture was just rebuilt in this step
+                var tb = PrefabDressing.Bounds(smallTable.gameObject);
+                var et = FindUnder(smallTable.parent, "Pickup_ElectricTorch_Bunker");
+                if (et == null) { et = new GameObject("Pickup_ElectricTorch_Bunker").transform; et.SetParent(smallTable.parent, false); }
+                et.position = new Vector3(tb.center.x + tb.extents.x * 0.35f, tb.max.y + 0.3f, tb.center.z - tb.extents.z * 0.4f);   // clear of the lamp
+                if (LightPickup(et, LightModel.Electric, "ElectricTorch", "Take the electric torch")) made.Add("electric torch (bunker table)");
+            }
 
             var dies = Find("Marker_TorchDies_BearRoar");
             if (dies != null)
@@ -526,6 +593,13 @@ namespace Subject22.World
                     Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.035f, 0f), new Vector3(0.05f, 0.3f, 0.05f), wood).localRotation = Quaternion.Euler(0f, 0f, 90f);
                     Part(model, PrimitiveType.Cylinder, new Vector3(0.3f, 0.05f, 0f), new Vector3(0.09f, 0.08f, 0.09f), cloth).localRotation = Quaternion.Euler(0f, 0f, 90f);
                     break;
+                case LightModel.Electric:
+                    var lens = WorldAssets.GetEmissive("M_TorchLens", new Color(1f, 0.95f, 0.8f), 0.6f);
+                    var body = WorldAssets.Get("M_TorchBody", new Color(0.12f, 0.16f, 0.12f), 0.35f, 0.3f);
+                    Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.025f, 0f), new Vector3(0.045f, 0.09f, 0.045f), body).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.033f, 0.11f), new Vector3(0.065f, 0.025f, 0.065f), body).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Part(model, PrimitiveType.Cylinder, new Vector3(0f, 0.033f, 0.136f), new Vector3(0.055f, 0.003f, 0.055f), lens).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    break;
                 case LightModel.Lighter:
                     var red = WorldAssets.Get("M_LighterRed", new Color(0.55f, 0.08f, 0.06f), 0.6f);
                     Part(model, PrimitiveType.Cube, new Vector3(0f, 0.0075f, 0f), new Vector3(0.035f, 0.015f, 0.06f), red);
@@ -554,6 +628,18 @@ namespace Subject22.World
             {
                 { "Pickup_Crowbar_T1", ("Assets/Weapons/Crowbar/Crowbar.fbx", 0.8f, () => PbrMaterial("M_Crowbar", "Assets/Weapons/Crowbar/Textures/Crowbar_",
                     "Base_color.png", "Normal_OpenGL.png", "Mixed_AO.png", 0.45f, 0.8f)) },
+            };
+
+        /// <summary>Weapon models: path, material, texture prefix and names, handle-to-tip axis, spine axis, length in the hand.</summary>
+        static readonly Dictionary<string, (string path, string mat, string texPrefix, string albedo, string normal, string ao, Vector3 tip, Vector3 up, float length)> WeaponModels =
+            new Dictionary<string, (string, string, string, string, string, string, Vector3, Vector3, float)>
+            {
+                { "RustyKnife", ("Assets/Weapons/Knife/KitchenKnife.fbx", "M_Weapon_Knife", "Assets/Weapons/Knife/Textures/KitchenKnife", "Albedo.png", "Normal.png", "AO.png",
+                                 new Vector3(0.8f, -0.6f, 0f), new Vector3(0.6f, 0.8f, 0f), 0.3f) },
+                { "MacheteKnife", ("Assets/Weapons/Machete/RustyMachete.fbx", "M_Weapon_Machete", "Assets/Weapons/Machete/Textures/Machete_", "ALBEDO.png", "NORMAL.png", "",
+                                 new Vector3(-1f, 0f, 0f), new Vector3(0f, 1f, 0f), 0.62f) },
+                { "RustySword", ("Assets/Weapons/Katana/Katana.fbx", "M_Weapon_Katana", "Assets/Weapons/Katana/Textures/Katana_", "BaseColor.png", "Normal.png", "",
+                                 new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f), 0.95f) },
             };
 
         static Material PbrMaterial(string name, string prefix, string albedo, string normal, string ao, float smooth, float metal)
@@ -615,8 +701,8 @@ namespace Subject22.World
             new[] { ("Wood", 2), ("ScrapMetal", 1) },
             new[] { ("Wire", 3), ("Tape", 1) },
             new[] { ("Battery", 1), ("CanOfFood", 1) },
-            new[] { ("Bandage", 1), ("Arrow", 3) },
-            new[] { ("ScrapMetal", 2), ("Cardboard", 2) },
+            new[] { ("Tape", 1), ("Wood", 2) },   // no bandages or arrows: GDD - bandages aren't loot, arrows are crafted
+            new[] { ("ScrapMetal", 2), ("Wood", 1) },   // no cardboard: it isn't a lootable item
         };
 
         static void AddLootCrates(List<string> report)
@@ -629,7 +715,9 @@ namespace Subject22.World
                 if (!box.name.StartsWith("OrganizerLootBox")) continue;
                 var target = LootChild(box);
                 if (target == null) continue;
-                MakePickup(target, CrateMixes[i % CrateMixes.Length], "Search crate", 1.2f);
+                // GDD: the organizer loot boxes open with the Tier 2 crowbar (level 7).
+                MakePickup(target, CrateMixes[i % CrateMixes.Length], "Pry open the crate", 1.2f, "crowbar_tier2", "Needs a stronger crowbar (Tier 2)");
+                AddLootSparkle(target.transform, Bounds(box));
                 i++;
             }
             report.Add($"{i} searchable crates");
@@ -657,7 +745,103 @@ namespace Subject22.World
             return go;
         }
 
-        static void MakePickup(GameObject go, (string item, int n)[] items, string prompt, float hold)
+        /// <summary>
+        /// Faint golden motes drifting up round a crate that still has loot, and a soft glow, so loot boxes can be
+        /// spotted. They sit on the "Loot" child, which hides itself when the crate is searched, so they go with it.
+        /// </summary>
+        /// <summary>
+        /// Food in the abandoned buildings (GDD: stamina is also hunger; cans restore it). Two or three tins on the
+        /// ground floor of each dressed town and housing building, each a pickup that goes into the bag (eat from the
+        /// wheel). Placed by raycasting the building's own floor, so they sit on the real model.
+        /// </summary>
+        static void AddFoodCans(List<string> report)
+        {
+            var world = Find("World_Root");
+            if (world == null) return;
+            var old = world.Find("Food_Cans");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var group = new GameObject("Food_Cans").transform;
+            group.SetParent(world, false);
+            var tin = WorldAssets.Get("M_TinCan", new Color(0.62f, 0.6f, 0.56f), 0.6f, 0.75f);
+            var label = WorldAssets.Get("M_TinCanLabel", new Color(0.55f, 0.16f, 0.1f), 0.2f, 0f);
+            var offsets = new[] { new Vector2(1.6f, 1.2f), new Vector2(-1.8f, -1.0f), new Vector2(0.4f, -2.2f), new Vector2(-1.2f, 2.0f) };
+            int n = 0;
+            string[] buildings = { "ClockBuilding_2Storey", "Ruin_A", "Ruin_B", "House_Large_GlassBox", "House_B", "House_C", "House_D" };
+            for (int bi = 0; bi < buildings.Length; bi++)
+            {
+                var b = Find(buildings[bi]);
+                if (b == null) continue;
+                Transform model = null;
+                foreach (Transform c in b) if (c.name.StartsWith("Model_")) { model = c; break; }
+                if (model == null) continue;
+                int want = 2 + bi % 2, placed = 0;
+                for (int k = 0; k < offsets.Length && placed < want; k++)
+                {
+                    var o = offsets[(k + bi) % offsets.Length];
+                    var xz = b.position + b.right * o.x + b.forward * o.y;
+                    var floors = PrefabDressing.FloorsAt(xz, model.gameObject);
+                    if (floors.Count == 0) continue;
+                    var at = new Vector3(xz.x, floors[0], xz.z);
+                    // Room for it: nothing solid just above the floor there.
+                    if (Physics.CheckSphere(at + Vector3.up * 0.35f, 0.25f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    var can = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    can.name = $"Pickup_CanOfFood_{buildings[bi]}_{placed}";
+                    can.transform.SetParent(group, false);
+                    can.transform.position = at + Vector3.up * 0.065f;
+                    can.transform.localScale = new Vector3(0.09f, 0.065f, 0.09f);
+                    can.GetComponent<Renderer>().sharedMaterial = tin;
+                    var band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    Object.DestroyImmediate(band.GetComponent<Collider>());
+                    band.name = "Label";
+                    band.transform.SetParent(can.transform, false);
+                    band.transform.localScale = new Vector3(1.04f, 0.6f, 1.04f);
+                    band.GetComponent<Renderer>().sharedMaterial = label;
+                    // A bigger collider than the tin so it's easy to aim at.
+                    Object.DestroyImmediate(can.GetComponent<Collider>());
+                    var box = can.AddComponent<BoxCollider>();
+                    box.size = new Vector3(2.4f, 2.4f, 2.4f);
+                    MakePickup(can, new[] { ("CanOfFood", 1) }, "", 0f);
+                    AddLootSparkle(can.transform, new Bounds(can.transform.position, Vector3.one * 0.25f));
+                    placed++; n++;
+                }
+            }
+            report.Add($"{n} food cans in buildings");
+        }
+
+        static void AddLootSparkle(Transform loot, Bounds crate)
+        {
+            var fx = new GameObject("LootSparkle").transform;
+            fx.SetParent(loot, false);
+            fx.position = new Vector3(crate.center.x, crate.max.y - 0.1f, crate.center.z);
+            fx.rotation = Quaternion.identity;
+            var ps = CreatureLook.NewSystem(fx, "Motes", Vector3.zero);
+            var m = ps.main;
+            m.loop = true; m.prewarm = true; m.playOnAwake = true;
+            m.duration = 3f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.18f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(2.2f, 1.6f, 0.6f, 0.9f), new Color(1.6f, 1.1f, 0.4f, 0.7f));
+            m.gravityModifier = -0.04f;
+            m.maxParticles = 30;
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            var em = ps.emission; em.rateOverTime = 7f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = new Vector3(crate.size.x * 0.9f, 0.1f, crate.size.z * 0.9f);
+            var noise = ps.noise; noise.enabled = true; noise.strength = 0.15f; noise.frequency = 0.8f;
+            var col = ps.colorOverLifetime; col.enabled = true; col.color = CreatureLook.Fade(0.15f, 0.6f);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = CreatureLook.ParticleMaterial("M_FX_LootMote", CreatureLook.DotTexture(), true);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            var lg = new GameObject("LootGlow");
+            lg.transform.SetParent(fx, false);
+            lg.transform.localPosition = Vector3.up * 0.3f;
+            var l = lg.AddComponent<Light>();
+            l.type = LightType.Point; l.color = new Color(1f, 0.8f, 0.45f); l.range = 2.2f; l.intensity = 0.7f; l.shadows = LightShadows.None;
+        }
+
+        static void MakePickup(GameObject go, (string item, int n)[] items, string prompt, float hold, string lockFlag = null, string lockedPrompt = null)
         {
             var p = GetOrAdd<Pickup>(go);
             var so = new SerializedObject(p);
@@ -675,6 +859,8 @@ namespace Subject22.World
             so.FindProperty("customPrompt").stringValue = prompt ?? "";
             so.FindProperty("holdDuration").floatValue = hold;
             so.FindProperty("afterPickup").enumValueIndex = 0; // hide
+            so.FindProperty("requiresFlag").stringValue = lockFlag ?? "";
+            so.FindProperty("lockedPrompt").stringValue = string.IsNullOrEmpty(lockedPrompt) ? "Locked" : lockedPrompt;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -1099,7 +1285,7 @@ namespace Subject22.World
         {
             name = "Mutated dog", health = 120f, act = act, flag = flag, walk = 1.5f, run = 6.5f, notice = 18f,
             moves = new[] { M("Bite", Subject22.Combat.Telegraph.Red, 12f, 1.3f, 0.55f, 1.0f, 0.6f, 1.4f) },
-            loot = new[] { ("Bandage", 1) },
+            loot = new[] { ("CanOfFood", 1) },
         };
 
         static CreatureStats Wolf(int act, string flag, (string, int)[] loot) => new CreatureStats
@@ -1119,10 +1305,10 @@ namespace Subject22.World
             { "Creature_MutatedDog", Dog(1, "act1_dog_defeated") },
             { "Creature_MutatedDog_A", Dog(7, "act7_housing_dog_a_defeated") },
             { "Creature_MutatedDog_B", Dog(7, "act7_housing_dog_b_defeated") },
-            { "Creature_WhiteWolf", Wolf(2, "act2_white_wolf_defeated", new[] { ("CanOfFood", 1), ("Bandage", 1) }) },
+            { "Creature_WhiteWolf", Wolf(2, "act2_white_wolf_defeated", new[] { ("CanOfFood", 1) }) },   // the sword is in the camp bag (GDD)
             { "Creature_Wolf_A", Wolf(7, "act7_pack_wolf_a_defeated", new[] { ("CanOfFood", 1) }) },
             { "Creature_Wolf_B", Wolf(7, "act7_pack_wolf_b_defeated", new[] { ("CanOfFood", 1) }) },
-            { "Creature_Wolf_C", Wolf(7, "act7_pack_wolf_c_defeated", new[] { ("Bandage", 1) }) },
+            { "Creature_Wolf_C", Wolf(7, "act7_pack_wolf_c_defeated", new[] { ("CanOfFood", 1) }) },
             { "Creature_AlphaWolf", new CreatureStats
             {
                 name = "Mutated alpha wolf", health = 1000f, boss = true, act = 7, flag = "act7_alpha_wolf_defeated", walk = 1.6f, run = 7.5f, notice = 24f,
@@ -1131,7 +1317,7 @@ namespace Subject22.World
                     M("Bite", Subject22.Combat.Telegraph.Red, 25f, 1.8f, 0.5f, 1.0f, 0.6f, 1.4f),
                     M("Lunge", Subject22.Combat.Telegraph.Yellow, 30f, 6.5f, 0.7f, 5.5f, 0.9f, 3.5f, 1.2f, minRange: 3f),
                 },
-                loot = new[] { ("Bandage", 2), ("CanOfFood", 2) },
+                loot = new[] { ("CanOfFood", 2) },
             } },
             { "Creature_BearBoss", new CreatureStats
             {
@@ -1143,7 +1329,7 @@ namespace Subject22.World
                     M("Charge", Subject22.Combat.Telegraph.Red, 40f, 10f, 1.0f, 8f, 1.4f, 7f, 0.8f, minRange: 4f),
                     M("Bite", Subject22.Combat.Telegraph.Red, 35f, 1.8f, 0.65f, 0.8f, 1.0f, 3.5f, 0.8f),
                 },
-                loot = new[] { ("Bandage", 2), ("CanOfFood", 2) },
+                loot = new[] { ("CanOfFood", 2) },
             } },
         };
 
@@ -1270,6 +1456,11 @@ namespace Subject22.World
                     go.transform.position += new Vector3(bearAt.x - bb.center.x, bearAt.y - bb.min.y, bearAt.z - bb.center.z);
                     Physics.SyncTransforms();
                     made.Add($"bear moved down to the path at {bearAt:F0}");
+                }
+                if (kv.Key == "Creature_BearBoss")
+                {
+                    // GDD: a surprise - hidden and silent until it leaps down in front of the player.
+                    GetOrAdd<Subject22.Combat.BearAmbush>(go);
                 }
                 // Step 6 stands each model on the highest thing under its marker, which can be a tent, a table or a
                 // container roof: from up there it can't go anywhere. Move it to the nearest open ground.
@@ -1495,6 +1686,7 @@ namespace Subject22.World
             {
                 var t = Find(marker);
                 if (t == null) return null;
+                Physics.SyncTransforms();   // furniture rebuilt earlier in this step must be in the physics scene
                 for (float r = 0f; r <= 6f; r += 0.75f)
                 {
                     int steps = r == 0f ? 1 : Mathf.Max(8, Mathf.RoundToInt(r * 6f));
@@ -1516,7 +1708,7 @@ namespace Subject22.World
             // Campsite 1 is closed once Act VI is reached (the starting bunker collapses in Act V).
             Camp("bunker", "Starting bunker", player.transform.position, player.transform.eulerAngles.y, 1, 6, false);
             Camp("rock_shelter", "Rock shelter", OnGround("FastTravel_Campsite2", 3f, 8f), 0f, 3, 0, false);
-            Camp("church_bunker", "Church bunker", OnGround("FastTravel_Campsite3", 3f, 8f), 0f, 4, 0, true);
+            Camp("church_bunker", "Church bunker", OnGround("FastTravel_Campsite3", 1.2f, 4f), 0f, 4, 0, true);   // from below the room ceiling: from 3 m up it landed on the ceiling slab, inside the mountain (B47)
             Camp("lighthouse", "Lighthouse gallery", OnGround("Campsite4_Bedroll", 1f, 1.6f), 0f, 7, 0, false);
             report.Add("fast travel: " + string.Join(", ", made));
         }

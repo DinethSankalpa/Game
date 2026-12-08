@@ -65,7 +65,7 @@ namespace Subject22.Player
         [SerializeField] float swimFloatDepth = 1.45f;
         [SerializeField] float maxSwimSeconds = 30f;
         [Tooltip("Space while swimming climbs onto a bank, dock or boat this high above the water at most.")]
-        [SerializeField] float bankAboveWater = 1.9f;
+        [SerializeField] float bankAboveWater = 2.8f;   // the island's shore banks stand ~2.5 m over the water
         [Tooltip("Up and down speed under water (C dives, Space rises).")]
         [SerializeField] float diveSpeed = 1.8f;
         [Tooltip("Seconds the player can stay under water before being put back on land.")]
@@ -209,10 +209,12 @@ namespace Subject22.Player
 
             if ((!_fpc.IsGrounded || jump) && TryGrabLedge(_fpc.IsGrounded)) return;
 
+            // Standing in the shallows: climb out onto the bank with Space, or by walking into it.
+            bool wet = WaterAround(feet, out float shallows);
+            if (wet && mv.y > 0.5f && PushingAgainstShore(feet) && TryClimbOutOfWater(shallows)) return;
             if (jump && mv.y > 0.1f && _fpc.IsGrounded && !_fpc.IsCrouching)
             {
-                // Standing in the shallows: low banks can be climbed onto, like when swimming.
-                bool wet = WaterVolume.TryGetSurface(feet + Vector3.up * 0.05f, out float shallows) || WaterAround(feet, out shallows);
+                if (wet && TryClimbOutOfWater(shallows)) return;
                 TryVaultOrMantle(wet, shallows);
             }
         }
@@ -623,7 +625,9 @@ namespace Subject22.Player
             if (!_underwater)
             {
                 if (jump) _climbOutUntil = Time.time + 0.6f;
-                if (Time.time < _climbOutUntil && TryVaultOrMantle(true, surface)) { _climbOutUntil = 0f; return; }
+                if (Time.time < _climbOutUntil && (TryClimbOutOfWater(surface) || TryVaultOrMantle(true, surface))) { _climbOutUntil = 0f; return; }
+                // Swimming into the shore for a moment also climbs out (no need to know about Space).
+                if (mv.y > 0.5f && PushingAgainstShore(p) && TryClimbOutOfWater(surface)) return;
             }
 
             bool fast = sprint && mv.y > 0f && !_stamina.IsExhausted && _stamina.Current > 0f;
@@ -836,6 +840,47 @@ namespace Subject22.Player
             for (int i = 0; i < n; i++)
                 if (!IsMine(_overlap[i])) return false;
             return true;
+        }
+
+        float _pushStart = -1f;
+        Vector3 _pushFrom;
+
+        /// <summary>True once the player has pushed forward for 0.4 s without really moving (a bank in the way).</summary>
+        bool PushingAgainstShore(Vector3 p)
+        {
+            if (_pushStart < 0f || (p - _pushFrom).sqrMagnitude > 0.09f) { _pushStart = Time.time; _pushFrom = p; return false; }
+            return Time.time - _pushStart > 0.4f;
+        }
+
+        /// <summary>
+        /// Climbing out of water onto a shore: looks up to 2.4 m ahead for ground the player can stand on, up to
+        /// <see cref="bankAboveWater"/> over the surface, including steep banks (terrain counts here). Swimmers
+        /// used to get stuck at every shore: the banks stand ~2.5 m out of the water and are often steeper than
+        /// the climb-out allowed.
+        /// </summary>
+        bool TryClimbOutOfWater(float surface)
+        {
+            Vector3 fwd = Flat(transform.forward);
+            Vector3 feet = transform.position;
+            float topLimit = surface + bankAboveWater;
+            foreach (float k in new[] { 0.5f, 0.9f, 1.3f, 1.8f, 2.4f })
+            {
+                Vector3 q = feet + fwd * (_cc.radius + k);
+                q.y = topLimit + 0.6f;
+                if (!Physics.Raycast(q, Vector3.down, out var hit, bankAboveWater + 2f, mask, QueryTriggerInteraction.Ignore)) continue;
+                if (IsMine(hit.collider)) continue;
+                if (hit.point.y > topLimit || hit.point.y < surface - 0.1f) continue;   // too high, or still water/shallows
+                if (hit.normal.y < 0.5f) continue;                                    // a cliff, not a bank
+                if (WaterVolume.TryGetSurface(hit.point + Vector3.up * 0.05f, out _)) continue;
+                // Test the fit a little off the ground: on a sloped bank the capsule's bottom touches the slope.
+                if (!Fits(hit.point + Vector3.up * 0.3f)) continue;
+                LastAction = "climb out of the water onto " + hit.collider.name;
+                Vector3 over = new Vector3(feet.x, hit.point.y + 0.35f, feet.z) + fwd * 0.1f;
+                StartMove(over, hit.point + Vector3.up * 0.15f, 0.45f + 0.12f * Mathf.Max(0f, hit.point.y - feet.y), State.Normal, null);
+                _pushStart = -1f;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Shallow water just around the feet (the water test itself skips shallows).</summary>

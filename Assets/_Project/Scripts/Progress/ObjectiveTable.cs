@@ -64,17 +64,20 @@ namespace Subject22.Progress
             Kill("a1_dog", 1, "Kill the mutated dog", "Creature_MutatedDog", 0f, "act1_dog_defeated"),
             Reach("a1_clock", 1, "Take the batteries from the wall clock", "Prop_WallClock_2Batteries", 2.5f),
             Flag("a1_radio", 1, "Go back to the bunker and try the radio", "Prop_WarRadio", 0f, "act1_radio_tested"),
+            Flag("a1_sleep", 1, "Sleep in the bunker bed (hold E)", "FG_Prop_Bed_A", 0f, "act1_slept"),
 
             // Act II (level 3 to 4)
             Flag("a2_camp", 2, "Find the camp in the woods", "Camp_ActII", 40f, "area_camp"),
             Kill("a2_wolf", 2, "Kill the white wolf", "Creature_WhiteWolf", 0f, "act2_white_wolf_defeated"),
-            Item("a2_sword", 2, "Search the camp for a better blade", "Pickup_RustySword", "RustySword"),
+            // GDD: the sword, 5 scrap and 15 wires are in the bag by the camp generator (locked until the wolf is dead).
+            Item("a2_sword", 2, "Search the bag by the camp generator", "Loot_Bag_5Scrap_15Wires", "RustySword"),
             Flag("a2_antenna", 2, "Repair the antenna", "Interact_AntennaJunction", 0f, "antennajunction_done"),
+            Flag("a2_sleep", 2, "Sleep in the bunker bed (hold E)", "FG_Prop_Bed_A", 0f, "act2_slept"),
 
             // Act III (level 4 to 5)
-            Item("a3_torch", 3, "Take the firetorch from the camp", "Pickup_Firetorch", "Firetorch"),
+            Item("a3_torch", 3, "Take the firetorch at the cave entrance", "Pickup_Firetorch", "Firetorch"),
+            Item("a3_lighter", 3, "Take the dead camper's lighter", "Marker_SurvivorCorpse_Lighter", "Lighter"),
             Flag("a3_cave", 3, "Follow the blood trail into the cave", "Marker_CaveMouth_Entrance", 0f, "area_cave"),
-            Item("a3_lighter", 3, "Search the camper's body", "Marker_SurvivorCorpse_Lighter", "Lighter"),
             Flag("a3_brambles", 3, "Burn the brambles with the lit firetorch", "Marker_TorchPuzzle_Brambles", 0f, "act3_brambles_burned"),
             Reach("a3_exit", 3, "Find the way out of the cave", "Marker_CaveMouth_Exit_BearAmbush", 4f),
             Kill("a3_bear", 3, "Kill the bear", "Creature_BearBoss", 0f, "act3_bear_defeated"),

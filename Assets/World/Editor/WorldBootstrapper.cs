@@ -186,8 +186,13 @@ namespace Subject22.World
         public static void Step6_Populate()
         {
             PopulateBuilder.Build();
+            WaterRefit.Refit();         // lake water follows hand-sculpted banks (no dry gaps)
+            UnityEngine.Debug.Log(CampfireBuilder.Build());     // real campfires (rock shelter lit, woods camp put out)
+            UnityEngine.Debug.Log(BunkerDressing.Build());      // Flooded Grounds furniture, bulbs and glowsticks in both bunkers
+            UnityEngine.Debug.Log(WaterfallDressing.Build());   // real waterfall texture and plunge-pool boulders
             RadPondBuilder.Build();    // radioactive pond FX, extra radioactive pools, radiation zones
             PlayableBuilder.Build();   // step 8: player, ladders, hatches, water, pickups
+            UnityEngine.Debug.Log(AudioBuilder.Build());       // recorded sounds: bank, ambience, player sounds
         }
 
         // ---- helpers ------------------------------------------------------
