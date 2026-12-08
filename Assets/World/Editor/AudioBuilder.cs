@@ -113,6 +113,9 @@ namespace Subject22.World
                 ("Radio.Morse", new[] { "Radio_Morse.mp3" }),
                 ("Music.Drum", new[] { "Music_Drum.mp3" }),
                 ("World.ClockTick", new[] { "Clock_Ticking.mp3" }),
+                // Optional: the lighthouse beacon (Act VII). Until these files are added it falls back to the clang and the swing.
+                ("World.GlassBreak", new[] { "Glass_Break.mp3" }),
+                ("World.FireIgnite", new[] { "Fire_Ignite.mp3" }),
                 // Optional: the pause menu's hover tick and click (generated ones play until these files are added).
                 ("UI.Hover", new[] { "UI_Hover.mp3" }),
                 ("UI.Click", new[] { "UI_Click.mp3" }),

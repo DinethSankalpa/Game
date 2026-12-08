@@ -101,7 +101,7 @@ namespace Subject22.Progress
             switch (s.kind)
             {
                 case ObjectiveKind.Flag: return AllSet(s.flags);
-                case ObjectiveKind.Item: return HasItem(s.item);
+                case ObjectiveKind.Item: return HasItem(s.item) || AnySet(s.flags);
                 case ObjectiveKind.Kill:
                     if (CreatureExists(s.flags)) return AllSet(s.flags);
                     return isCurrent && Near(s, Mathf.Max(6f, s.radius));   // no such animal in the scene yet
@@ -125,6 +125,13 @@ namespace Subject22.Progress
                 if (s.act < 7) { /* ActBanner shows "ACT N ... COMPLETED" on act{N}_complete */ }
                 else ScreenUI.Hint("Every objective is done. (The ending comes with the story work, S2 and C4.)", 6f);
             }
+        }
+
+        static bool AnySet(string[] flags)
+        {
+            if (flags == null) return false;
+            foreach (var f in flags) if (StoryState.Has(f)) return true;
+            return false;
         }
 
         static bool AllSet(string[] flags)

@@ -37,3 +37,5 @@ Radio_Interference.mp3 <- freesound_community-radio-frequency-interference-26901
 Radio_Morse.mp3 <- freesound_community-morse-code-62741.mp3
 Music_Drum.mp3 <- u_gjqtp91ytc-cinematic-drum-440115.mp3
 Clock_Ticking.mp3 <- u_mx4xkr2bzy-slow-cinematic-clock-ticking-tension-2-323078.mp3
+Glass_Break.mp3 <- Pixabay sound effect (original file name not kept)
+Fire_Ignite.mp3 <- Pixabay sound effect (original file name not kept)

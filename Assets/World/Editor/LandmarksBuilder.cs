@@ -1181,7 +1181,7 @@ namespace Subject22.World
             // The glass box (2.5 x 2 x 1.2 m aquarium frame) in the large house.
             var gb = Box(big, "GlassBox_2.5x2", big.position + new Vector3(0f, 1f, -1f), new Vector3(2.5f, 2f, 1.2f), _glass);
             Box(big, "GlassBox_Frame_Base", big.position + new Vector3(0f, 0.05f, -1f), new Vector3(2.6f, 0.1f, 1.3f), _metal);
-            Marker(gb.transform, "Interact_DisassembleGlass", Vector3.up * 0.6f, "Act VII: 'If I fill this with water, it'll act like a lens.'");
+            // Act VII: the spare beacon lens lies beside the case (Act7Builder, step 8).
 
             for (int i = 0; i < 8; i++)
             {

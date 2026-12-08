@@ -61,6 +61,10 @@ namespace Subject22.Progress
             (7, new[] { "act6_eagle_defeated", "act6_complete" }, "The bridge eagle is dead"),
         };
 
+        /// <summary>GDD: the crowbar reaches Tier 2 at level 7 (the organizer loot boxes and the port steel box).</summary>
+        public const string CrowbarTier2Flag = "crowbar_tier2";
+        public const int CrowbarTier2Level = 7;
+
         public static int LevelFor(int xp)
         {
             int level = 1;
@@ -144,6 +148,12 @@ namespace Subject22.Progress
         {
             // Something else raised the level (the Act I bunker scenes call Survivor.SetLevel): catch up.
             if (_survivor.Level > Level) Total = LevelXp[_survivor.Level - 1];
+            // Level 7 upgrades the crowbar to Tier 2 (also after a loaded save or a level set by a scene).
+            if (Level >= CrowbarTier2Level && !StoryState.Has(CrowbarTier2Flag))
+            {
+                StoryState.Set(CrowbarTier2Flag);
+                if (!Muted) ScreenUI.Hint("Crowbar upgraded to Tier 2: it can pry open loot boxes and steel boxes now.", 5f);
+            }
         }
 
         // ------------------------------------------------------------------ sources

@@ -45,6 +45,10 @@ namespace Subject22.Interaction
         [Tooltip("0 = tap E. Above 0 = hold E (e.g. prying with the crowbar).")]
         [SerializeField] float holdDuration;
 
+        [Header("Story")]
+        [Tooltip("Optional story flag set when it opens. If the flag is already set (a loaded save), it starts open.")]
+        [SerializeField] string storyFlag = "";
+
         [Header("Events")]
         [SerializeField] UnityEvent onOpened = new UnityEvent();
         [SerializeField] UnityEvent onClosed = new UnityEvent();
@@ -67,6 +71,17 @@ namespace Subject22.Interaction
             _closedPosition = movingPart.localPosition;
             _t = _target = startsOpen ? 1f : 0f;
             Apply();
+        }
+
+        void Start()
+        {
+            // Opened in an earlier session (e.g. the lighthouse gate pried with the crowbar): stay open.
+            if (!string.IsNullOrEmpty(storyFlag) && Subject22.Story.StoryState.Has(storyFlag) && !IsOpen)
+            {
+                _t = _target = 1f;
+                openableFrom = Side.Either;
+                Apply();
+            }
         }
 
         void Update()
@@ -106,6 +121,7 @@ namespace Subject22.Interaction
             _target = 1f;
             // Once opened, a one-way latch is undone from both sides.
             openableFrom = Side.Either;
+            if (!string.IsNullOrEmpty(storyFlag)) Subject22.Story.StoryState.Set(storyFlag);
             onOpened.Invoke();
         }
 
