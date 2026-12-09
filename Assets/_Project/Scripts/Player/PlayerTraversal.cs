@@ -481,10 +481,35 @@ namespace Subject22.Player
         /// <summary>True if nothing solid is within headClearance of where the camera would be with the feet at <paramref name="feet"/>.</summary>
         bool HeadClear(Vector3 feet)
         {
-            int n = Physics.OverlapSphereNonAlloc(feet + Vector3.up * EyeHeight, headClearance, _overlap, mask, QueryTriggerInteraction.Ignore);
+            var eye = feet + Vector3.up * EyeHeight;
+            if (UnderTerrain(eye)) return false;
+            int n = Physics.OverlapSphereNonAlloc(eye, headClearance, _overlap, mask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
                 if (!IsMine(_overlap[i])) return false;
             return true;
+        }
+
+        /// <summary>
+        /// True if the point is below a terrain's surface (inside the ground). An overlap test only finds the terrain
+        /// near its surface, so a camera deeper in (the top ledge of the first mountain climb, playtest) looked fine
+        /// to HeadClear and the view showed the mountain from inside. Terrain holes (cave mouths) don't count.
+        /// </summary>
+        public static bool UnderTerrain(Vector3 p, float margin = 0.15f)
+        {
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                var td = t.terrainData;
+                Vector3 local = p - t.transform.position;
+                if (local.x < 0f || local.z < 0f || local.x > td.size.x || local.z > td.size.z) continue;
+                float h = t.SampleHeight(p) + t.transform.position.y;
+                if (p.y > h - margin) continue;
+                int hx = Mathf.Clamp(Mathf.FloorToInt(local.x / td.size.x * td.holesResolution), 0, td.holesResolution - 1);
+                int hz = Mathf.Clamp(Mathf.FloorToInt(local.z / td.size.z * td.holesResolution), 0, td.holesResolution - 1);
+                if (!td.GetHoles(hx, hz, 1, 1)[0, 0]) continue;   // false = a hole here
+                return true;
+            }
+            return false;
         }
 
         void Release()
@@ -505,6 +530,12 @@ namespace Subject22.Player
             // Hang a little further from the wall until the head is clear.
             for (float o = 0f; o <= maxHangPushOut + 0.01f; o += 0.1f)
                 if (HeadClear(p + f * o)) return p + f * o;
+            // Still in the ground (the rim slopes away over the top ledge): hang further out, then lower, but never
+            // with the camera inside the mountain.
+            for (float o = maxHangPushOut + 0.1f; o <= 1.6f; o += 0.1f)
+                if (HeadClear(p + f * o)) return p + f * o;
+            for (float down = 0.2f; down <= 1.0f; down += 0.2f)
+                if (HeadClear(p + f * maxHangPushOut - Vector3.up * down)) return p + f * maxHangPushOut - Vector3.up * down;
             return p;
         }
 

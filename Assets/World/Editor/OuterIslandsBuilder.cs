@@ -16,6 +16,7 @@ namespace Subject22.World
     {
         private const string TerrainFolder = "Assets/World/Terrain";
         private const string Island2DataPath = TerrainFolder + "/TerrainData_Island02.asset";
+        private const string Island3DataPath = TerrainFolder + "/TerrainData_Island03.asset";
         private const int Island2Res = 257;
         private const float Island2MaxHeight = 80f;
 
@@ -71,20 +72,56 @@ namespace Subject22.World
             var pc = WorldLayout.PortCenter;
             h = Mathf.Lerp(h, baseY, WorldLayout.CircleMask(x, z, pc.x, pc.z, 24f, 18f));
 
-            // Flat bridge landing.
+            // Flat bridge landing, then a long gentle ramp up to the island (about 12 degrees). A 14 m blend made a
+            // 6 m bank right in front of the bridge, with the crumbling rim cut into it: the bridge ran into a pit
+            // with rock walls round it (playtest).
+            // The landing's height comes from island 1's end of the bridge, so the bridge stays nearly level
+            // (LandingY); past the flat pad the ground may climb at 10 degrees at most.
             var be = WorldLayout.Island2BridgeEnd;
-            h = Mathf.Lerp(h, be.y, WorldLayout.CircleMask(x, z, be.x, be.z, 10f, 14f));
+            float landY = LandingY;
+            h = Mathf.Lerp(h, landY, WorldLayout.CircleMask(x, z, be.x, be.z, 10f, 4f));
+            // Only round the landing: by ~60 m the ramp has reached the island's own height (about 20 m), and the
+            // cap fades out by 85 m so it never touches the lighthouse knoll or the port.
+            float fromPad = Mathf.Max(0f, Vector2.Distance(new Vector2(x, z), new Vector2(be.x, be.z)) - 10f);
+            float capped = Mathf.Min(h, landY + fromPad * Mathf.Tan(10f * Mathf.Deg2Rad));
+            h = Mathf.Lerp(h, capped, WorldLayout.CircleMask(x, z, be.x, be.z, 60f, 25f));
 
-            // Crumbling rim.
+            // Crumbling rim, except where the bridge lands.
             float edge = Island2EdgeDistance(x, z);
-            h -= (1f - WorldLayout.Smooth(0f, 8f, edge)) * 3f;
+            float crumble = 1f - WorldLayout.CircleMask(x, z, be.x, be.z, 12f, 10f);
+            h -= (1f - WorldLayout.Smooth(0f, 8f, edge)) * 3f * crumble;
             _ = c;
             return h;
+        }
+
+        static float _landingY = float.NaN;
+
+        /// <summary>Height of island 2's bridge landing: set from island 1's end of the bridge while island 2 is built.</summary>
+        public static float LandingY => float.IsNaN(_landingY) ? WorldLayout.Island2BridgeEnd.y : _landingY;
+
+        /// <summary>
+        /// Island 1's end of the bridge (found the same way as BuildBridge) plus a gentle 6 degree rise over the span:
+        /// the landing on island 2 at this height keeps the bridge under the verifier's 12 degrees.
+        /// </summary>
+        static float BridgeLandingHeight()
+        {
+            var t1 = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t1 == null) return WorldLayout.Island2BridgeEnd.y;
+            Vector3 c1 = new Vector3(WorldLayout.BridgeAnchor.x - 40f, 0f, WorldLayout.BridgeAnchor.z);
+            Vector3 c2 = WorldLayout.Island2Center; c2.y = 0f;
+            Vector3 dir = c2 - c1; dir.y = 0f; dir.Normalize();
+            Vector3 a = c1, b = c2;
+            for (int i = 0; i < 400; i++) { var n = a + dir * 0.5f; if (WorldLayout.IslandEdgeDistance(n.x, n.z) < 1.5f) break; a = n; }
+            for (int i = 0; i < 400; i++) { var n = b - dir * 0.5f; if (Island2EdgeDistance(n.x, n.z) < 1.5f) break; b = n; }
+            float aY = t1.SampleHeight(a) + t1.transform.position.y;
+            return aY + Vector3.Distance(a, b) * Mathf.Tan(6f * Mathf.Deg2Rad);
         }
 
         public static void BuildIsland2(Transform island2Root)
         {
             var c = WorldLayout.Island2Center;
+            _landingY = BridgeLandingHeight();
+            Debug.Log($"[World] Island 2 bridge landing at {_landingY:0.0} m");
 
             // ---- terrain -------------------------------------------------
             WorldAssets.EnsureFolder(TerrainFolder);
@@ -365,6 +402,49 @@ namespace Subject22.World
         // Island 3 - visual only
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// While an object of this name is under Hand_Placed, island 3 holds the team's hand edits and step 3 leaves it
+        /// alone. The Subject 22 > Island 3 menus add and remove it.
+        /// </summary>
+        public const string Island3LockName = "Island3_HandEdited";
+        public static bool Island3Locked => HandPlaced.Has(Island3LockName);
+
+        [MenuItem("Subject 22/Island 3/Lock (Keep Hand Edits)", false, 220)]
+        static void LockIsland3Menu()
+        {
+            SetIsland3Lock(true);
+            Debug.Log("[World] Island 3 locked: step 3 now leaves it alone. Save the scene (Ctrl+S).");
+        }
+
+        [MenuItem("Subject 22/Island 3/Lock (Keep Hand Edits)", true)]
+        static bool LockIsland3Valid() => !Island3Locked;
+
+        [MenuItem("Subject 22/Island 3/Rebuild (Replaces Hand Edits)", false, 221)]
+        static void RebuildIsland3Menu()
+        {
+            if (Island3Locked && !EditorUtility.DisplayDialog("Subject 22", "Replace island 3's hand edits with a fresh build?", "Replace", "Cancel")) return;
+            SetIsland3Lock(false);
+            var root = GameObject.Find("World_Root/ISLAND_03_DISTANT")?.transform;
+            if (root == null) { Debug.LogWarning("[World] No World_Root/ISLAND_03_DISTANT"); return; }
+            for (int i = root.childCount - 1; i >= 0; i--) Object.DestroyImmediate(root.GetChild(i).gameObject);
+            BuildIsland3(root);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        }
+
+        public static void SetIsland3Lock(bool on)
+        {
+            var root = HandPlaced.Root(on);
+            var existing = root != null ? root.Find(Island3LockName) : null;
+            if (on && existing == null)
+            {
+                var go = new GameObject(Island3LockName);
+                Undo.RegisterCreatedObjectUndo(go, "Lock island 3");
+                go.transform.SetParent(root, false);
+            }
+            else if (!on && existing != null) Undo.DestroyObjectImmediate(existing.gameObject);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        }
+
         public static void BuildIsland3(Transform island3Root)
         {
             island3Root.position = Vector3.zero;
@@ -380,7 +460,7 @@ namespace Subject22.World
 
             var mesh = Island01Builder.BuildRockChunk("Island03_LowPoly", edge, top, new Vector2(-10f, 6f), 160f, 71f, ring: 40, bands: 6);
             // Cap the top with a fan so the chunk is solid from above.
-            mesh = AddTopCap(mesh, 40, new Vector3(c.x, c.y + 8f, c.z));
+            mesh = AddTopCap(mesh, 40, new Vector3(c.x, c.y - 4f, c.z));   // under the terrain top
             SaveMesh(mesh, TerrainFolder + "/Island03_LowPoly.asset");
 
             var go = new GameObject("LowPoly_Island03_Mesh");
@@ -392,32 +472,225 @@ namespace Subject22.World
             mr.receiveShadows = false;
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
-            // Ruined city silhouette: a few broken towers.
+            // A grassy terrain top like islands 1 and 2 (same layers and material), cut to the rock's outline.
+            bool Inside(float x, float z, float margin)
+            {
+                float ang = Mathf.Atan2(z - c.z, x - c.x);
+                if (ang < 0f) ang += Mathf.PI * 2f;
+                return Vector2.Distance(new Vector2(x, z), new Vector2(c.x, c.z)) < Vector2.Distance(edge(ang), new Vector2(c.x, c.z)) - margin;
+            }
+            const float tSize = 360f, tBase = -20f, tHeight = 60f;
+            const int tRes = 257;
+            if (AssetDatabase.LoadAssetAtPath<TerrainData>(Island3DataPath) != null) AssetDatabase.DeleteAsset(Island3DataPath);
+            var td = new TerrainData { name = "TerrainData_Island03" };
+            td.heightmapResolution = tRes;
+            td.size = new Vector3(tSize, tHeight, tSize);
+            AssetDatabase.CreateAsset(td, Island3DataPath);
+            float tx0 = c.x - tSize * 0.5f, tz0 = c.z - tSize * 0.5f, ty0 = c.y + tBase;
+            float tCell = tSize / (tRes - 1);
+            var th = new float[tRes, tRes];
+            for (int z = 0; z < tRes; z++)
+                for (int x = 0; x < tRes; x++)
+                    th[z, x] = Mathf.Clamp01((top(tx0 + x * tCell, tz0 + z * tCell) - ty0) / tHeight);
+            td.SetHeights(0, 0, th);
+            int thr = td.holesResolution;
+            var tholes = new bool[thr, thr];
+            for (int z = 0; z < thr; z++)
+                for (int x = 0; x < thr; x++)
+                    tholes[z, x] = Inside(tx0 + (x + 0.5f) * tSize / thr, tz0 + (z + 0.5f) * tSize / thr, 0f);
+            td.SetHoles(0, 0, tholes);
+            td.terrainLayers = Island01Builder.LoadTerrainLayers();
+            var tgo = Terrain.CreateTerrainGameObject(td);
+            tgo.name = "Terrain_Island03";
+            tgo.transform.SetParent(island3Root, false);
+            tgo.transform.position = new Vector3(tx0, ty0, tz0);
+            var terrain = tgo.GetComponent<Terrain>();
+            Object.DestroyImmediate(tgo.GetComponent<TerrainCollider>());   // out of reach: nothing to stand on
+            var islandMat = AssetDatabase.LoadAssetAtPath<Material>(WorldAssets.MaterialFolder + "/M_Terrain_Island01.mat");
+            if (islandMat != null) terrain.materialTemplate = islandMat;
+            terrain.drawInstanced = true;
+            terrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            terrain.treeDistance = 2500f;          // seen from ~800 m
+            terrain.treeBillboardDistance = 250f;
+            terrain.basemapDistance = 1500f;
+            terrain.heightmapPixelError = 8f;
+            float GroundY(float x, float z) => terrain.SampleHeight(new Vector3(x, 0f, z)) + ty0;
+
             var ruinMat = WorldAssets.Get("M_ConcreteDark", new Color(0.3f, 0.3f, 0.32f));
+            var lh = WorldLayout.Island3Lighthouse;
             var ruins = new GameObject("LowPoly_Ruins_Silhouette");
             ruins.transform.SetParent(island3Root, false);
             var rng = new System.Random(22);
-            for (int i = 0; i < 14; i++)
+            float R() => (float)rng.NextDouble();
+
+            // The ruined city: the Flooded Grounds buildings at their real size (next to the 32 m lighthouse; scaled
+            // up they looked like giants), leaning a little and sunk in as if half fallen, kept apart from each other.
+            // Four broken high-rise stumps behind them give the skyline some height.
+            string[] cityPrefabs = { "Pref_BrickHouse_A", "Pref_BrickHouse_B", "Pref_BrickHouse_C", "Pref_IndBuilding1_A",
+                                     "Pref_IndBuilding1_B", "Pref_IndBuilding2_A", "Pref_IndBuilding2_B", "Pref_Cabin1_A",
+                                     "Pref_Cabin2_A", "Pref_Church1_A" };
+            var taken = new System.Collections.Generic.List<Bounds> { new Bounds(new Vector3(lh.x, c.y, lh.z), new Vector3(30f, 400f, 30f)) };
+            int placed = 0;
+            for (int i = 0; i < 200 && placed < 30; i++)
             {
-                float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float d = (float)rng.NextDouble() * 90f;
-                float hgt = 12f + (float)rng.NextDouble() * 45f;
-                var p = new Vector3(c.x + Mathf.Cos(ang) * d, c.y + 6f + hgt * 0.5f, c.z + Mathf.Sin(ang) * d);
-                var b = WorldAssets.Box(ruins.transform, "Ruin_" + i, Vector3.zero, new Vector3(8f + (float)rng.NextDouble() * 10f, hgt, 8f + (float)rng.NextDouble() * 10f), ruinMat, false);
-                b.transform.position = p;
-                b.transform.rotation = Quaternion.Euler((float)rng.NextDouble() * 6f, (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 6f);
-                b.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                float ang = R() * Mathf.PI * 2f, dist = 10f + R() * 100f;
+                float x = c.x + Mathf.Cos(ang) * dist, z = c.z + Mathf.Sin(ang) * dist;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDressing.Prefab(cityPrefabs[placed % cityPrefabs.Length]));
+                if (prefab == null) break;
+                var b0 = (GameObject)PrefabUtility.InstantiatePrefab(prefab, ruins.transform);
+                b0.transform.localScale = Vector3.one * (0.9f + R() * 0.3f);
+                b0.transform.rotation = Quaternion.Euler(R() * 4f - 2f, R() * 360f, R() * 4f - 2f);
+                b0.transform.position = new Vector3(x, 0f, z);
+                var bb = PrefabDressing.Bounds(b0);
+                var flat = new Bounds(new Vector3(bb.center.x, c.y, bb.center.z), new Vector3(bb.size.x + 4f, 400f, bb.size.z + 4f));
+                bool clash = false;
+                foreach (var t in taken) if (t.Intersects(flat)) { clash = true; break; }
+                if (clash) { Object.DestroyImmediate(b0); continue; }
+                taken.Add(flat);
+                b0.name = "Ruin_" + placed;
+                b0.transform.position += Vector3.up * (GroundY(x, z) - bb.min.y - 0.5f - R() * 1f);
+                placed++;
+            }
+            int towers = placed > 0 ? 4 : 14;   // without the pack: the old grey-box city
+            for (int i = 0; i < towers; i++)
+            {
+                float ang = R() * Mathf.PI * 2f, dist = 30f + R() * 70f;
+                float x = c.x + Mathf.Cos(ang) * dist, z = c.z + Mathf.Sin(ang) * dist;
+                float hgt = placed > 0 ? 14f + R() * 10f : 12f + R() * 45f;
+                var t = WorldAssets.Box(ruins.transform, "Tower_" + i, Vector3.zero, new Vector3(7f + R() * 4f, hgt, 7f + R() * 4f), ruinMat, false);
+                t.transform.position = new Vector3(x, GroundY(x, z) + hgt * 0.5f - 1f, z);
+                t.transform.rotation = Quaternion.Euler(R() * 6f, R() * 90f, R() * 6f);
             }
 
-            // Distant lighthouse + blinking beacon.
-            var lh = WorldLayout.Island3Lighthouse;
-            var tower = WorldAssets.Cylinder(island3Root, "LowPoly_Lighthouse", Vector3.zero, new Vector3(6f, (lh.y - c.y) * 0.5f, 6f), ruinMat, false);
-            tower.transform.position = new Vector3(lh.x, (lh.y + c.y) * 0.5f, lh.z);
-            tower.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The signalman's lighthouse: the same model as island 2's, 32 m tall.
+            float lhGround = GroundY(lh.x, lh.z);
+            Vector3 lampAt = lh;
+            var lhPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDressing.Prefab("LightHouse_A"));
+            if (lhPrefab != null)
+            {
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(lhPrefab, island3Root);
+                model.name = "Island03_Lighthouse";
+                model.transform.position = new Vector3(lh.x, lhGround, lh.z);
+                var mb = PrefabDressing.Bounds(model);
+                model.transform.localScale = Vector3.one * (32f / Mathf.Max(1f, mb.size.y));
+                mb = PrefabDressing.Bounds(model);
+                model.transform.position += Vector3.up * (lhGround - mb.min.y - 0.5f);
+                mb = PrefabDressing.Bounds(model);
+                // Centred where Dineth's lighthouse stood (WorldLayout.Island3Lighthouse); the model's pivot is off-centre.
+                model.transform.position += new Vector3(lh.x - mb.center.x, 0f, lh.z - mb.center.z);
+                mb = PrefabDressing.Bounds(model);
+                lampAt = new Vector3(mb.center.x, mb.max.y - mb.size.y * 0.12f, mb.center.z);   // the lamp room under the roof
+            }
+            else
+            {
+                var tower = WorldAssets.Cylinder(island3Root, "LowPoly_Lighthouse", Vector3.zero, new Vector3(6f, (lh.y - lhGround) * 0.5f, 6f), ruinMat, false);
+                tower.transform.position = new Vector3(lh.x, (lh.y + lhGround) * 0.5f, lh.z);
+                lampAt = lh + Vector3.up * 2f;
+            }
 
+            // Ground: grass with mud patches, rock on the steep bits, dirt round the buildings and the lighthouse.
+            taken.Add(new Bounds(new Vector3(lh.x, c.y, lh.z), new Vector3(22f, 400f, 22f)));
+            foreach (Transform t in ruins.transform)
+            {
+                var tb = PrefabDressing.Bounds(t.gameObject);
+                taken.Add(new Bounds(new Vector3(tb.center.x, c.y, tb.center.z), new Vector3(tb.size.x + 2f, 400f, tb.size.z + 2f)));
+            }
+            int ares = 256;
+            td.alphamapResolution = ares;
+            var amap = new float[ares, ares, td.terrainLayers.Length];
+            float astep = tSize / ares;
+            for (int z = 0; z < ares; z++)
+                for (int x = 0; x < ares; x++)
+                {
+                    float wx = tx0 + (x + 0.5f) * astep, wz = tz0 + (z + 0.5f) * astep;
+                    float slope = td.GetSteepness((x + 0.5f) / ares, (z + 0.5f) / ares);
+                    float rock = WorldLayout.Smooth(24f, 38f, slope);
+                    var pt = new Vector3(wx, c.y, wz);
+                    float dirt = 0f;
+                    foreach (var b in taken) if (b.Contains(pt)) { dirt = 0.85f; break; }
+                    dirt *= 1f - rock;
+                    float grass = Mathf.Clamp01(1f - rock - dirt);
+                    float mud = grass * 0.4f * Island01Builder.Fbm(wx * 0.05f, wz * 0.05f, 2);
+                    grass -= mud;
+                    amap[z, x, 0] = grass;
+                    amap[z, x, 1] = mud;
+                    amap[z, x, 2] = rock;
+                    if (amap.GetLength(2) > 5) amap[z, x, 5] = dirt; else amap[z, x, 1] += dirt;
+                }
+            td.SetAlphamaps(0, 0, amap);
+
+            // Trees: island 1's trees (not its fences), in groves round the town and thinning into it.
+            var t1 = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            int trees = 0;
+            if (t1 != null && t1.terrainData.treeInstances.Length > 0)
+            {
+                var src = t1.terrainData;
+                td.treePrototypes = src.treePrototypes;
+                td.RefreshPrototypes();
+                var templates = new System.Collections.Generic.List<TreeInstance>();
+                foreach (var ti in src.treeInstances)
+                {
+                    var pr = src.treePrototypes[ti.prototypeIndex].prefab;
+                    if (pr != null && !pr.name.ToLowerInvariant().Contains("fence")) templates.Add(ti);
+                }
+                var inst = new System.Collections.Generic.List<TreeInstance>();
+                for (int i = 0; i < 6000 && trees < 700 && templates.Count > 0; i++)
+                {
+                    float x = tx0 + R() * tSize, z = tz0 + R() * tSize;
+                    if (!Inside(x, z, 5f)) continue;
+                    float grove = Mathf.PerlinNoise(x * 0.03f + 7.1f, z * 0.03f + 3.9f);
+                    float fromTown = Vector2.Distance(new Vector2(x, z), new Vector2(c.x, c.z));
+                    if (R() > Mathf.InverseLerp(0.3f, 0.7f, grove) * Mathf.InverseLerp(40f, 110f, fromTown) + 0.05f) continue;
+                    float u = (x - tx0) / tSize, v = (z - tz0) / tSize;
+                    if (td.GetSteepness(u, v) > 32f) continue;
+                    var at = new Vector3(x, c.y, z);
+                    bool hit = false;
+                    foreach (var b in taken) if (b.Contains(at)) { hit = true; break; }
+                    if (hit) continue;
+                    var tree = templates[(int)(R() * templates.Count) % templates.Count];
+                    tree.position = new Vector3(u, td.GetInterpolatedHeight(u, v) / tHeight, v);
+                    tree.rotation = R() * Mathf.PI * 2f;
+                    inst.Add(tree);
+                    trees++;
+                }
+                td.SetTreeInstances(inst.ToArray(), true);
+            }
+            EditorUtility.SetDirty(td);
+            Debug.Log($"[World] Island 3: {placed} buildings, {trees} trees");
+
+            // A band of cloud under the island, like the haze the other islands float in.
+            var clouds = CreatureLook.NewSystem(island3Root, "Island03_CloudBand", Vector3.zero);
+            clouds.transform.position = new Vector3(c.x, c.y - 45f, c.z);
+            var cm = clouds.main;
+            cm.loop = true; cm.prewarm = true; cm.playOnAwake = true; cm.duration = 40f;
+            cm.startLifetime = new ParticleSystem.MinMaxCurve(50f, 80f);
+            cm.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
+            cm.startSize = new ParticleSystem.MinMaxCurve(60f, 110f);
+            cm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            cm.startColor = new ParticleSystem.MinMaxGradient(new Color(0.92f, 0.94f, 0.97f, 0.42f), new Color(0.8f, 0.83f, 0.88f, 0.3f));
+            cm.maxParticles = 90; cm.simulationSpace = ParticleSystemSimulationSpace.World;
+            var ce = clouds.emission; ce.rateOverTime = 1.4f;
+            var cs = clouds.shape; cs.shapeType = ParticleSystemShapeType.Donut; cs.radius = 150f; cs.donutRadius = 45f; cs.rotation = new Vector3(90f, 0f, 0f);
+            var cc = clouds.colorOverLifetime; cc.enabled = true; cc.color = CreatureLook.Fade(0.15f, 0.8f);
+            var cr = clouds.GetComponent<ParticleSystemRenderer>();
+            cr.sharedMaterial = CreatureLook.ParticleMaterial("M_FX_CloudPuff", CreatureLook.DotTexture(), false);
+            cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            cr.receiveShadows = false;
+            cr.maxParticleSize = 5f;
+            clouds.gameObject.AddComponent<NightDimmer>();
+
+            // Scenery only: no shadows, no colliders anywhere on the island.
+            foreach (var col in island3Root.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+            foreach (var rend in island3Root.GetComponentsInChildren<Renderer>(true))
+            {
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
+
+            // The blinking beacon in the lamp room: dim by day, bright with a big halo at night (BeaconBlink).
             var beacon = new GameObject("Distant_Lighthouse_Beacon");
             beacon.transform.SetParent(island3Root, false);
-            beacon.transform.position = lh + Vector3.up * 2f;
+            beacon.transform.position = lampAt;
             var light = beacon.AddComponent<Light>();
             light.type = LightType.Point;
             light.range = 120f;
@@ -429,12 +702,63 @@ namespace Subject22.World
             var blink = beacon.AddComponent<BeaconBlink>();
             blink.glow = glow.GetComponent<Renderer>();
             blink.beaconLight = light;
-            blink.enabledOnStart = false; // turned on by the Act VI / VII story scripts
+            blink.enabledOnStart = false; // turned on by the Act VII story (LighthouseEnding: the binoculars)
+
+            // Its light is turned on island 2: a beam from the lamp room to the island 2 lighthouse gallery, blinking
+            // with the beacon at night. Head-on (from the gallery) it reads as a bright flash; from the side, a beam.
+            var gallery = GameObject.Find("SignalFire_GlassLens_Point");
+            Vector3 target = gallery != null ? gallery.transform.position : WorldLayout.LighthouseCenter + Vector3.up * 38f;
+            var beamMesh = BeamCone(180f, 0.8f, 14f, 24);
+            SaveMesh(beamMesh, TerrainFolder + "/Island03_BeaconBeam.asset");
+            var beam = new GameObject("Beacon_Beam");
+            beam.transform.SetParent(beacon.transform, false);
+            beam.transform.rotation = Quaternion.LookRotation(target - lampAt);
+            beam.AddComponent<MeshFilter>().sharedMesh = beamMesh;
+            var beamR = beam.AddComponent<MeshRenderer>();
+            var fade = CreatureLook.MakeTexture("T_FX_BeamFade", 64, (u, v) => new Color(1f, 1f, 1f, Mathf.Pow(1f - v, 1.6f)));
+            var beamMat = CreatureLook.ParticleMaterial("M_FX_BeaconBeam", fade, true);
+            beamMat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.55f, 0.55f));
+            beamMat.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(beamMat);
+            beamR.sharedMaterial = beamMat;
+            beamR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            beamR.receiveShadows = false;
+            beamR.enabled = false;
+            blink.beam = beamR;
+            light.type = LightType.Spot;   // and the light itself shines that way
+            light.transform.rotation = Quaternion.LookRotation(target - lampAt);
+            beam.transform.localRotation = Quaternion.identity;   // turned with the beacon
+            light.spotAngle = 30f;
+            light.range = 200f;
         }
 
         // ------------------------------------------------------------------
         // Helpers
         // ------------------------------------------------------------------
+
+        /// <summary>An open cone along +Z: radius r0 at the apex end, r1 at `length`; v runs 0 → 1 along it.</summary>
+        private static Mesh BeamCone(float length, float r0, float r1, int sides)
+        {
+            var v = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var t = new System.Collections.Generic.List<int>();
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = i / (float)sides * Mathf.PI * 2f;
+                var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                v.Add(dir * r0); uv.Add(new Vector2(i / (float)sides, 0f));
+                v.Add(dir * r1 + Vector3.forward * length); uv.Add(new Vector2(i / (float)sides, 1f));
+            }
+            for (int i = 0; i < sides; i++)
+            {
+                int k = i * 2;
+                t.AddRange(new[] { k, k + 1, k + 2, k + 2, k + 1, k + 3 });
+            }
+            var m = new Mesh { name = "Island03_BeaconBeam" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
 
         private static Mesh AddTopCap(Mesh mesh, int ring, Vector3 centre)
         {

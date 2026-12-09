@@ -167,13 +167,15 @@ namespace Subject22.World
 
             DetachUserCone();
             ClearChildren(island2);
-            ClearChildren(island3);
+            bool keep3 = OuterIslandsBuilder.Island3Locked;   // hand-edited: Subject 22 > Island 3 > Lock
+            if (!keep3) ClearChildren(island3);
 
             OuterIslandsBuilder.BuildIsland2(island2);
             if (painted2 != null)
                 UnityEngine.Debug.Log("[World] Island 2: " + TerrainPaintKeeper.Restore(island2.Find("Terrain_Island02").GetComponent<Terrain>(), painted2));
             OuterIslandsBuilder.BuildBridge(island2, t1, island2.Find("Terrain_Island02").GetComponent<Terrain>());
-            OuterIslandsBuilder.BuildIsland3(island3);
+            if (keep3) UnityEngine.Debug.Log("[World] Island 3 is locked (hand-edited): left as it is");
+            else OuterIslandsBuilder.BuildIsland3(island3);
         }
 
         // ---- step 4 -------------------------------------------------------

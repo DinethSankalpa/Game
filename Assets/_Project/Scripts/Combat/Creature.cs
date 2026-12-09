@@ -747,7 +747,6 @@ namespace Subject22.Combat
                     break;
                 case State.Dead:
                     roll = 82f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_deathT / 0.7f));
-                    bob = -_halfWidth * 0.5f * Mathf.Clamp01(_deathT / 0.7f);
                     break;
             }
             // F5: the hit jolt, on top of the state's pose (it doesn't move the creature's real position).
@@ -762,6 +761,25 @@ namespace Subject22.Combat
             }
             transform.position = _pos + push + Vector3.up * (_footOffset + bob);
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f) * Quaternion.Euler(pitch, 0f, roll) * modelRotation;
+            if (_state == State.Dead) RestOnGround(Mathf.Clamp01(_deathT / 0.7f));
+        }
+
+        /// <summary>
+        /// Dead, it rolls onto its side round its feet, which swung the far side of a wide body (the bear) under the
+        /// ground (playtest). Lift it so the lowest corner of its body box lies on the ground, a little sunk in.
+        /// </summary>
+        void RestOnGround(float k)
+        {
+            var box = GetComponent<BoxCollider>();
+            if (box == null || k <= 0f) return;
+            Vector3 c = box.center, e = box.size * 0.5f;
+            float low = float.MaxValue;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+                low = Mathf.Min(low, transform.TransformPoint(corner).y);
+            }
+            transform.position += Vector3.up * ((_pos.y + 0.04f - low) * k);   // _pos is on the ground it stood on
         }
 
         void UpdateTelegraph()

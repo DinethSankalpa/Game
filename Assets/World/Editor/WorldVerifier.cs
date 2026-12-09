@@ -43,6 +43,7 @@ namespace Subject22.World
             CheckCave(r);
             CheckBunkers(r);
             CheckIsland2AndBridge(r);
+            CheckIsland3(r);
             CheckLandmarks(r);
             CheckProps(r);
             CheckDressing(r);
@@ -929,6 +930,57 @@ namespace Subject22.World
             return false;
         }
 
+        /// <summary>
+        /// Island 3 (scenery only, MAP_LAYOUT): the far lighthouse must read from island 2's gallery, where the
+        /// binoculars beat looks at it, and nothing there may be reached or stood on.
+        /// </summary>
+        private static void CheckIsland3(Report r)
+        {
+            var root = GameObject.Find("World_Root/ISLAND_03_DISTANT");
+            var beaconGo = GameObject.Find("Distant_Lighthouse_Beacon");
+            if (root == null || beaconGo == null) return;   // reported by CheckIsland2AndBridge
+            var blink = beaconGo.GetComponent<BeaconBlink>();
+            r.Check(blink != null && blink.glow != null && blink.beaconLight != null, "island 3: the beacon has no blink, glow or light (run step 3)");
+            if (blink != null) r.Check(!blink.enabledOnStart, "island 3: the beacon blinks from the start (the binoculars beat should switch it on)");
+            if (blink != null && blink.beam != null)
+            {
+                var gal = GameObject.Find("SignalFire_GlassLens_Point");
+                if (gal != null)
+                {
+                    float off = Vector3.Angle(blink.beam.transform.forward, gal.transform.position - beaconGo.transform.position);
+                    r.Check(off < 3f, $"island 3: the beacon's beam points {off:0} degrees away from the island 2 lighthouse (run step 3)");
+                }
+            }
+            else r.Check(false, "island 3: the beacon has no beam turned on island 2 (run step 3)");
+            int solid = 0;
+            foreach (var c in root.GetComponentsInChildren<Collider>(true)) if (c.enabled) solid++;
+            r.Check(solid == 0, $"island 3: {solid} collider(s) on it; it must stay out of reach (run step 3)");
+            r.Warn(root.transform.Find("Island03_Lighthouse") != null, "island 3: no lighthouse model (LightHouse_A missing? run step 0), a grey cylinder stands in");
+            r.Warn(root.transform.Find("Island03_CloudBand") != null, "island 3: no cloud band under it (run step 3)");
+            var t3 = root.transform.Find("Terrain_Island03")?.GetComponent<Terrain>();
+            r.Check(t3 != null, "island 3: no grass terrain on top (run step 3)");
+            if (t3 != null) r.Warn(t3.terrainData.treeInstances.Length > 100, $"island 3: only {t3.terrainData.treeInstances.Length} trees (island 1's trees missing?)");
+
+            // From the gallery's binoculars spot: in sight, inside the camera's draw distance and not lost in the fog.
+            var scope = GameObject.Find("Point_Binoculars");
+            if (scope == null) { r.Warn(false, "island 3: no Point_Binoculars on the lighthouse gallery to check the view from (run step 6)"); return; }
+            Vector3 eye = scope.transform.position + Vector3.up * 0.45f, to = beaconGo.transform.position;
+            float dist = Vector3.Distance(eye, to);
+            Physics.SyncTransforms();
+            string blocker = null;
+            foreach (var h in Physics.RaycastAll(eye, (to - eye).normalized, dist, ~0, QueryTriggerInteraction.Ignore))
+                if (h.collider.gameObject != scope && h.collider.GetComponentInParent<Subject22.Player.FirstPersonController>() == null) { blocker = h.collider.name; break; }
+            r.Check(blocker == null, $"island 3: the view from the gallery binoculars to the far beacon is blocked by {blocker}");
+            var player = Object.FindAnyObjectByType<Subject22.Player.FirstPersonController>();
+            var cam = player != null ? player.GetComponentInChildren<Camera>() : null;
+            if (cam != null) r.Check(cam.farClipPlane > dist * 1.2f, $"island 3: the beacon is {dist:0} m away but the camera only draws to {cam.farClipPlane:0} m");
+            if (RenderSettings.fog && RenderSettings.fogMode == FogMode.Exponential)
+            {
+                float clear = Mathf.Exp(-RenderSettings.fogDensity * dist);
+                r.Warn(clear > 0.4f, $"island 3: the fog hides {100f * (1f - clear):0}% of it at {dist:0} m");
+            }
+        }
+
         private static void CheckIsland2AndBridge(Report r)
         {
             var t2 = GameObject.Find("Terrain_Island02");
@@ -938,6 +990,19 @@ namespace Subject22.World
             r.Check(Exists("Distant_Lighthouse_Beacon"), "island 3 beacon missing");
             if (t2 != null)
             {
+                // The ground past the bridge end climbs gently (it was a pit with a 6 m bank, playtest).
+                var t2t = t2.GetComponent<Terrain>();
+                Vector3 land = WorldLayout.Island2BridgeEnd, inward = WorldLayout.Island2Center - land;
+                inward.y = 0f; inward.Normalize();
+                float steepest = 0f, at = 0f;
+                for (float s = 0f; s < 44f; s += 2f)
+                {
+                    Vector3 p0 = land + inward * s, p1 = land + inward * (s + 2f);
+                    float k = Mathf.Abs(t2t.SampleHeight(p1) - t2t.SampleHeight(p0)) / 2f;
+                    if (k > steepest) { steepest = k; at = s; }
+                }
+                float deg = Mathf.Atan(steepest) * Mathf.Rad2Deg;
+                r.Check(deg < 20f, $"island 2: the ground past the bridge end climbs at {deg:0} degrees, {at:0} m in (20 at most; run step 3)");
                 bool hit = RayDown(WorldLayout.Island2Center, 300f, out var h);
                 r.Check(hit, "island 2 ground not solid at its centre");
 
@@ -1228,6 +1293,21 @@ namespace Subject22.World
             int ledges = 0;
             foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
             r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
+            // Hanging from each ledge, the camera can find a spot outside the mountain (the top ledge of the first
+            // climb had it inside the ground, playtest). Same spot as PlayerTraversal.HangPoint: 1.95 m under the top,
+            // eyes 1.6 m over the feet, moved up to 1.6 m out from the wall.
+            var buried = new List<string>();
+            foreach (var c in Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None))
+            {
+                if (c.isTrigger || !c.name.StartsWith("ClimbLedge")) continue;
+                Vector3 f = c.transform.forward; f.y = 0f; f.Normalize();
+                Vector3 hang = c.bounds.center + f * (c.size.z * 0.5f * c.transform.lossyScale.z + 0.4f);
+                hang.y = c.bounds.max.y - 1.95f + 1.6f;
+                bool ok = false;
+                for (float o = 0f; o <= 1.6f && !ok; o += 0.1f) ok = !Subject22.Player.PlayerTraversal.UnderTerrain(hang + f * o);
+                if (!ok) buried.Add(c.transform.parent.parent.name + "/" + c.name);
+            }
+            r.Check(buried.Count == 0, $"hanging from {buried.Count} climb ledge(s) puts the camera inside the mountain: {string.Join(", ", buried)}");
         }
 
         // Act VI waterfall descent (TODO W1, W2): the platforms are real, flat, open floors fixed to the cliff,
