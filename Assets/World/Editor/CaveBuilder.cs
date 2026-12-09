@@ -376,6 +376,10 @@ namespace Subject22.World
                     new Vector2(2.6f, ceil + 0.6f), 1.7f, 23 + side, 1.0f, CaveTint, true);
         }
 
+        /// <summary>The cave-exit camp (campfire at RockShelter, bedroll 1.6 m right, 2.3 m back): kept clear of boulders.</summary>
+        public static Vector2 CampClear => new Vector2(WorldLayout.RockShelter.x + 0.8f, WorldLayout.RockShelter.z - 1.15f);
+        public const float CampClearRadius = 3f;
+
         private static void BuildPortal(Transform parent, string name, Vector3 mouth, Vector3 outward, Material rock, float length)
         {
             var portal = new GameObject(name).transform;
@@ -395,6 +399,9 @@ namespace Subject22.World
                 float side = (i % 2 == 0 ? -1f : 1f) * (3.6f + (i % 3) * 0.9f);
                 Vector3 offset = right * side + forward * (2.5f + i * 1.6f);
                 float scale = 1.6f + (i % 3) * 0.9f;
+                // Not in the cave-exit camp between its campfire and the bedroll (play-test: a stone sat between them).
+                var at = mouth + offset;
+                if (Vector2.Distance(new Vector2(at.x, at.z), CampClear) < CampClearRadius) continue;
                 var b = WorldAssets.Sphere(boulders, $"Boulder_{i}", offset + Vector3.up * 0.6f,
                     new Vector3(scale, scale * 0.75f, scale * 1.1f), rock);
                 b.transform.localRotation = Quaternion.Euler(i * 23f, i * 41f, i * 17f);

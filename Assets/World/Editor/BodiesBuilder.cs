@@ -49,6 +49,7 @@ namespace Subject22.World
 
         public static string Build()
         {
+            TerrainPaintKeeper.RefreshColliders();   // terrain holes (the cave mouth) up to date before placing
             Physics.SyncTransforms();
             var made = new List<string>();
             foreach (var b in Bodies) if (PlaceBody(b)) made.Add(b.name);
@@ -91,6 +92,10 @@ namespace Subject22.World
             var bounds = RenderBounds(go);
             var floor = Floor(new Vector3(spot.x, spot.y, spot.z));
             go.transform.position += new Vector3(spot.x - bounds.center.x, floor - bounds.min.y + 0.01f, spot.z - bounds.center.z);
+            Physics.SyncTransforms();
+            var lying = RenderBounds(go);
+            Debug.Log($"[World] {b.name} at {lying.center:F1}: " + (GroundProbe.Floor(lying.center, 0.2f, 3f, go.transform, out var under)
+                ? $"rests on {GroundProbe.Describe(under)}, lowest point {lying.min.y - under.point.y:0.00} m above it" : "nothing below it"));
             foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 smr.updateWhenOffscreen = false;
@@ -109,7 +114,7 @@ namespace Subject22.World
         /// <summary>The ground or floor under p: the highest collider hit from a little above p, else the terrain.</summary>
         static float Floor(Vector3 p)
         {
-            if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore)) return hit.point.y;
+            if (GroundProbe.Floor(p, 1.2f, 4.8f, null, out var hit)) return hit.point.y;   // skips terrain holes
             float best = float.MinValue;
             foreach (var t in Terrain.activeTerrains)
             {

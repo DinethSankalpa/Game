@@ -150,6 +150,8 @@ namespace Subject22.Story
             var inv = _user != null ? _user.Inventory : null;
             if (inv != null && battery != null) inv.Add(battery, batteries);
             ScreenUI.Hint(battery != null ? $"Took {batteries} batteries out of the clock. It stops ticking." : "The clock stops ticking.", 3f);
+            // Play-test: say what comes next, so the player heads home (Docs/VOICE_LINES.md A1_23).
+            ScreenUI.Say("Two batteries. Still good. That's what I came for. Let's go home.", 4f);
             Finish(true);
         }
 

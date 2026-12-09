@@ -135,7 +135,7 @@ island 1 (for example the rise by the bunker) is kept by step 1 while **Subject 
 Heights** is ticked (the default); untick it only to regenerate the ground from the code.
 
 **Testing.** **Esc > Developer mode: ON** shows toggles for free roam (no act gates), fly (V, G), one-hit kills,
-quick travel (F2-F12) and developer keys (F1 help, J completes the objective). It is off at every start.
+quick travel (F2-F12) and developer keys (F1 help, J completes the objective, L gives the Tier 2 crowbar). It is off at every start.
 The save file is `save_2042.json` in `%USERPROFILE%/AppData/LocalLow/<company>/<product>/`; delete it to test
 a first start.
 

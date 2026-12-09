@@ -450,7 +450,8 @@ namespace Subject22.World
             Box(shelter, "Overhang_BackWall", shelter.position + new Vector3(0f, 2f, -5.5f), new Vector3(8f, 4.5f, 1.5f), rock);
             var fire = WorldAssets.Cylinder(shelter, "Campfire", Vector3.zero, new Vector3(1.2f, 0.1f, 1.2f), _concreteDark);
             fire.transform.position = shelter.position + new Vector3(0f, 0.1f, 0f);
-            Box(shelter, "Bedroll", shelter.position + new Vector3(1.5f, 0.1f, -3.5f), new Vector3(0.9f, 0.15f, 2f), _fabric);
+            // In the firelight (play-test: 3.8 m from the fire, the bag couldn't be seen at night): its foot ~1.3 m from the fire.
+            Box(shelter, "Bedroll", shelter.position + new Vector3(1.6f, 0.1f, -2.3f), new Vector3(0.9f, 0.15f, 2f), _fabric);
             Marker(shelter, "FastTravel_Campsite2", new Vector3(0f, 0.5f, 0f), "Campsite #2 (eat, craft, sleep, fast travel).");
 
             // Dock on the lake's west shore with the boat + lantern (Act IV).

@@ -445,6 +445,13 @@ namespace Subject22.World
                 var b2 = StoneLibrary.RenderBounds(clock.gameObject);
                 clock.position += new Vector3(b.center.x - b2.center.x, b.min.y - b2.min.y, b.center.z - b2.center.z);
             }
+            if (clock != null && clock.name == "PickupModel")
+            {
+                // Play-test: the dial showed as a small ellipse, and there was no battery box on the back.
+                float restY = StoneLibrary.RenderBounds(clock.gameObject).min.y;
+                DressClock(clock);
+                clock.position += Vector3.up * (restY - StoneLibrary.RenderBounds(clock.gameObject).min.y);   // still lying on the boards
+            }
             if (clock == null) { ColliderTarget(m, Placeholder.Box); clock = m.Find("Placeholder"); }   // no clock model at all
             var beat = GetOrAdd<Subject22.Story.ClockBeat>(m.gameObject);
             beat.Configure(Item("Battery"), 2, clock != null ? clock : m);
@@ -453,6 +460,101 @@ namespace Subject22.World
             var floorAt = clock != null ? StoneLibrary.RenderBounds(clock.gameObject).center : m.position;
             AbandonedDressing.Debris(m.parent != null ? m.parent : m, "Clock_Rubble", new Vector3(floorAt.x, m.position.y, floorAt.z), 1.1f, 14, 22);
             return true;
+        }
+
+        /// <summary>Where the white dial is in Clock.jpg (a photo of a clock on a wall), as a texture scale and offset.</summary>
+        static readonly Vector2 DialScale = new Vector2(985f / 2654f, 1019f / 3868f), DialOffset = new Vector2(795f / 2654f, 1f - 2437f / 3868f);
+
+        /// <summary>
+        /// The clock model maps the whole photo onto its face, so the dial was a small ellipse in a white field. A disc
+        /// with just the dial (cropped by texture scale and offset) lies on the face, and a black battery box sits on the
+        /// back, where the close-up (ClockBeat) turns the clock over to show it. The face is the model's thinnest axis,
+        /// on its + side (ClockBeat shows +Z to the camera first).
+        /// </summary>
+        static void DressClock(Transform model)
+        {
+            foreach (var n in new[] { "Clock_Dial", "Clock_BatteryBox" })
+            {
+                var old = model.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            bool any = false;
+            var lb = new Bounds();
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, ((i & 4) >> 1) - 1));
+                    var lp = model.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (!any) { lb = new Bounds(lp, Vector3.zero); any = true; } else lb.Encapsulate(lp);
+                }
+            }
+            if (!any) return;
+            int thin = lb.size.z <= lb.size.x && lb.size.z <= lb.size.y ? 2 : lb.size.y <= lb.size.x ? 1 : 0;
+            var normal = thin == 2 ? Vector3.forward : thin == 1 ? Vector3.up : Vector3.right;
+            float dia = thin == 2 ? Mathf.Min(lb.size.x, lb.size.y) : thin == 1 ? Mathf.Min(lb.size.x, lb.size.z) : Mathf.Min(lb.size.y, lb.size.z);
+            var turn = Quaternion.FromToRotation(Vector3.forward, normal);
+            Vector3 Along(float t) { var c = lb.center; c[thin] = t; return c; }
+
+            // The dial.
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Clock/Textures/Clock.jpg");
+            var dialMat = WorldAssets.Get("M_Clock_Dial", Color.white, 0.55f, 0f);
+            if (tex != null) dialMat.SetTexture("_BaseMap", tex);
+            dialMat.SetTextureScale("_BaseMap", DialScale);
+            dialMat.SetTextureOffset("_BaseMap", DialOffset);
+            dialMat.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(dialMat);
+            var dial = new GameObject("Clock_Dial");
+            dial.transform.SetParent(model, false);
+            dial.transform.localPosition = Along(lb.max[thin] + dia * 0.004f);
+            dial.transform.localRotation = turn;
+            dial.transform.localScale = new Vector3(dia * 0.86f, dia * 0.86f, 1f);
+            dial.AddComponent<MeshFilter>().sharedMesh = DialDisc();
+            var dr = dial.AddComponent<MeshRenderer>();
+            dr.sharedMaterial = dialMat;
+            dr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // The battery box on the back, in the lower half, as on a real wall clock.
+            var black = WorldAssets.Get("M_Clock_BatteryBox", new Color(0.03f, 0.03f, 0.035f), 0.35f, 0.1f);
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "Clock_BatteryBox";
+            Object.DestroyImmediate(box.GetComponent<Collider>());
+            box.transform.SetParent(model, false);
+            float depth = dia * 0.07f;
+            box.transform.localRotation = turn;
+            box.transform.localPosition = Along(lb.min[thin] - depth * 0.5f) + turn * Vector3.down * (dia * 0.1f);
+            box.transform.localScale = new Vector3(dia * 0.34f, dia * 0.2f, depth);
+            box.GetComponent<Renderer>().sharedMaterial = black;
+        }
+
+        /// <summary>A flat disc of radius 0.5 facing +Z, UVs 0-1 across it (saved once).</summary>
+        static Mesh DialDisc()
+        {
+            const string path = "Assets/World/Prefabs/Generated/Clock_DialDisc.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh != null) return mesh;
+            WorldAssets.EnsureFolder("Assets/World/Prefabs/Generated");
+            const int n = 48;
+            var v = new List<Vector3> { Vector3.zero };
+            var uv = new List<Vector2> { new Vector2(0.5f, 0.5f) };
+            var tri = new List<int>();
+            for (int i = 0; i <= n; i++)
+            {
+                float a = i / (float)n * Mathf.PI * 2f;
+                var p = new Vector3(Mathf.Cos(a) * 0.5f, Mathf.Sin(a) * 0.5f, 0f);
+                v.Add(p); uv.Add(new Vector2(p.x + 0.5f, p.y + 0.5f));
+                if (i > 0) { tri.Add(0); tri.Add(i + 1); tri.Add(i); }   // clockwise seen from +Z
+            }
+            mesh = new Mesh { name = "Clock_DialDisc" };
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0);
+            var normals = new Vector3[v.Count];
+            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.forward;
+            mesh.normals = normals;
+            mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
         }
 
         // ------------------------------------------------------------------ hand lights (TODO P5, B3)
@@ -467,6 +569,7 @@ namespace Subject22.World
         static void AddLightPickups(List<string> report)
         {
             var made = new List<string>();
+            TerrainPaintKeeper.RefreshColliders();   // terrain holes (the cave mouth) up to date before placing
 
             var lantern = Find("Pickup_Lantern");
             var deck = Find("Dock_Deck");
@@ -493,13 +596,17 @@ namespace Subject22.World
                 if (spot == null) { spot = new GameObject("CaveEntrance_Survivor").transform; spot.SetParent(world, false); }
                 var torch = FindUnder(spot, "Pickup_Firetorch");
                 if (torch == null) { torch = new GameObject("Pickup_Firetorch").transform; torch.SetParent(spot, false); }
-                torch.position = Ground(mouth.position + into * 1.5f + side * 1.4f, 1.2f, 6f) + Vector3.up * 0.3f;   // from head height: not onto the rock above
+                // Beside the lighter, on the side away from the body (BodiesBuilder lays it 0.9 m +x, 0.4 m +z of the lighter).
+                var lighterSpot = mouth.position + into * 1.9f + side * 0.8f;
+                torch.position = Ground(lighterSpot - new Vector3(0.9f, 0f, 0.4f).normalized * 1.1f, 1.2f, 6f) + Vector3.up * 0.3f;   // from head height: not onto the rock above
                 if (LightPickup(torch, LightModel.Firetorch, "Firetorch", "Take the torch")) made.Add("firetorch (cave entrance)");
+                LogFloor(torch);
                 var lighterAt = Find("Marker_SurvivorCorpse_Lighter");
                 if (lighterAt != null)
                 {
-                    lighterAt.position = Ground(mouth.position + into * 1.9f + side * 0.8f, 1.2f, 6f) + Vector3.up * 0.3f;
+                    lighterAt.position = Ground(lighterSpot, 1.2f, 6f) + Vector3.up * 0.3f;
                     if (LightPickup(lighterAt, LightModel.Lighter, "Lighter", "Take the lighter")) made.Add("lighter (cave entrance)");
+                    LogFloor(lighterAt);
                 }
             }
 
@@ -646,6 +753,17 @@ namespace Subject22.World
             return true;
         }
 
+        /// <summary>Logs what a pickup's model rests on (to check the cave entrance by eye in the Console).</summary>
+        static void LogFloor(Transform marker)
+        {
+            var model = marker.Find("PickupModel");
+            if (model == null) return;
+            Physics.SyncTransforms();
+            var b = PrefabDressing.Bounds(model.gameObject);
+            string on = GroundProbe.Floor(b.center, 0.3f, 3f, marker, out var hit) ? $"{GroundProbe.Describe(hit)}, {b.min.y - hit.point.y:0.00} m above it" : "nothing below it";
+            Debug.Log($"[World] {marker.name} at {b.center:F1} rests on {on}");
+        }
+
         static bool LightPickup(Transform marker, LightModel kind, string item, string prompt)
         {
             if (marker == null || Item(item) == null) return false;
@@ -784,7 +902,7 @@ namespace Subject22.World
         {
             new[] { ("Wood", 2), ("ScrapMetal", 1) },
             new[] { ("Wire", 3), ("Tape", 1) },
-            new[] { ("Battery", 1), ("CanOfFood", 1) },
+            new[] { ("Wire", 2), ("CanOfFood", 1) },   // no batteries: they're rare, only from the clock and the story shelves (play-test)
             new[] { ("Tape", 1), ("Wood", 2) },   // no bandages or arrows: GDD - bandages aren't loot, arrows are crafted
             new[] { ("ScrapMetal", 2), ("Wood", 1) },   // no cardboard: it isn't a lootable item
         };
@@ -1119,6 +1237,7 @@ namespace Subject22.World
         public const string BoatName = "Boat_ActIV";
         /// <summary>A rowing boat, not the pack's 11 m one: longer models are scaled down to this length.</summary>
         const float BoatLength = 4.6f;
+        const string FlippedMarker = "Turned180";
 
         /// <summary>
         /// Makes the dock's boat model (Model_Boat, step 3) rowable: a Boat_ActIV root on the water surface with the
@@ -1132,7 +1251,17 @@ namespace Subject22.World
             foreach (var old in Object.FindObjectsByType<Boat>(FindObjectsInactive.Include))
             {
                 var m = FindUnder(old.transform, "Model_Boat");
-                if (m != null) { m.SetParent(old.transform.parent, true); m.gameObject.SetActive(true); model = m; }
+                if (m != null)
+                {
+                    m.SetParent(old.transform.parent, true); m.gameObject.SetActive(true); model = m;
+                    // Undo last run's half turn first, so running the step again doesn't flip it back.
+                    var flip = m.Find(FlippedMarker);
+                    if (flip != null)
+                    {
+                        m.RotateAround(PrefabDressing.Bounds(m.gameObject).center, Vector3.up, -180f);
+                        Object.DestroyImmediate(flip.gameObject);
+                    }
+                }
                 Object.DestroyImmediate(old.gameObject);
             }
             if (model == null) model = Find("Model_Boat");
@@ -1181,6 +1310,10 @@ namespace Subject22.World
             var hull = new GameObject("Hull").transform;
             hull.SetParent(root.transform, false);
             model.SetParent(hull, true);
+            // The model's own bow is at the other end from the way the boat rows (play-test: "the boat is on the wrong
+            // side at the dock, turn it 180"): turn the model half round in place. A marker child records it.
+            model.RotateAround(new Vector3(b.center.x, model.position.y, b.center.z), Vector3.up, 180f);
+            new GameObject(FlippedMarker).transform.SetParent(model, false);
             foreach (var c in model.GetComponentsInChildren<Collider>(true)) c.enabled = false;
 
             var box = root.AddComponent<BoxCollider>();
@@ -2287,17 +2420,7 @@ namespace Subject22.World
         }
 
         internal static Vector3 Ground(Vector3 p, float above, float depth)
-        {
-            var hits = Physics.RaycastAll(p + Vector3.up * above, Vector3.down, above + depth, ~0, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue;
-            Vector3 point = p;
-            foreach (var h in hits)
-            {
-                if (h.collider.name == "Placeholder" || h.collider.name == "PickupCollider" || h.collider.name == "PickupModel" || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
-                if (h.distance < best) { best = h.distance; point = h.point; }
-            }
-            return point;
-        }
+            => GroundProbe.Floor(p, above, depth, null, out var hit) ? hit.point : p;
 
         static Bounds Bounds(Transform t)
         {

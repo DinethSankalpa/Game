@@ -162,6 +162,11 @@ namespace Subject22.World
                 var beat = clock.GetComponent<Subject22.Story.ClockBeat>();
                 r.Check(beat != null, "the clock has no ClockBeat (pick up, close-up, take the batteries out) - run step 8");
                 if (beat != null) r.Check(beat.Battery != null && beat.Model != null, "ClockBeat has no battery item or no clock model");
+                if (beat != null && beat.Model != null && beat.Model.name == "PickupModel")
+                {
+                    r.Check(beat.Model.Find("Clock_Dial") != null, "the Act I clock has no dial disc on its face (play-test: the dial was a small ellipse, run step 8)");
+                    r.Check(beat.Model.Find("Clock_BatteryBox") != null, "the Act I clock has no battery box on its back (run step 8)");
+                }
                 r.Check(clock.GetComponentInChildren<Subject22.Items.Pickup>(true) == null, "the clock is still a plain battery pickup");
                 r.Check(GameObject.Find("Clock_Rubble") != null, "no rubble round the clock");
             }
@@ -199,9 +204,19 @@ namespace Subject22.World
                 if (p.name.StartsWith("OrganizerLootBox") || (p.transform.parent != null && p.transform.parent.name.StartsWith("OrganizerLootBox")))
                 { crates++; if (p.HoldDuration > 0f) slowCrates++; }
                 if (p.name == "Loot_Bag_5Scrap_15Wires" || p.name == "Pickup_Crowbar_T1")
-                    r.Check(p.HoldDuration >= 1f, $"{p.name} is story loot: it should be a long press of E");
+                    // Hold times were halved (PR #27: story loot 1.5 s -> 0.75 s); still a held press, not a tap.
+                    r.Check(p.HoldDuration >= 0.5f, $"{p.name} is story loot: it should be a long press of E (held {p.HoldDuration:0.##} s, needs 0.5 s or more)");
             }
             r.Check(slowCrates == 0, $"{slowCrates} of {crates} loot crates still need E held (ordinary loot is a tap)");
+            // Batteries are rare: only the story's battery spots give them, never ordinary loot or a creature's drop.
+            var batterySpots = new[] { "Loot_2Batteries_Tape_Wires", "Crate_10_Batteries" };
+            foreach (var p in Object.FindObjectsByType<Subject22.Items.Pickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (System.Array.IndexOf(batterySpots, p.name) < 0)
+                    foreach (var a in p.Items)
+                        r.Check(a.item == null || a.item.Id != "battery", $"{p.name} gives a battery (batteries only come from the story's battery spots)");
+            foreach (var cr in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var a in cr.LootTable)
+                    r.Check(a.item == null || a.item.Id != "battery", $"{cr.name} drops a battery");
             bool squeeze = false;
             foreach (var c in Subject22.UI.TutorialCards.Cards) if (c.id == "squeeze") squeeze = true;
             r.Check(squeeze, "no tutorial card for going prone through the cave's tight gap");
@@ -676,6 +691,54 @@ namespace Subject22.World
             r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
                     "a light brighter than 1000 (a downloaded model brought its own sun)");
 
+            // Nothing between the cave-exit camp's campfire and its bedroll (play-test session 1: a boulder sat there).
+            var exitMouth = GameObject.Find("CaveMouth_Exit/Mouth_Boulders");
+            if (exitMouth != null)
+                foreach (Transform bo in exitMouth.transform)
+                {
+                    var bp = new Vector2(bo.position.x, bo.position.z);
+                    r.Check(Vector2.Distance(bp, CaveBuilder.CampClear) >= CaveBuilder.CampClearRadius,
+                            $"{bo.name} lies in the cave-exit camp between the campfire and the bedroll (run step 2)");
+                }
+
+            // The starting bunker's bed: aiming at any part of it offers Sleep, and its marker stands beside it (play-test).
+            var startBed = GameObject.Find("Zone01_StartingBunker/Bunker_RealProps/FG_Prop_Bed_A");
+            if (startBed != null)
+            {
+                r.Check(startBed.GetComponent<Subject22.Story.SleepSpot>() != null, "the starting bunker bed isn't a sleep spot itself (aiming at the bed won't offer Sleep, run step 6)");
+                var side = startBed.transform.Find(BunkerDressing.SideMarker + "_FG_Prop_Bed_A");
+                r.Check(side != null, "the starting bunker bed has no marker point beside it (run step 6)");
+                if (side != null)
+                {
+                    var bedB = PrefabDressing.Bounds(startBed);
+                    var sp = side.position;
+                    bool outside = sp.x < bedB.min.x || sp.x > bedB.max.x || sp.z < bedB.min.z || sp.z > bedB.max.z;
+                    r.Check(outside && !Physics.CheckSphere(sp, 0.15f, ~0, QueryTriggerInteraction.Ignore), "the starting bunker bed's marker isn't in the open beside the bed");
+                }
+            }
+
+            // The cave-exit camp's sleeping bag lies on the ground, not on the bedroll it replaced (play-test session 1).
+            var campBag = GameObject.Find("Campsite2_RockShelter/SleepingBag");
+            r.Check(campBag != null, "the cave-exit camp has no sleeping bag (run step 6)");
+            if (campBag != null)
+            {
+                var bagB = PrefabDressing.Bounds(campBag);
+                var roll = GameObject.Find("Campsite2_RockShelter/Bedroll");
+                var bagCols = campBag.GetComponentsInChildren<Collider>().Where(c => c.enabled).ToArray();
+                foreach (var c in bagCols) c.enabled = false;
+                Physics.SyncTransforms();
+                bool onGround = GroundProbe.Floor(bagB.center, 0.5f, 2f, roll != null ? roll.transform : null, out var bagFloor);
+                foreach (var c in bagCols) c.enabled = true;
+                var campFire = GameObject.Find("Campsite2_RockShelter/Campfire");
+                if (campFire != null)
+                {
+                    float toFire = Vector2.Distance(new Vector2(bagB.center.x, bagB.center.z), new Vector2(campFire.transform.position.x, campFire.transform.position.z));
+                    r.Check(toFire < 3.2f && toFire > 1.6f, $"the cave-exit camp's sleeping bag is {toFire:0.0} m from the campfire (should be in its light, 1.6-3.2 m)");
+                }
+                r.Check(onGround && Mathf.Abs(bagB.min.y - bagFloor.point.y) < 0.15f,
+                        $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
+            }
+
             // The dead (GDD) and the generator models (BodiesBuilder, step 6): there, textured, lying on the ground.
             foreach (var n in new[] { "Body_ChurchGirl", "Body_CaveSurvivor", "Body_CampSkeleton", "Body_ShoreVictim",
                                       "Model_Generator_Generator_Broken", "Model_Generator_SolarGenerator_CablePuzzle" })
@@ -688,9 +751,9 @@ namespace Subject22.World
                 if (rs.Length == 0) continue;
                 var bb = rs[0].bounds; foreach (var x in rs) bb.Encapsulate(x.bounds);
                 if (n.StartsWith("Body_")) r.Check(bb.size.y < 1.1f, $"{n} is {bb.size.y:0.0} m tall: should lie on the ground");
-                bool ground = Physics.RaycastAll(bb.center, Vector3.down, bb.extents.y + 0.6f, ~0, QueryTriggerInteraction.Ignore)
-                                     .Any(h => !h.transform.IsChildOf(go.transform));
+                bool ground = GroundProbe.Floor(bb.center, 0.1f, bb.extents.y + 0.6f, go.transform, out var floorHit);
                 r.Check(ground, $"{n} floats: no ground under it");
+                if (ground && n.StartsWith("Body_")) r.Check(bb.min.y - floorHit.point.y < 0.2f, $"{n} floats {bb.min.y - floorHit.point.y:0.00} m above {GroundProbe.Describe(floorHit)}");
             }
 
             // Church stands on the summit, not sunk into it.
@@ -1327,6 +1390,8 @@ namespace Subject22.World
             if (boats.Length != 1) return;
             var boat = boats[0];
             float waterY = boat.WaterY;
+            var boatModel = boat.transform.Find("Hull/Model_Boat");
+            r.Check(boatModel != null && boatModel.Find("Turned180") != null, "the dock boat's model isn't turned to face the way it rows (play-test: turn it 180, run step 8)");
             Vector3 p = boat.transform.position;
             var lake = GameObject.Find("Water_GreatLake")?.GetComponent<WaterVolume>();
             r.Check(lake != null && Mathf.Abs(lake.surfaceY - waterY) < 0.05f, $"boat thinks the lake is at y {waterY:0.00} but it is at {(lake != null ? lake.surfaceY : -1f):0.00} (run step 8)");
@@ -1389,13 +1454,14 @@ namespace Subject22.World
                 if (p != null) foreach (var a in p.Items) if (a.item != null && a.item.Id == item) gives = true;
                 r.Check(gives, $"no {item} pickup at {marker} (run step 8)");
                 if (!gives) continue;
-                var model = go.transform.Find("PickupModel");
-                var mb = model != null ? PrefabDressing.Bounds(model.gameObject) : new Bounds(go.transform.position, Vector3.zero);
-                float floor = float.NegativeInfinity;   // the first surface under it that isn't its own collider
-                foreach (var h in Physics.RaycastAll(mb.center + Vector3.up * 0.3f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
-                    if (!h.collider.transform.IsChildOf(go.transform)) floor = Mathf.Max(floor, h.point.y);
-                bool rests = Mathf.Abs(floor - mb.min.y) < 0.25f;
-                r.Check(rests, $"the {item} at {marker} isn't resting on anything");
+                // The model the player sees: the real one (PropsBuilder's PropModel) once it replaced the grey stand-in.
+                var model = go.transform.Find("PropModel") ?? go.transform.Find("PickupModel");
+                var shown = model != null ? model.GetComponentsInChildren<Renderer>().Where(x => x.enabled).ToArray() : new Renderer[0];
+                var mb = shown.Length > 0 ? shown[0].bounds : new Bounds(go.transform.position, Vector3.zero);
+                foreach (var x in shown) mb.Encapsulate(x.bounds);
+                // The first real surface under it (not its own collider, not a terrain hole such as the cave mouth).
+                bool rests = GroundProbe.Floor(mb.center, 0.3f, 1.5f, go.transform, out var under) && Mathf.Abs(under.point.y - mb.min.y) < 0.15f;
+                r.Check(rests, $"the {item} at {marker} isn't resting on anything" + (under.collider != null ? $" ({mb.min.y - under.point.y:0.00} m above {GroundProbe.Describe(under)})" : ""));
                 r.Check(!WaterVolume.TryGetSurface(mb.center, out _), $"the {item} at {marker} is in the water");
             }
             // The torch puzzle: the brambles really close the main route (at crawl, crouch and head height) until burned.

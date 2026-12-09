@@ -38,7 +38,8 @@ namespace Subject22.World
         }
 
         [MenuItem("Subject 22/Build Steps/2 - Starting bunker + cave", false, 2)]
-        public static void MenuStep2() { if (!NotPlaying()) return; Step2_BunkerCave(); Step5_Props(); Step6_Populate(); Save("Step 2 done (props + population re-placed)"); }
+        // Step 4 too: it puts the Act II antenna (and other landmarks) inside the bunker and cave zones step 2 rebuilds.
+        public static void MenuStep2() { if (!NotPlaying()) return; Step2_BunkerCave(); Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 2 done (buildings + props + population re-placed)"); }
 
         [MenuItem("Subject 22/Build Steps/3 - Island 2, bridge, island 3", false, 3)]
         public static void MenuStep3() { if (!NotPlaying()) return; Step3_OuterIslands(); Step4_Landmarks(); Step5_Props(); Step6_Populate(); Save("Step 3 done (buildings + props + population re-placed)"); }
