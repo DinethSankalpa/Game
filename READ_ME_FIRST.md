@@ -99,6 +99,59 @@ pink or missing, see Troubleshooting below.
 
 ---
 
+## Step 6: Rebuild the generated world and the 2042 content
+
+Most of the world is made by editor builders, not placed by hand. The committed scene already has it all;
+rebuild it only if something is missing or after pulling changes to a builder.
+
+1. Open `Assets/Scenes/SampleScene.unity` and wait for Unity to finish importing.
+2. Run **Subject 22 > Build Steps > 6 - Interiors, street clutter, creatures, bow**. It rebuilds, in order:
+   furniture and props, campfires, bunkers, the waterfall (with its splash cloud), radioactive ponds, the player
+   and all pickups (step 8), island 2 vegetation, **the dead and the generators** (`BodiesBuilder`),
+   **the lighthouse ending** (`LighthouseBuilder`: fence, padlock, fire pit, wood and scrap piles, the rescue
+   helicopter) and **the prop models** (`PropsBuilder`: cans, binoculars, hook, torch, bags, rats, paddles,
+   sleeping bags), then the sound bank.
+3. Run **Subject 22 > Verify World**. It must say **0 failed**.
+4. Save the scene (**Ctrl+S**).
+
+**The start menu and the videos.** Press Play: the intro cutscene, the 2042 title, then the start menu.
+Untick **Subject 22 > Start Menu On Play** to go straight into the world while testing. The menu art can be
+made again:
+
+- **Location shots:** **Subject 22 > Capture Menu Shots** (into `Assets/_Project/Art/Menu/Shots`).
+- **Backgrounds and posters:** `python Tools/make_posters.py` (needs Python 3 and `pip install pillow`).
+- **Title animation:** **Subject 22 > Record Menu Videos** (records in Play mode into `Recordings/`, not
+  committed), then `python Tools/make_videos.py title` (also needs `pip install imageio-ffmpeg`).
+- **The logo** is `Assets/_Project/Resources/Menu/Logo/logo_2042.png`; replace it and run both scripts again.
+
+**The source files.** `SourceAssets/` holds the original sounds (`Sounds/`, the downloaded file names) and the
+model files with their textures (`Models/<name>/`, textures cut to 1024 px) that the game's copies under
+`Assets/` were made from. Use them to re-import a model or a sound; see `SourceAssets/README.md` for which game
+asset each one became. The team's raw downloads (`3dmodels/`, `sounds/`, `cutscene/`) stay out of git.
+
+**Testing.** **Esc > Developer mode: ON** shows toggles for free roam (no act gates), fly (V, G), one-hit kills,
+quick travel (F2-F12) and developer keys (F1 help, J completes the objective). It is off at every start.
+The save file is `save_2042.json` in `%USERPROFILE%/AppData/LocalLow/<company>/<product>/`; delete it to test
+a first start.
+
+## The story: what changed from the GDD (9 Dec)
+
+- **The game is called 2042** (ten years after the 2032 bomb). It opens with the intro cutscene, the 2042 title
+  and a start menu with Continue, New Game, Options and Quit.
+- **Act VII is no longer "The Improvised Lens".** No glass box, water lens, gasoline fire or cardboard shutter.
+  It is now **"The Beacon"**:
+  1. Cross to the lighthouse isle and pry the padlocked gate open with the crowbar.
+  2. Grapple up to the gallery, look through the binoculars and see the far island's lighthouse blinking.
+  3. Try the dead lamp, then smash it. Make camp on the gallery and sleep.
+  4. Find **60 wood and 50 scrap metal** around the isle (log and scrap piles at the lighthouse, the port and
+     the houses) and **build a big fire pit** on the gallery.
+  5. Light it with **20 wood** and the lighter. Nobody answers and it burns out.
+  6. Sleep until midnight, bring **20 more wood** and light it again. The far lighthouse blinks back, and a
+     **rescue helicopter** rises out of the clouds to the gallery. The game ends ("To be continued").
+- **The dead are in the world:** the young woman in the church bunker, the camp survivor in the cave mouth,
+  a skeleton at the abandoned camp and the bear's victim on the shore.
+- **Saving:** the game saves itself as the story moves on, every few minutes and on quitting; Continue resumes.
+
 ## Troubleshooting
 
 | Problem | Fix |
