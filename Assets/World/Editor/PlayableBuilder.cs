@@ -50,8 +50,10 @@ namespace Subject22.World
             AddLightPickups(report);
             AddLakeTrinkets(report);
             AddBrambleBarrier(report);
+            AddCrawlGap(report);
             AddLootCrates(report);
             AddFoodCans(report);
+            AddFloorBandage(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
             AddActGates(report);
@@ -650,6 +652,49 @@ namespace Subject22.World
         /// the lit firetorch (BrambleBarrier). The wall fills the tunnel from below the floor to above the ceiling and
         /// runs into the rock either side, so it can't be crawled under or squeezed past.
         /// </summary>
+        /// <summary>Height of the crawl gap's invisible ceiling over its floor: under a crouch (1.0 m), over a crawl (0.6 m).</summary>
+        public const float CrawlCeiling = 0.8f;
+
+        /// <summary>
+        /// The cave's tight gap (main route nodes 4-5) is crawl-only (play-test: crouching got through its 1.07 m).
+        /// An invisible ceiling 0.8 m over the floor runs the length of it, and a CrawlHint trigger before each end
+        /// says "Press Z to crawl".
+        /// </summary>
+        static void AddCrawlGap(List<string> report)
+        {
+            var marker = Find("Marker_CrouchGap_MainRoute");
+            if (marker == null) { report.Add("crawl gap: Marker_CrouchGap_MainRoute missing (run step 2)"); return; }
+            foreach (var n in new[] { "CrawlGap_Ceiling", "CrawlGap_Hint_In", "CrawlGap_Hint_Out" })
+            {
+                var old = marker.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            var M = WorldLayout.CaveMainPath;
+            Vector3 a = M[4].p, b = M[5].p;
+            var along = b - a; along.y = 0f;
+            float len = along.magnitude;
+            var rot = Quaternion.LookRotation(along.normalized, Vector3.up);
+            float width = Mathf.Max(M[4].rx, M[5].rx) * 2f + 1.5f;   // into the rock either side
+            float floor = Mathf.Max(a.y, b.y);
+
+            var ceiling = new GameObject("CrawlGap_Ceiling");
+            ceiling.transform.SetParent(marker, false);
+            ceiling.transform.SetPositionAndRotation(new Vector3((a.x + b.x) * 0.5f, floor + CrawlCeiling + 1f, (a.z + b.z) * 0.5f), rot);
+            ceiling.AddComponent<BoxCollider>().size = new Vector3(width, 2f, len + 0.6f);
+
+            foreach (var (name, at, dir) in new[] { ("CrawlGap_Hint_In", a, -along.normalized), ("CrawlGap_Hint_Out", b, along.normalized) })
+            {
+                var hint = new GameObject(name);
+                hint.transform.SetParent(marker, false);
+                hint.transform.SetPositionAndRotation(new Vector3(at.x, floor + 1f, at.z) + dir * 1.8f, rot);
+                var box = hint.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = new Vector3(width, 2f, 2.4f);
+                hint.AddComponent<CrawlHint>();
+            }
+            report.Add($"crawl gap: ceiling {CrawlCeiling} m over {len:0.0} m, hints at both ends");
+        }
+
         static void AddBrambleBarrier(List<string> report)
         {
             var brambles = Find("Prop_BrambleBarrier");
@@ -663,8 +708,17 @@ namespace Subject22.World
             block.transform.localPosition = new Vector3(0f, h * 0.5f - 0.5f, 0f);
             var box = block.AddComponent<BoxCollider>();
             box.size = new Vector3(node.rx * 2f + 1.5f, h, 1.2f);
+            // Flames across the brambles, hidden until they're set alight (play-test: no fire when it burned).
+            var oldFlames = brambles.Find("Bramble_Flames");
+            if (oldFlames != null) Object.DestroyImmediate(oldFlames.gameObject);
+            var flames = new GameObject("Bramble_Flames").transform;
+            flames.SetParent(brambles, false);
+            float across = node.rx * 0.8f;
+            for (int i = -1; i <= 1; i++)
+                CampfireBuilder.AddFlames(flames, brambles.TransformPoint(new Vector3(i * across, 0.3f, 0f)), 1.6f);
+            flames.gameObject.SetActive(false);
             var b = GetOrAdd<BrambleBarrier>(brambles.gameObject);
-            b.Configure(box);
+            b.Configure(box, flames.gameObject);
             EditorUtility.SetDirty(b);
             report.Add("bramble barrier blocks the cave's main route (burn it with the firetorch)");
         }
@@ -976,6 +1030,7 @@ namespace Subject22.World
                 Transform model = null;
                 foreach (Transform c in b) if (c.name.StartsWith("Model_")) { model = c; break; }
                 if (model == null) continue;
+                var mbb = PrefabDressing.Bounds(model.gameObject);
                 int want = 2 + bi % 2, placed = 0;
                 for (int k = 0; k < offsets.Length && placed < want; k++)
                 {
@@ -983,7 +1038,11 @@ namespace Subject22.World
                     var xz = b.position + b.right * o.x + b.forward * o.y;
                     var floors = PrefabDressing.FloorsAt(xz, model.gameObject);
                     if (floors.Count == 0) continue;
+                    // The ground floor under a ceiling (play-test: where the building has no floor, the lowest hit was the
+                    // roof, and the tins sat up there out of reach).
+                    if (floors[0] > mbb.min.y + 1.2f) continue;
                     var at = new Vector3(xz.x, floors[0], xz.z);
+                    if (!Physics.Raycast(at + Vector3.up * 0.2f, Vector3.up, 8f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     // Room for it: nothing solid just above the floor there.
                     if (Physics.CheckSphere(at + Vector3.up * 0.35f, 0.25f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     var can = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -1008,6 +1067,51 @@ namespace Subject22.World
                 }
             }
             report.Add($"{n} food cans in buildings");
+        }
+
+        public const string FloorBandageName = "Pickup_Bandage_Floor";
+
+        /// <summary>
+        /// A bandage lying on the ground floor of a town building (play-test: one on a floor, not in a loot box). Under
+        /// Food_Cans, so LootPlacement checks it too. Tried in the Act I buildings first.
+        /// </summary>
+        static void AddFloorBandage(List<string> report)
+        {
+            var group = Find("Food_Cans");
+            if (group == null) return;
+            var cloth = WorldAssets.Get("M_Bandage", new Color(0.9f, 0.88f, 0.82f), 0.1f, 0f);
+            var offsets = new[] { new Vector2(-1.4f, 1.6f), new Vector2(1.9f, -0.6f), new Vector2(-0.6f, -1.8f), new Vector2(0.8f, 2.4f), new Vector2(2.2f, 1.4f) };
+            foreach (var name in new[] { "ClockBuilding_2Storey", "Ruin_A", "Ruin_B", "House_B", "House_C" })
+            {
+                var b = Find(name);
+                if (b == null) continue;
+                Transform model = null;
+                foreach (Transform c in b) if (c.name.StartsWith("Model_")) { model = c; break; }
+                if (model == null) continue;
+                var bb = PrefabDressing.Bounds(model.gameObject);
+                foreach (var o in offsets)
+                {
+                    var xz = b.position + b.right * o.x + b.forward * o.y;
+                    var floors = PrefabDressing.FloorsAt(xz, model.gameObject);
+                    if (floors.Count == 0 || floors[0] > bb.min.y + 1.2f) continue;   // the ground floor, not a roof
+                    var at = new Vector3(xz.x, floors[0], xz.z);
+                    if (!Physics.Raycast(at + Vector3.up * 0.2f, Vector3.up, 8f, ~0, QueryTriggerInteraction.Ignore)) continue;   // under a ceiling
+                    if (Physics.CheckSphere(at + Vector3.up * 0.35f, 0.25f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    var roll = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    roll.name = FloorBandageName;
+                    roll.transform.SetParent(group, false);
+                    roll.transform.SetPositionAndRotation(at + Vector3.up * 0.045f, Quaternion.Euler(0f, 35f, 90f));   // a roll on its side
+                    roll.transform.localScale = new Vector3(0.09f, 0.05f, 0.09f);
+                    roll.GetComponent<Renderer>().sharedMaterial = cloth;
+                    Object.DestroyImmediate(roll.GetComponent<Collider>());
+                    roll.AddComponent<BoxCollider>().size = new Vector3(3f, 3f, 3f);   // easy to aim at
+                    MakePickup(roll, new[] { ("Bandage", 1) }, "", 0f);
+                    AddLootSparkle(roll.transform, new Bounds(roll.transform.position, Vector3.one * 0.2f));
+                    report.Add($"bandage on the floor of {name}");
+                    return;
+                }
+            }
+            report.Add("bandage: no free ground floor found in the town buildings");
         }
 
         static void AddLootSparkle(Transform loot, Bounds crate)
@@ -1125,7 +1229,8 @@ namespace Subject22.World
             box.GetComponent<Renderer>().sharedMaterial = WorldAssets.Get("M_ElectricBox", new Color(0.32f, 0.36f, 0.3f), 0.5f, 0.6f);
             MakeInteractable(box, "Wire up the electric box", StoryHold, new[] { "There. Lights." }, Subject22.World.BunkerPower.PowerFlag);
             var power = GetOrAdd<Subject22.World.BunkerPower>(bunker.gameObject);
-            power.Configure(box.GetComponent<Interactable>(), new[] { corridor.gameObject });
+            var gen = Find("Interact_CableConnector");
+            power.Configure(box.GetComponent<Interactable>(), new[] { corridor.gameObject }, gen != null ? gen.GetComponent<Interactable>() : null);
             EditorUtility.SetDirty(power);
             return true;
         }
@@ -1222,14 +1327,83 @@ namespace Subject22.World
             var flood = bodies != null ? bodies.Find("FloodWater_Cave_ActV") : null;
             if (flood == null) { report.Add("cave flood: FloodWater_Cave_ActV missing (run step 1)"); return; }
             flood.gameObject.SetActive(false);
+            // The surface follows the shortcut tunnel, only where its floor is under the water (play-test: a flat box
+            // hung over dry floor, above the player's head). The swim area is the same cells.
+            flood.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            flood.localScale = Vector3.one;
+            flood.GetComponent<MeshFilter>().sharedMesh = FloodSurface();
+            foreach (var c in flood.GetComponents<Collider>()) Object.DestroyImmediate(c);
+            var line = Find("Marker_FloodLine_ActV");
+            if (line != null) line.position = new Vector3(line.position.x, WorldLayout.CaveFloodY, line.position.z);
             var w = GetOrAdd<WaterVolume>(flood.gameObject);
             w.surfaceY = WorldLayout.CaveFloodY;
-            w.footprintFromMesh = false;   // the ellipse inside the box: the shortcut's dip, not chamber A or B
+            w.footprintFromMesh = true;
+            w.cellSize = FloodCell;
             w.underground = true;
             EditorUtility.SetDirty(w);
             var go = new GameObject(CaveFloodName);
             go.AddComponent<CaveFlood>().Configure(flood.gameObject, 5);
             report.Add($"cave flood at y {WorldLayout.CaveFloodY} (on in Act V)");
+        }
+
+        public const float FloodCell = 1f;
+        public const string FloodMeshName = "FloodWater_Cave_Shortcut";
+
+        /// <summary>
+        /// The flood's water surface: 1 m cells along the shortcut tunnel (a little past its walls, hidden in the rock)
+        /// wherever the tunnel floor is under the flood line. Both faces, so it shows from under the water too.
+        /// </summary>
+        static Mesh FloodSurface()
+        {
+            const string path = "Assets/World/Prefabs/Generated/" + FloodMeshName + ".asset";
+            WorldAssets.EnsureFolder("Assets/World/Prefabs/Generated");
+            var s = WorldLayout.CaveShortcut;
+            float y = WorldLayout.CaveFloodY;
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            foreach (var n in s) { x0 = Mathf.Min(x0, n.p.x - n.rx); x1 = Mathf.Max(x1, n.p.x + n.rx); z0 = Mathf.Min(z0, n.p.z - n.rx); z1 = Mathf.Max(z1, n.p.z + n.rx); }
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var up = new List<int>();
+            var down = new List<int>();
+            for (float x = Mathf.Floor(x0); x < x1; x += FloodCell)
+                for (float z = Mathf.Floor(z0); z < z1; z += FloodCell)
+                {
+                    var c = new Vector2(x + FloodCell * 0.5f, z + FloodCell * 0.5f);
+                    float best = float.MaxValue, floor = 0f, rx = 0f;
+                    for (int i = 0; i + 1 < s.Length; i++)
+                    {
+                        var a = new Vector2(s[i].p.x, s[i].p.z);
+                        var b = new Vector2(s[i + 1].p.x, s[i + 1].p.z);
+                        float t = Mathf.Clamp01(Vector2.Dot(c - a, b - a) / Mathf.Max(0.001f, (b - a).sqrMagnitude));
+                        float d = Vector2.Distance(c, Vector2.Lerp(a, b, t));
+                        if (d < best) { best = d; floor = Mathf.Lerp(s[i].p.y, s[i + 1].p.y, t); rx = Mathf.Lerp(s[i].rx, s[i + 1].rx, t); }
+                    }
+                    if (best > rx + 0.6f || floor > y - 0.15f) continue;
+                    int k = v.Count;
+                    v.Add(new Vector3(x, y, z)); v.Add(new Vector3(x + FloodCell, y, z));
+                    v.Add(new Vector3(x, y, z + FloodCell)); v.Add(new Vector3(x + FloodCell, y, z + FloodCell));
+                    foreach (var p in v.GetRange(k, 4)) uv.Add(new Vector2(p.x / 8f, p.z / 8f));
+                    up.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
+                    down.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 });
+                }
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool isNew = mesh == null;
+            if (isNew) mesh = new Mesh { name = FloodMeshName };
+            mesh.Clear();
+            // The underside gets its own copies of the corners, so its normals face down and don't cancel the top's.
+            int top = v.Count;
+            v.AddRange(v.GetRange(0, top));
+            uv.AddRange(uv.GetRange(0, top));
+            for (int i = 0; i < down.Count; i++) down[i] += top;
+            mesh.indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            up.AddRange(down);
+            mesh.SetTriangles(up, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            if (isNew) AssetDatabase.CreateAsset(mesh, path); else EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         // ------------------------------------------------------------------ boat (TODO P3)

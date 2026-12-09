@@ -56,7 +56,11 @@ namespace Subject22.World
         public const float RadPondWaterY = 10.6f;
         public const float LedgePondWaterY = 118f;
         public const float LowerLakeWaterY = GreatLakeWaterY;   // the lower lake is the east end of the mountain moat (same water as the Great Lake)
-        public const float CaveFloodY = 13.5f;
+        /// <summary>
+        /// The Act V flood's surface. Under chamber A (11.6), chamber B (12.5) and the tunnel by B (11.8), so the water
+        /// fills only the shortcut's dip (play-test: at 13.5 it hung over those dry floors, above the player's head).
+        /// </summary>
+        public const float CaveFloodY = 11.2f;
 
         // ------------------------------------------------------------------
         // Zones / act locations (world space)
@@ -222,7 +226,7 @@ namespace Subject22.World
         /// <summary>
         /// Act V shortcut (~55 m): leaves chamber A heading east-north-east and runs
         /// straight to chamber B. The middle dips ~5 m, so when FloodWater_Cave_ActV
-        /// (Y 13.5) is enabled it is a ~15 m underwater swim. Played B -> A in Act V.
+        /// (Y 11.2) is enabled it is a swim with a ~9 m dive under the rock. Played B -> A in Act V.
         /// It leaves chamber A from a shelf 3 m up behind a sheer lip, so it can't be entered from
         /// chamber A in Act III; in Act V the player drops off the shelf into chamber A.
         /// </summary>
@@ -248,7 +252,7 @@ namespace Subject22.World
         public static readonly CaveNode[][] CaveTunnels = { CaveEntry, CaveMainPath, CaveShortcut };
 
         /// <summary>True if the point is on the shortcut only (for the flood plane bounds).</summary>
-        public static readonly Vector3 CaveFloodCenter = new Vector3(-27f, 13.5f, 110f);
+        public static readonly Vector3 CaveFloodCenter = new Vector3(-27f, CaveFloodY, 110f);
         public static readonly Vector3 CaveFloodSize = new Vector3(22f, 1f, 26f);
 
         // ------------------------------------------------------------------

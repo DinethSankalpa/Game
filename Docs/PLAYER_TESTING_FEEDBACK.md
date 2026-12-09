@@ -42,7 +42,7 @@ Other notes on the opening:
 - [ ] **Show new objectives after the voice line or cutscene, not before. Don't rush.**
 - [ ] Animate each new objective (a pop or blink at the top of the screen) so players notice it.
 - [ ] Close the hatch automatically when going out, so the player has to open it to get back in.
-- [ ] Climbing down the ladder with S sometimes doesn't work.
+- [x] Climbing down the ladder with S sometimes doesn't work. _(Fixed in `fix/story-loot-hold-check`: S at the top grabs the ladder, and the body gets over the shaft before going down.)_
 - [x] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work. _(Fixed in `fix/story-loot-hold-check`: the whole bed is the sleep spot; the objective marker stands beside it.)_
 
 ### The clock and the batteries
@@ -58,28 +58,28 @@ Other notes on the opening:
 - [ ] Gold particle effect on **main** (story) loot boxes; a whitish particle effect on normal loot boxes.
 - [ ] Add more lootable boxes with wood, tape and so on, within the maximum loot allowed by the GDD PDF. Otherwise players won't explore the other buildings out of curiosity. Be careful with the last act, since the glass lens was replaced by the fire pit.
 - [ ] Add food cans and soft-drink cans.
-- [ ] A bandage lying on the floor of a building, not in a loot box.
-- [ ] Something is floating in the air just in front of the loot box at the abandoned buildings.
-- [ ] A loot box is stuck between the walls.
-- [ ] At the abandoned buildings, some loot is on a roof the player can't reach.
+- [x] A bandage lying on the floor of a building, not in a loot box. _(Fixed in `fix/story-loot-hold-check`: one on the clock building's ground floor.)_
+- [x] Something is floating in the air just in front of the loot box at the abandoned buildings. _(Fixed in `fix/story-loot-hold-check`: LootPlacement sets floating loot down; the camp's scrap bag was 0.25 m up.)_
+- [x] A loot box is stuck between the walls. _(Fixed in `fix/story-loot-hold-check`: crates in a wall move to free ground; OrganizerLootBox_02 was in a brick house wall.)_
+- [x] At the abandoned buildings, some loot is on a roof the player can't reach. _(Fixed in `fix/story-loot-hold-check`: food cans only on a ground floor under a ceiling; Verify fails for loot on a roof.)_
 - [ ] Tape and scrap-metal 3D models were requested but aren't visible in the game.
 - [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar.
 - [ ] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models.
 
 ### UI
 
-- [ ] Make almost every text and the logo a little bigger; they're hard to read.
+- [x] Make almost every text and the logo a little bigger; they're hard to read. _(Fixed in `fix/story-loot-hold-check`: all on-screen text and panels 15 % bigger, the menu logo 30 %.)_
 
 ### Audio
 
-- [ ] The ambient sound stops completely when the player enters a house. Keep playing it faintly.
-- [ ] Water-splash sounds play at the cave-exit campsite. Maybe the water is placed wrong, or the splash clip has several delayed splashes in it.
+- [x] The ambient sound stops completely when the player enters a house. Keep playing it faintly. _(Fixed in `fix/story-loot-hold-check`: quieter and muffled under a roof; silent only underground.)_
+- [x] Water-splash sounds play at the cave-exit campsite. Maybe the water is placed wrong, or the splash clip has several delayed splashes in it. _(Fixed in `fix/story-loot-hold-check`: no lake sounds within earshot of the camp; the swim splash plays only its first splash, at most every 4 s.)_
 
 ### Act II: the cave
 
 Before heading to the cave:
 
-1. He checks the radio and does the **Morse-code decoding** (not built yet).
+1. He checks the radio and does the **Morse-code decoding**. _(Done: built by Muditha in PR #27.)_
 2. The radio's battery dies again.
 3. He packs his bag and takes the **torch**, which is lootable now, along with some food cans that are only lootable inside the bunker at this point.
 
@@ -88,10 +88,10 @@ Cave issues:
 - [x] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor. _(Fixed in `fix/story-loot-hold-check`: placing skips the terrain hole over the cave mouth and dead bodies; the torch lies beside the body.)_
 - [ ] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see?
 - [ ] The fire torch's light is too weak to see with.
-- [ ] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it.
-- [ ] No "press Z to crawl" message just before the narrow path.
-- [ ] The player can **crouch** through the small gap; only crawling should work there.
-- [ ] The water layer in the cave is far above the ground, above the player, instead of at the floor.
+- [x] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it. _(Fixed in `fix/story-loot-hold-check`: the prompt says to light the torch (F) then hold E; the wall stays solid with the act gates off; flames burn across it.)_
+- [x] No "press Z to crawl" message just before the narrow path. _(Fixed in `fix/story-loot-hold-check`: a hint at each end of the gap.)_
+- [x] The player can **crouch** through the small gap; only crawling should work there. _(Fixed in `fix/story-loot-hold-check`: an invisible ceiling 0.8 m over the gap floor.)_
+- [x] The water layer in the cave is far above the ground, above the player, instead of at the floor. _(Fixed in `fix/story-loot-hold-check`: the Act V flood is lowered under the dry floors and its surface follows the shortcut tunnel.)_
 
 ### Cave-exit campsite and the lake
 
@@ -142,9 +142,9 @@ Cave issues:
 
 ### Generator, church and the bunker by the generator
 
-- [ ] There's a generator at the camp. The generator belongs on top of the mountain, not there.
-- [ ] The real generator shows a black box instead of the generator model.
-- [ ] Don't let the player start the generator before going into the bunker.
+- [x] There's a generator at the camp. The generator belongs on top of the mountain, not there. _(Fixed in `fix/story-loot-hold-check`: removed from the camp.)_
+- [x] The real generator shows a black box instead of the generator model. _(Fixed in `fix/story-loot-hold-check`: the prompt is on the generator model; the grey-box battery box is hidden.)_
+- [x] Don't let the player start the generator before going into the bunker. _(Fixed in `fix/story-loot-hold-check`: it stays locked until the player has been down in the bunker.)_
 
 The intended order:
 

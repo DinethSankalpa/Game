@@ -152,8 +152,14 @@ namespace Subject22.World
 
             // Day, night, wind and underwater beds are 2D and follow the clock and the player (AmbienceDirector).
             // Lake waves along the Great Lake shore.
+            // None within earshot of the cave-exit camp: it sits on a ledge above the water, and the lapping read as
+            // splashes there (play-test). The shore further round still has them.
             foreach (var at in new[] { new Vector3(16f, 8f, 104f), new Vector3(30f, 8f, 120f), new Vector3(60f, 8f, 70f), new Vector3(88f, 9f, 70f), new Vector3(140f, 8f, 40f) })
+            {
+                var camp = WorldLayout.RockShelter;
+                if (new Vector2(at.x - camp.x, at.z - camp.z).magnitude < ShoreQuietRadius) continue;
                 n += Src(g, "Amb_LakeShore", at, C("Amb_LakeWaves.mp3"), 0.55f, 1f, 6f, 38f);
+            }
             // Abandoned-house atmosphere inside both bunkers.
             var b1 = GameObject.Find("Zone01_StartingBunker");
             if (b1 != null) n += Src(g, "Amb_Bunker1", new Vector3(b1.transform.position.x, WorldLayout.BunkerFloorY + 1.5f, b1.transform.position.z), C("Amb_AbandonedHouse.mp3"), 0.5f, 1f, 3f, 11f);
@@ -177,6 +183,9 @@ namespace Subject22.World
             if (moat != null) n += Src(g, "Amb_Water_Moat", moat.transform.position + Vector3.up * 0.5f, C("Amb_LakeWaves.mp3"), 0.4f, 1f, 6f, 30f);
             return n;
         }
+
+        /// <summary>Lake-shore sounds (heard to 38 m) are left out this close to the cave-exit camp.</summary>
+        public const float ShoreQuietRadius = 42f;
 
         static int Src(Transform parent, string name, Vector3 pos, AudioClip clip, float volume, float spatial, float minD, float maxD)
         {

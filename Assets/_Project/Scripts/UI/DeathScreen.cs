@@ -143,7 +143,7 @@ namespace Subject22.UI
             var title = HudStyle.Style(HudStyle.Title, 120f, TextAnchor.MiddleCenter, false);
             var sub = HudStyle.Style(HudStyle.Body, 34f, TextAnchor.MiddleCenter);
             var small = HudStyle.Style(HudStyle.Body, 24f, TextAnchor.MiddleCenter);
-            _button.fontSize = Mathf.RoundToInt(h / 38f);
+            _button.fontSize = Mathf.RoundToInt(h / 38f * Subject22.UI.HudStyle.Boost);
 
             GUI.color = Color.white;
             HudStyle.Text(new Rect(0f, h * 0.20f, w, h * 0.18f), "YOU DIED", title, HudStyle.Danger, a);

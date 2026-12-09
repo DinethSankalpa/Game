@@ -844,7 +844,7 @@ namespace Subject22.Combat
             // Boss: a big bar at the top centre with its name (shown while fighting it).
             if (boss && engaged)
             {
-                _nameStyle.fontSize = Mathf.RoundToInt(Screen.height / 46f);
+                _nameStyle.fontSize = Mathf.RoundToInt(Screen.height / 46f * Subject22.UI.HudStyle.Boost);
                 _nameStyle.normal.textColor = new Color(0.96f, 0.93f, 0.86f);
                 float w = Screen.width * 0.44f;
                 var bar = new Rect((Screen.width - w) * 0.5f, 54f, w, 10f);

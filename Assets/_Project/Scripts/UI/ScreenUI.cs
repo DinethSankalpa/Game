@@ -168,12 +168,12 @@ namespace Subject22.UI
             {
                 alignment = TextAnchor.UpperCenter,
                 wordWrap = true,
-                fontSize = Mathf.RoundToInt(Screen.height / 36f),
+                fontSize = Mathf.RoundToInt(Screen.height / 36f * Subject22.UI.HudStyle.Boost),
             };
             _hintStyle = new GUIStyle(_subtitleStyle)
             {
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = Mathf.RoundToInt(Screen.height / 45f),
+                fontSize = Mathf.RoundToInt(Screen.height / 45f * Subject22.UI.HudStyle.Boost),
             };
         }
 

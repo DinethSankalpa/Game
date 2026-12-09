@@ -436,7 +436,9 @@ namespace Subject22.UI
         void DrawLogo(Vector2 c, float S)
         {
             // Gold blast rays turning slowly clockwise behind the logotype (as in the title animation).
-            float r0 = 70f * S, r1 = 150f * S;
+            // Bigger than first drawn (play-test: hard to read), and never wider than the panel.
+            const float LogoScale = 1.3f;
+            float r0 = 70f * LogoScale * S, r1 = 150f * LogoScale * S;
             var rnd = new System.Random(7);
             var old = GUI.matrix;
             float rot = Time.unscaledTime * 9f;
@@ -454,13 +456,15 @@ namespace Subject22.UI
             HudStyle.Draw(new Rect(c.x - r0, c.y - r0, r0 * 2f, r0 * 2f), HudStyle.Ring(0.03f), new Color(HudStyle.Gold.r, HudStyle.Gold.g, HudStyle.Gold.b, 0.6f));
             if (_logo != null)
             {
-                float h = 120f * S, w = _logo.width * h / _logo.height;
+                float h = 120f * LogoScale * S, w = _logo.width * h / _logo.height;
+                float maxW = Mathf.Max(420f * S, Screen.width * 0.32f) * 0.92f;
+                if (w > maxW) { h *= maxW / w; w = maxW; }
                 HudStyle.Draw(new Rect(c.x - w * 0.5f + 3f * S, c.y - h * 0.5f + 4f * S, w, h), _logo, new Color(0, 0, 0, 0.6f));
                 HudStyle.Draw(new Rect(c.x - w * 0.5f, c.y - h * 0.5f, w, h), _logo, HudStyle.Cream);
             }
             else
             {
-                var st = HudStyle.Style(HudStyle.Title, 110f, TextAnchor.MiddleCenter, false);
+                var st = HudStyle.Style(HudStyle.Title, 110f * LogoScale, TextAnchor.MiddleCenter, false);
                 HudStyle.Text(new Rect(c.x - 200f * S, c.y - 60f * S, 400f * S, 120f * S), "2042", st, HudStyle.Cream);
             }
         }

@@ -11,6 +11,8 @@ namespace Subject22.World
     /// ("Start the generator", sets <see cref="GeneratorFlag"/>) and then wired the electric box inside
     /// ("Wire up the electric box", sets <see cref="PowerFlag"/>). The box says it has no power until the
     /// generator runs. Developer mode (pause menu) lets the box be wired without the generator.
+    /// The generator itself won't start until the player has been down in the bunker (play-test: it could be started
+    /// first): <see cref="EnteredFlag"/> is set the first time they're below the hatch, near the electric box.
     /// The full cable puzzle (carry the cable from the generator, about 25 m) is TODO P4.
     /// Sits on Zone06_ChurchBunker_Campsite3; placed by Subject 22 > Build Steps > 8.
     /// </summary>
@@ -18,6 +20,10 @@ namespace Subject22.World
     {
         public const string GeneratorFlag = "church_generator_on";
         public const string PowerFlag = "church_bunker_power";
+        public const string EnteredFlag = "church_bunker_entered";
+
+        [SerializeField] Interactable generator;
+        Transform _player;
 
         [SerializeField] Interactable electricBox;
         [Tooltip("Groups switched on with the power (e.g. the corridor lights, built switched off).")]
@@ -28,11 +34,14 @@ namespace Subject22.World
         MaterialPropertyBlock _dark;
         bool? _powered;
 
-        public void Configure(Interactable box, GameObject[] groups)
+        public void Configure(Interactable box, GameObject[] groups, Interactable generator = null)
         {
             electricBox = box;
             switchedOn = groups;
+            this.generator = generator;
         }
+
+        public Interactable Generator => generator;
 
         public bool Powered => StoryState.Has(PowerFlag);
         public Interactable ElectricBox => electricBox;
@@ -61,6 +70,20 @@ namespace Subject22.World
         {
             bool on = Powered;
             if (_powered != on) Apply(on);
+            if (generator != null && generator.enabled)
+            {
+                if (!StoryState.Has(EnteredFlag) && electricBox != null)
+                {
+                    if (_player == null) { var p = FindAnyObjectByType<Subject22.Player.FirstPersonController>(); if (p != null) _player = p.transform; }
+                    if (_player != null)
+                    {
+                        var d = _player.position - electricBox.transform.position;
+                        if (d.y < 1f && new Vector2(d.x, d.z).magnitude < 16f) StoryState.Set(EnteredFlag);
+                    }
+                }
+                bool inside = StoryState.Has(EnteredFlag) || !ActGate.Enforced;
+                generator.SetBlocked(!inside, "Fuel's in it. I should see what's down in that bunker first.");
+            }
             if (electricBox != null && electricBox.enabled)
             {
                 bool generator = StoryState.Has(GeneratorFlag) || !ActGate.Enforced;

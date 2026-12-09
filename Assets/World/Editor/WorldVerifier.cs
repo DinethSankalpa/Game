@@ -220,6 +220,17 @@ namespace Subject22.World
             bool squeeze = false;
             foreach (var c in Subject22.UI.TutorialCards.Cards) if (c.id == "squeeze") squeeze = true;
             r.Check(squeeze, "no tutorial card for going prone through the cave's tight gap");
+            // The tight gap is crawl-only: a crouching body (1.0 m) hits its ceiling, a crawling one (0.6 m) passes (play-test).
+            {
+                var M = WorldLayout.CaveMainPath;
+                var mid = Vector3.Lerp(M[4].p, M[5].p, 0.5f);
+                const float rad = 0.3f;
+                bool crouchBlocked = Physics.CheckCapsule(mid + Vector3.up * (rad + 0.05f), mid + Vector3.up * (1.0f - rad), rad, ~0, QueryTriggerInteraction.Ignore);
+                bool crawlFree = !Physics.CheckCapsule(mid + Vector3.up * (rad + 0.05f), mid + Vector3.up * (0.6f - rad), rad * 0.95f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(crouchBlocked, "the cave's tight gap lets a crouching player through (run step 8)");
+                r.Check(crawlFree, "the cave's tight gap blocks a crawling player");
+                r.Check(GameObject.Find("CrawlGap_Hint_In") != null, "no 'press Z to crawl' hint before the cave's tight gap (run step 8)");
+            }
         }
 
         private static void CheckCrafting(Report r)
@@ -691,6 +702,20 @@ namespace Subject22.World
             r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
                     "a light brighter than 1000 (a downloaded model brought its own sun)");
 
+            // No lake lapping within earshot of the cave-exit camp (play-test: it read as splashes there).
+            foreach (var a in Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+                if (a.name == "Amb_LakeShore")
+                {
+                    var c = WorldLayout.RockShelter;
+                    r.Check(new Vector2(a.transform.position.x - c.x, a.transform.position.z - c.z).magnitude >= AudioBuilder.ShoreQuietRadius,
+                            $"a lake-shore sound at {a.transform.position} can be heard at the cave-exit camp (run step 6)");
+                }
+
+            // The cave-exit camp's fire shows its logs (play-test: the sleeping-bag step had hidden them).
+            var fireModel = GameObject.Find("Campsite2_RockShelter/Campfire_Model");
+            r.Check(fireModel != null && fireModel.GetComponentsInChildren<Renderer>().Any(x => x.enabled && !x.name.StartsWith("fire")),
+                    "the cave-exit camp's campfire has no visible logs (run step 6)");
+
             // Nothing between the cave-exit camp's campfire and its bedroll (play-test session 1: a boulder sat there).
             var exitMouth = GameObject.Find("CaveMouth_Exit/Mouth_Boulders");
             if (exitMouth != null)
@@ -739,9 +764,47 @@ namespace Subject22.World
                         $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
             }
 
+            // Loot in the abandoned buildings (play-test; LootPlacement, step 6): no crate in a wall, nothing on a roof
+            // or floating, and a bandage on a floor.
+            {
+                var crates = GameObject.Find("OrganizerLootBoxes_CrowbarT2");
+                if (crates != null)
+                    foreach (Transform box in crates.transform)
+                        if (box.name.StartsWith("OrganizerLootBox") && LootPlacement.Stuck(box, crates.transform.Find(box.name.Replace("OrganizerLootBox", "LootCrate")), out var inWhat))
+                            r.Check(false, $"{box.name} is stuck in {inWhat} (run step 6)");
+                foreach (var zone in LootPlacement.Zones)
+                {
+                    var z = GameObject.Find(zone);
+                    if (z == null) continue;
+                    foreach (var p in z.GetComponentsInChildren<Subject22.Items.Pickup>())
+                    {
+                        if (p.name.Contains("WallClock") || !LootPlacement.Shown(p.transform, out var lb)) continue;
+                        r.Check(!LootPlacement.OnRoof(p.transform, lb, out _), $"{p.name} is on a roof the player can't reach (run step 6)");
+                        if (GroundProbe.Floor(new Vector3(lb.center.x, lb.min.y, lb.center.z), 0.3f, 4f, p.transform, out var lf))
+                            r.Check(lb.min.y - lf.point.y < LootPlacement.FloatTolerance + 0.04f, $"{p.name} floats {lb.min.y - lf.point.y:0.00} m above {GroundProbe.Describe(lf)} (run step 6)");
+                    }
+                }
+                var bandage = GameObject.Find(PlayableBuilder.FloorBandageName);
+                r.Check(bandage != null && bandage.GetComponent<Subject22.Items.Pickup>() != null, "no bandage lying on a building floor (run step 8)");
+            }
+
+            // Generators (play-test): none at the camp; the church one is the model, gives the prompt itself, has no
+            // black grey-box beside it, and won't start before the player has been in the bunker.
+            r.Check(GameObject.Find("Model_Generator_Generator_Broken") == null, "there's still a generator at the abandoned camp (run step 6)");
+            {
+                var genModel = GameObject.Find("Model_Generator_SolarGenerator_CablePuzzle");
+                var genPoint = GameObject.Find("Interact_CableConnector");
+                r.Check(genModel != null && genPoint != null && genModel.transform.IsChildOf(genPoint.transform) && genPoint.GetComponent<Subject22.Interaction.Interactable>() != null,
+                        "the church generator model doesn't give the 'Start the generator' prompt (run step 6)");
+                var battery = GameObject.Find("SolarGenerator_CablePuzzle")?.transform.Find("Battery_Box");
+                r.Check(battery == null || battery.GetComponentsInChildren<Renderer>().All(x => !x.enabled), "the black grey-box beside the church generator is still showing (run step 6)");
+                var bp = Object.FindAnyObjectByType<BunkerPower>();
+                r.Check(bp != null && bp.Generator != null && genPoint != null && bp.Generator.gameObject == genPoint, "the church generator isn't locked until the bunker is entered (run step 8)");
+            }
+
             // The dead (GDD) and the generator models (BodiesBuilder, step 6): there, textured, lying on the ground.
             foreach (var n in new[] { "Body_ChurchGirl", "Body_CaveSurvivor", "Body_CampSkeleton", "Body_ShoreVictim",
-                                      "Model_Generator_Generator_Broken", "Model_Generator_SolarGenerator_CablePuzzle" })
+                                      "Model_Generator_SolarGenerator_CablePuzzle" })
             {
                 var go = GameObject.Find(n);
                 r.Check(go != null, $"{n} missing (run step 6; needs the models in Assets/Characters and Assets/Environment/Generator)");
@@ -899,6 +962,14 @@ namespace Subject22.World
                         else under = 0f;
                     }
                 r.Check(deepest < WorldLayout.CaveFloodY - 1.5f, "the flood doesn't make the shortcut dip a swim");
+                // Play-test: the water hung over dry floor above the player. It must stay under the floors it doesn't fill,
+                // and its surface must be the tunnel-shaped one (the swim area is the same cells).
+                r.Check(s[0].p.y > WorldLayout.CaveFloodY + 0.2f && s[s.Length - 1].p.y > WorldLayout.CaveFloodY + 0.2f && s[s.Length - 2].p.y > WorldLayout.CaveFloodY + 0.2f,
+                        "the Act V flood line is over chamber A's, chamber B's or the B tunnel's floor (it would hang over dry ground)");
+                var fmf = flood.GetComponent<MeshFilter>();
+                r.Check(fw != null && fw.footprintFromMesh && fmf != null && fmf.sharedMesh != null && fmf.sharedMesh.name == PlayableBuilder.FloodMeshName
+                        && fmf.sharedMesh.vertexCount > 0 && Mathf.Abs(flood.position.y) < 0.01f,
+                        "the Act V flood isn't the tunnel-shaped surface (run step 8)");
                 // Diving at 2.4 m/s with 25 s of breath; leave half of it spare.
                 r.Check(longest / 2.4f < 12.5f, $"the flooded shortcut has {longest:0} m under the ceiling: too long for one breath");            }
             var stones = GameObject.Find("RadPond_SteppingStones");
@@ -1467,6 +1538,11 @@ namespace Subject22.World
             // The torch puzzle: the brambles really close the main route (at crawl, crouch and head height) until burned.
             var bb = Object.FindAnyObjectByType<BrambleBarrier>(FindObjectsInactive.Include);
             r.Check(bb != null && bb.Block != null && bb.Block.enabled && !bb.Block.isTrigger, "the cave's bramble barrier isn't a solid wall (run step 8)");
+            if (bb != null)
+            {
+                var fl = bb.transform.Find("Bramble_Flames");
+                r.Check(fl != null && !fl.gameObject.activeSelf && fl.GetComponentInChildren<ParticleSystem>(true) != null, "the cave's brambles have no hidden flames to play while they burn (run step 8)");
+            }
             if (bb != null && bb.Block != null)
             {
                 var M = WorldLayout.CaveMainPath;
