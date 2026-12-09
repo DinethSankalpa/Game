@@ -10,6 +10,16 @@ namespace Subject22.World
     /// </summary>
     public static class Island01Builder
     {
+        const string KeepHeightsPref = "2042.KeepIsland1Heights";
+        /// <summary>Step 1 keeps the island's current heights (hand sculpting) instead of generating them. Default on.</summary>
+        public static bool KeepHeights => EditorPrefs.GetBool(KeepHeightsPref, true);
+
+        [MenuItem("Subject 22/Keep Island 1 Hand-Sculpted Heights", priority = 201)]
+        static void ToggleKeepHeights() => EditorPrefs.SetBool(KeepHeightsPref, !KeepHeights);
+
+        [MenuItem("Subject 22/Keep Island 1 Hand-Sculpted Heights", true)]
+        static bool ToggleKeepHeightsCheck() { Menu.SetChecked("Subject 22/Keep Island 1 Hand-Sculpted Heights", KeepHeights); return true; }
+
         public const int HeightRes = 1025;
         public const int AlphaRes = 1024;
 
@@ -27,7 +37,13 @@ namespace Subject22.World
         {
             WorldAssets.EnsureFolder(TerrainFolder);
 
-            if (AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath) != null)
+            // Hand sculpting (9 Dec: the ground raised by the bunker) lives only in the heightmap: keep it unless the
+            // team asks for fresh heights (Subject 22 > Keep Island 1 Hand-Sculpted Heights).
+            float[,] kept = null;
+            var oldTd = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
+            if (oldTd != null && KeepHeights && oldTd.heightmapResolution == HeightRes)
+                kept = oldTd.GetHeights(0, 0, HeightRes, HeightRes);
+            if (oldTd != null)
                 AssetDatabase.DeleteAsset(TerrainDataPath);
 
             var td = new TerrainData { name = "TerrainData_Island01" };
@@ -57,6 +73,13 @@ namespace Subject22.World
             }
 
             SmoothHeights(metres, heights, cell);
+            if (kept != null)
+            {
+                heights = kept;
+                for (int z = 0; z < HeightRes; z++)
+                    for (int x = 0; x < HeightRes; x++) metres[z, x] = kept[z, x] * WorldLayout.IslandMaxHeight;
+                Debug.Log("Island01Builder: kept the current (hand-sculpted) heights");
+            }
             td.SetHeights(0, 0, heights);
 
             // ---- terrain layers / splatmap ---------------------------------

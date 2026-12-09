@@ -1,0 +1,156 @@
+# Player testing feedback
+
+Notes from play-testing sessions, written down as the tester reported them. Each item is a
+checkbox: tick it in the PR that fixes it, and add the PR number. New sessions go at the top.
+
+---
+
+## Session 1: 9 December 2026 (Dineth, full run from the bunker to the waterfall)
+
+### Blockers (stop the test from going further)
+
+- [ ] At the bottom of the grappling-hook descent the player is respawned back at the grappling-hook point.
+- [ ] Even in fly mode, landing anywhere past the grappling-hook point respawns the player back there.
+- [ ] Make the grappling-hook descent quicker.
+- [ ] Add a death screen: "You died (because ...)", with **Restart from the last checkpoint** and **Go to main menu**.
+
+### Story order: the opening (Act I)
+
+The opening should play in this order:
+
+1. **Don't** start by picking up the torch. The torch isn't lootable at first.
+2. The first task is the **radio**. He adjusts it, trying to reach someone. Then he talks to himself: the radio's battery may have worn off; it's been almost 10 years inside this bunker; let's see what's happening outside.
+3. Objective: **go outside**. As soon as he opens the hatch, a cutscene plays (not built yet).
+4. Go to the edge. He says in disbelief: "Are we floating? What has happened? Am I on top of a mountain?"
+5. Objective: **find new batteries**.
+6. At the abandoned place, the objective changes to **kill the mutated dog**.
+7. Then **loot the machete**; the player gets the machete after killing the dog. Players would miss the machete loot box without an objective.
+8. Then point him to the building to **search for the clock**.
+
+Other notes on the opening:
+
+- [ ] **Show new objectives after the voice line or cutscene, not before. Don't rush.**
+- [ ] Animate each new objective (a pop or blink at the top of the screen) so players notice it.
+- [ ] Close the hatch automatically when going out, so the player has to open it to get back in.
+- [ ] Climbing down the ladder with S sometimes doesn't work.
+- [ ] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work.
+
+### The clock and the batteries
+
+- [ ] A battery came out of a normal loot box. Batteries are rare; they must never be in normal loot boxes. That's the whole point of finding the clock.
+- [ ] The clock face shows as a small ellipse that doesn't cover the whole white face. Fix it.
+- [ ] There's no black battery box behind the clock. Attach a small black box behind it.
+- [ ] After taking the batteries, don't just say "take the green lantern" (there is no green lantern in the game). Say something like "Ah, here are the batteries. We can head home now", so players follow the story.
+- [ ] The tester was offered sleep in the bunker at this point, which is wrong. See the new Act II order below.
+
+### Loot and props
+
+- [ ] Gold particle effect on **main** (story) loot boxes; a whitish particle effect on normal loot boxes.
+- [ ] Add more lootable boxes with wood, tape and so on, within the maximum loot allowed by the GDD PDF. Otherwise players won't explore the other buildings out of curiosity. Be careful with the last act, since the glass lens was replaced by the fire pit.
+- [ ] Add food cans and soft-drink cans.
+- [ ] A bandage lying on the floor of a building, not in a loot box.
+- [ ] Something is floating in the air just in front of the loot box at the abandoned buildings.
+- [ ] A loot box is stuck between the walls.
+- [ ] At the abandoned buildings, some loot is on a roof the player can't reach.
+- [ ] Tape and scrap-metal 3D models were requested but aren't visible in the game.
+- [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar.
+- [ ] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models.
+
+### UI
+
+- [ ] Make almost every text and the logo a little bigger; they're hard to read.
+
+### Audio
+
+- [ ] The ambient sound stops completely when the player enters a house. Keep playing it faintly.
+- [ ] Water-splash sounds play at the cave-exit campsite. Maybe the water is placed wrong, or the splash clip has several delayed splashes in it.
+
+### Act II: the cave
+
+Before heading to the cave:
+
+1. He checks the radio and does the **Morse-code decoding** (not built yet).
+2. The radio's battery dies again.
+3. He packs his bag and takes the **torch**, which is lootable now, along with some food cans that are only lootable inside the bunker at this point.
+
+Cave issues:
+
+- [ ] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor.
+- [ ] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see?
+- [ ] The fire torch's light is too weak to see with.
+- [ ] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it.
+- [ ] No "press Z to crawl" message just before the narrow path.
+- [ ] The player can **crouch** through the small gap; only crawling should work there.
+- [ ] The water layer in the cave is far above the ground, above the player, instead of at the floor.
+
+### Cave-exit campsite and the lake
+
+- [ ] The sleeping bag floats in the air.
+- [ ] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it.
+- [ ] Remove the stone between the sleeping bag and the campfire.
+- [ ] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts.
+- [ ] The dead bear sometimes falls through the terrain after dying.
+- [ ] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite.
+- [ ] Remove the 2nd paddle crafting and the boat crafting.
+- [ ] The boat is on the wrong side at the dock: turn it 180°.
+- [ ] In one run the boat didn't move with the player across the lake, and the only sign of the attack was a splash sound. (In a later run the boat and the crocodile animation worked; why did the first run fail?)
+- [ ] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health.
+- [ ] Then he swims. Fake a swim animation by tilting the head a little from side to side.
+
+### Crafting
+
+- [ ] Players must be able to craft bandages, the paddle, the fire pit and so on from looted items. The tester found the crafting menu late.
+- [ ] The tester didn't have enough resources to craft arrows and bandages.
+
+### New Act II/III story order (after the batteries)
+
+1. As it's hard to climb down, introduce **fast travel** here. Ask the player to fast travel to the cave-exit campsite through the menu: choose the location and hold Space. Only that location is available for now.
+2. Rest at the cave-exit campfire. Suddenly rain pours down. Objective: **sleep till morning**.
+3. He wakes up in the morning; it's still raining. He tries to go back through the cave, but it's flooded, so he swims under and out. It should still be raining.
+4. At the bunker, he opens the hatch but can't get in: the **bunker is flooded**. He's devastated; that radio was his only way to communicate, and now he's alone in this world.
+5. In that devastation, he's asked to fast travel to the **mountain-top bunker**. A cutscene shows him burying the dead girl in the graveyard. Then he sleeps.
+6. Next morning: **take a bath in the pond**. From there he sees the **lighthouse** in the distance.
+7. Then **pack his things and descend the waterfall**.
+
+### The eagles
+
+- [ ] Eagles don't attack: they don't dive down and hit the player. They should behave like the eagles in Far Cry Primal: dive, scratch, fly away (see the GDD PDF).
+- [ ] The eagle should come close enough that the player can hit it with the sword too.
+- [ ] Don't show dodge indicators if the eagle isn't going to attack.
+- [ ] Arrows don't seem to hit the eagle. After an arrow hits, the eagle should drop dead to the ground with no thud sound.
+- [ ] On the 6th ledge (the 3rd eagle encounter) the eagle doesn't come to fight.
+- [ ] The eagle should attack near the generator.
+
+### The bow
+
+- [ ] Where is the bow? Add an objective to loot it, and give 10 arrows at first.
+- [ ] When the bow is equipped, hide the sword.
+- [ ] The bow is in the right hand only. Hold RMB to draw an arrow into the draw position; press LMB to shoot.
+- [ ] Don't use exaggerated projectile physics for arrows.
+- [ ] Remove the makeshift bow hybrid; it makes things too complicated.
+- [ ] Don't show the equipped weapon when climbing up ledges.
+
+### Generator, church and the bunker by the generator
+
+- [ ] There's a generator at the camp. The generator belongs on top of the mountain, not there.
+- [ ] The real generator shows a black box instead of the generator model.
+- [ ] Don't let the player start the generator before going into the bunker.
+
+The intended order:
+
+1. Ask the player to find the connecting cables (not as an objective). Place the cables inside the church, not near the generator.
+2. He goes into the bunker. It's pitch black, and he sees the dead woman lying inside. He says, "What is that bad smell?"
+3. He wires the connecting cables to the fuse box.
+4. He goes up and connects the wire to the generator, then starts the generator.
+5. He turns on the fuse in the bunker. Only then do the bunker lights come on.
+
+- [ ] When the hatch opens you can't see inside: no ladder, just the same black background until you go in.
+
+### Grappling hook and the waterfall descent
+
+- [ ] Where is the grappling hook? There was nowhere to jump to until the tester got down to it.
+- [ ] See the blockers at the top: respawning at the hook point, and a slow descent.
+
+### Dialogue
+
+- [ ] Add more lines for each new discovery and curious thing (see the GDD PDF).

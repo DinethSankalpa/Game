@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -214,19 +215,7 @@ namespace Subject22.World
         /// <summary>Moves interior story markers onto the real floors of the dressed buildings.</summary>
         private static void FitStoryMarkersToInteriors()
         {
-            var clock = GameObject.Find("ClockBuilding_2Storey");
-            var model = clock != null ? clock.transform.Find("Model_Pref_BrickHouse_A") : null;
-            if (model != null)
-            {
-                var floors = PrefabDressing.FloorsAt(clock.transform.position, model.gameObject);
-                if (floors.Count >= 2)
-                {
-                    Vector3 c = clock.transform.position;
-                    Set(clock.transform, "Trigger_Rats_GroundFloor", new Vector3(c.x, floors[0] + 1f, c.z));
-                    Set(clock.transform, "Prop_WallClock_2Batteries", new Vector3(c.x - 2f, floors[1] + 0.05f, c.z + 1.5f));
-                    Set(clock.transform, "Prop_MetalBox_RustyKnifePry", new Vector3(c.x + 2f, floors[1] + 0.4f, c.z - 1.5f));
-                }
-            }
+            FitClockBuilding();
             var big = GameObject.Find("House_Large_GlassBox");
             var cabin = big != null ? big.transform.Find("Model_Pref_Cabin2_A") : null;
             if (cabin != null)
@@ -239,6 +228,60 @@ namespace Subject22.World
                         if (t.name.StartsWith("GlassBox")) t.position += Vector3.up * dy;
                 }
             }
+        }
+
+        /// <summary>
+        /// The Act I clock building: the rat trigger on the ground floor; the ticking clock and the knife's supply
+        /// box on the floor of the upper storey, each on a clear patch of floor. The upper storey is the highest floor
+        /// in the model above the ground (the ground floor is the terrain, not part of the model, so "the second floor
+        /// found" used to be the roof: the clock and the box were lying up there).
+        /// Absolute, so step 6 runs it again safely before the story props are set up (PlayableBuilder).
+        /// </summary>
+        public static string FitClockBuilding()
+        {
+            var clock = GameObject.Find("ClockBuilding_2Storey");
+            var model = clock != null ? clock.transform.Find("Model_Pref_BrickHouse_A") : null;
+            if (model == null) return "clock building: missing";
+            Physics.SyncTransforms();
+            Vector3 c = clock.transform.position;
+            var floors = PrefabDressing.FloorsAt(c, model.gameObject);
+            var terr = Terrain.activeTerrains.FirstOrDefault(t => { var tp = t.transform.position; var ts = t.terrainData.size;
+                return c.x >= tp.x && c.z >= tp.z && c.x <= tp.x + ts.x && c.z <= tp.z + ts.z; });
+            float ground = terr != null ? terr.SampleHeight(c) + terr.transform.position.y : c.y;
+            // The ground floor is the terrain; the upper storey is the model's lowest floor above it (the ruin has no
+            // ceilings; its highest surface is the roof).
+            var above = floors.Where(f => f > ground + 2f).ToList();
+            if (above.Count == 0) return "clock building: no upper floor";
+            float upper = above.Min();
+            Set(clock.transform, "Trigger_Rats_GroundFloor", new Vector3(c.x, ground + 1f, c.z));
+            var clockSpot = FloorSpot(c + new Vector3(-2f, 0f, 1.5f), upper, 0.25f);
+            var boxSpot = FloorSpot(c + new Vector3(2f, 0f, -1.5f), upper, 0.45f);
+            // The markers themselves are ignored while looking for room (the clock's own model, the box's grey box).
+            Set(clock.transform, "Prop_WallClock_2Batteries", clockSpot + Vector3.up * 0.05f);
+            Set(clock.transform, "Prop_MetalBox_RustyKnifePry", boxSpot + Vector3.up * 0.4f);
+            return $"clock building: ground {ground:0.0}, upper floor {upper:0.0}, clock at {clockSpot}";
+        }
+
+        /// <summary>A clear patch of floor at height y near `near` (rings outward), with `radius` of room.</summary>
+        private static Vector3 FloorSpot(Vector3 near, float y, float radius)
+        {
+            var skip = new[] { "Prop_WallClock_2Batteries", "Prop_MetalBox_RustyKnifePry", "Pickup_CanOfFood" };
+            bool Ours(Collider col) => skip.Any(n => col.transform.name.StartsWith(n) || (col.transform.parent != null && col.transform.parent.name.StartsWith(n)));
+            for (float r = 0f; r <= 4f; r += 0.5f)
+            {
+                int steps = r == 0f ? 1 : 12;
+                for (int i = 0; i < steps; i++)
+                {
+                    float a = i * Mathf.PI * 2f / steps;
+                    var p = new Vector3(near.x + Mathf.Cos(a) * r, y + 1.2f, near.z + Mathf.Sin(a) * r);
+                    if (!Physics.Raycast(p, Vector3.down, out var hit, 2f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (Mathf.Abs(hit.point.y - y) > 0.15f && !Ours(hit.collider)) continue;   // on furniture, not the floor
+                    var blockers = Physics.OverlapSphere(new Vector3(p.x, y + radius + 0.05f, p.z), radius, ~0, QueryTriggerInteraction.Ignore);
+                    if (blockers.Any(b => !Ours(b))) continue;
+                    return new Vector3(p.x, y, p.z);
+                }
+            }
+            return new Vector3(near.x, y, near.z);
         }
 
         private static void Set(Transform parent, string name, Vector3 world)
