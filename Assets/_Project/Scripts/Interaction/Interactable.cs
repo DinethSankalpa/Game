@@ -58,6 +58,20 @@ namespace Subject22.Interaction
 
         public virtual void Interact(PlayerInteractor interactor)
         {
+            if (setsFlag == Story.Act1Bunker.FlagRadioTested && !Story.StoryState.Has("radio_morse_decoded"))
+            {
+                UI.MorseDecoder.Open(interactor, () =>
+                {
+                    Story.StoryState.Set("radio_morse_decoded");
+                    CompleteInteraction(interactor);
+                });
+                return;
+            }
+            CompleteInteraction(interactor);
+        }
+
+        void CompleteInteraction(PlayerInteractor interactor)
+        {
             Used = true;
             requires.ConsumeFrom(interactor?.Inventory);
             if (!string.IsNullOrEmpty(debugMessage)) Debug.Log($"[{name}] {debugMessage}", this);
