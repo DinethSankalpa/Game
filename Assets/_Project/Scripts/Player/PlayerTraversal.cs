@@ -73,8 +73,11 @@ namespace Subject22.Player
         [SerializeField] float maxBreathSeconds = 25f;
 
         [Header("Grappling-hook rope")]
-        [SerializeField] float ropeDownSpeed = 2.6f;
-        [SerializeField] float ropeSlideSpeed = 6f;
+        // Renamed (play-test 9 Dec: the descent was too slow) so the new defaults replace the old scene values.
+        [Tooltip("Metres per second down the rope holding S.")]
+        [SerializeField] float ropeDownMps = 6f;
+        [Tooltip("Metres per second down the rope holding S and Shift.")]
+        [SerializeField] float ropeSlideMps = 14f;
         [SerializeField] float ropeUpSpeed = 1.6f;
         [SerializeField] float ropeUpDrainPerSecond = 4f;
         [Tooltip("Feet this far under the anchor when hooking on at the top (about the floor the anchor post stands on).")]
@@ -725,7 +728,7 @@ namespace Subject22.Player
                 }
             }
             else if (mv.y < -0.1f)
-                _ropeDown += (sprint ? ropeSlideSpeed : ropeDownSpeed) * -mv.y * Time.deltaTime;
+                _ropeDown += (sprint ? ropeSlideMps : ropeDownMps) * -mv.y * Time.deltaTime;
 
             if (_ropeDown <= minDown)
             {

@@ -273,7 +273,7 @@ namespace Subject22.Combat
         /// <summary>A parry or dodge that beat a real attack (the slow-motion/vignette effect listens).</summary>
         public static event System.Action<AttackOutcome> PerfectDefense;
 
-        public AttackOutcome ReceiveAttack(Telegraph telegraph, float damage, Vector3 from)
+        public AttackOutcome ReceiveAttack(Telegraph telegraph, float damage, Vector3 from, string cause = null)
         {
             if (Dodging) { PerfectDefense?.Invoke(AttackOutcome.Dodged); return AttackOutcome.Dodged; }
             if (_survivor != null && _survivor.Recovering) return AttackOutcome.Missed;
@@ -289,7 +289,7 @@ namespace Subject22.Combat
                 }
                 if (!_taughtRed) { _taughtRed = true; ScreenUI.Hint("Red attacks can't be parried. Dodge them (Left Ctrl).", 4f); }
             }
-            if (_survivor != null) _survivor.Damage(damage);
+            if (_survivor != null) _survivor.Damage(damage, cause);
             // F5: the blow knocks the view and lowers the bow.
             PlayerHitReaction.Instance?.Struck(from, damage);
             if (PlayerBow.Instance != null) PlayerBow.Instance.StopAim();

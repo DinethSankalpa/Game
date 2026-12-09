@@ -57,7 +57,7 @@ namespace Subject22.Player
         [SerializeField] float jumpCost = 5f;
 
         [Header("Fall recovery")]
-        [Tooltip("Falling this far below the last stable ground puts the player back on it.")]
+        [Tooltip("Falling this far in one drop (from where the player last stood, or let go of a rope) puts them back on the last stable ground.")]
         [SerializeField] float fallRecoveryDrop = 20f;
         [Tooltip("Ground counts as stable only if the ground is also found this far out in four directions.")]
         [SerializeField] float stableGroundProbe = 0.6f;
@@ -79,6 +79,9 @@ namespace Subject22.Player
         float _standingRadius;
         Vector3 _lastStablePosition;
         float _nextStableCheck;
+        // Height the current drop started from: the last frame on the ground, or the last frame another
+        // component moved the player (rope, fly, ladder, swim). Falls are measured from here.
+        float _fallStartY;
 
         /// <summary>Set false to block sprinting, e.g. while carrying the spare lens (GDD 3.1).</summary>
         public bool SprintAllowed { get; set; } = true;
@@ -100,7 +103,7 @@ namespace Subject22.Player
         /// Set where a fall or a tired swimmer is put back, without moving the player. For moves that go a long way
         /// down on purpose (roping down into water), which would otherwise count as a fall.
         /// </summary>
-        public void SetStableGround(Vector3 position) => _lastStablePosition = position;
+        public void SetStableGround(Vector3 position) { _lastStablePosition = position; _fallStartY = transform.position.y; }
         public Vector3 Velocity => _horizontalVelocity + Vector3.up * _verticalVelocity;
         public float StandingHeight => standingHeight;
 
@@ -127,6 +130,7 @@ namespace Subject22.Player
             _cc.height = standingHeight;
             _cc.center = new Vector3(0f, standingHeight * 0.5f, 0f);
             _lastStablePosition = transform.position;
+            _fallStartY = transform.position.y;
         }
 
         void OnEnable() => LockCursor(true);
@@ -142,7 +146,7 @@ namespace Subject22.Player
             bool lookActive = canRead && Cursor.lockState == CursorLockMode.Locked;
 
             if (lookActive) Look(mouse.delta.ReadValue());
-            if (MovementSuspended) return;
+            if (MovementSuspended) { _fallStartY = transform.position.y; return; }
             UpdateStance(canRead && keyboard[crouchKey].wasPressedThisFrame, canRead && keyboard[crouchKey].isPressed,
                          canRead && keyboard[proneKey].wasPressedThisFrame);
             Move(canRead ? ReadMoveInput(keyboard) : Vector2.zero,
@@ -203,6 +207,7 @@ namespace Subject22.Player
             _horizontalVelocity = Vector3.zero;
             _verticalVelocity = 0f;
             _lastStablePosition = position;
+            _fallStartY = position.y;
         }
 
         static Vector2 ReadMoveInput(Keyboard k)
@@ -319,11 +324,15 @@ namespace Subject22.Player
 
         void TrackStableGround()
         {
-            if (transform.position.y < _lastStablePosition.y - fallRecoveryDrop)
+            // A long drop in one go (off a cliff) puts the player back. Measured from where this drop began, not
+            // from the last stable spot, so walking down a long slope, roping down or landing from fly mode
+            // far below the last stable spot doesn't count as a fall.
+            if (transform.position.y < _fallStartY - fallRecoveryDrop)
             {
                 Teleport(_lastStablePosition);
                 return;
             }
+            if (_cc.isGrounded) _fallStartY = transform.position.y;
             if (!_cc.isGrounded || Time.time < _nextStableCheck) return;
             _nextStableCheck = Time.time + 0.25f;
 

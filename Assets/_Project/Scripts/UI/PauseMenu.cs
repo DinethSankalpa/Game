@@ -52,7 +52,7 @@ namespace Subject22.UI
         {
             DevAct();
             var kb = Keyboard.current;
-            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame || StartMenu.Active) return;
+            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame || StartMenu.Active || DeathScreen.Showing) return;
             if (_optionsOpen) return;   // the options panel handles Esc itself (back to this menu)
             if (Subject22.Items.Crafting.IsOpen || Subject22.Items.Crafting.ClosedThisFrame) return;   // Esc closes the crafting window first
             if (_open) Close(); else if (!InventoryWheel.AnyOpen && !WorldMap.IsOpen) Open();

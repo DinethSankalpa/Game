@@ -49,7 +49,7 @@ namespace Subject22.World
                 _warned = true;
                 UI.ScreenUI.Hint("This water is radioactive. Get out!", 3f);
             }
-            if (_survivor != null) _survivor.Damage(damagePerSecond * Time.deltaTime);
+            if (_survivor != null) _survivor.Damage(damagePerSecond * Time.deltaTime, "the radioactive water poisoned you");
         }
 
         void OnDrawGizmos()

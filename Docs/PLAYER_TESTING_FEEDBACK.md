@@ -9,10 +9,12 @@ checkbox: tick it in the PR that fixes it, and add the PR number. New sessions g
 
 ### Blockers (stop the test from going further)
 
-- [ ] At the bottom of the grappling-hook descent the player is respawned back at the grappling-hook point.
-- [ ] Even in fly mode, landing anywhere past the grappling-hook point respawns the player back there.
-- [ ] Make the grappling-hook descent quicker.
-- [ ] Add a death screen: "You died (because ...)", with **Restart from the last checkpoint** and **Go to main menu**.
+- [x] At the bottom of the grappling-hook descent the player is respawned back at the grappling-hook point.
+- [x] Even in fly mode, landing anywhere past the grappling-hook point respawns the player back there.
+- [x] Make the grappling-hook descent quicker.
+- [x] Add a death screen: "You died (because ...)", with **Restart from the last checkpoint** and **Go to main menu**.
+
+_The 4 blockers above are fixed (PR `fix/playtest-blockers`); see "Fixed so far" at the end._
 
 ### Story order: the opening (Act I)
 
@@ -154,3 +156,30 @@ The intended order:
 ### Dialogue
 
 - [ ] Add more lines for each new discovery and curious thing (see the GDD PDF).
+
+---
+
+## Fixed so far
+
+### Please test the grappling-hook descent while you fix the items above
+
+The falls logic changed (first item below), and every fall, rope and fly move goes through it. Whoever works on
+the issues above, please also play the **waterfall descent from the grappling hook down** at least once:
+
+1. Rope down `RappelAnchor_1`: hold S, and hold S and Shift. Do it once to the bottom, and once letting go
+   (C or Space) a few metres above the bottom. You should stay on the ledge, not go back up to the hook.
+2. Walk to `RappelAnchor_2` and rope down into the pool; swim to the shore.
+3. Fly (developer mode, V) from the top and land far below: you should stay where you land.
+4. Walk off a real cliff (more than 20 m in one drop): you should still be put back on the last safe ground.
+
+Write anything odd in a new session at the top of this file.
+
+### Fixed in `fix/playtest-blockers` (9 December 2026)
+
+| Feedback item | What changed | Checked |
+|---|---|---|
+| Respawned at the grappling hook after roping down | A fall now counts from where the drop **began** (the last frame on the ground, or the moment a rope, ladder, swim or fly move let go), not from the last safe spot. Roping 40 m down and letting go near the bottom no longer counts as a 40 m fall. (`FirstPersonController`) | Play mode: let go 3 m above the bottom of `RappelAnchor_1` and stayed on the ledge at 26.6 m (before: put back at the 66 m anchor). |
+| Fly mode: landing past the hook respawns you there | Same fix: fly mode pauses movement, and every paused frame resets where a fall starts. | Play mode: flew 50 m down to the pool shore and stayed there. |
+| Rope descent too slow | 6 m/s holding S (was 2.6), 14 m/s with Shift (was 6). The fields were renamed (`ropeDownMps`, `ropeSlideMps`) so the new values replace the old ones saved in the scene. (`PlayerTraversal`) | Compiled only; not timed in Play mode. |
+| Death screen | "YOU DIED", the reason ("Because the crocodile dragged you under."), and two buttons: **Restart from the last checkpoint** (the last campsite found, or the bunker, with full health and your inventory) and **Go to main menu** (the same, then the start menu, which saves so Continue works). Space or Enter also restarts. Hover and click sounds; the pause menu can't open over it. Every damage source now passes a reason (`Survivor.Damage(amount, cause)`): creatures, radiation aura, eagle swoop and bleeding, the crocodile, the hound, radioactive water. (`DeathScreen`, `Survivor`, callers) | Play mode: screenshot of the screen. The two buttons weren't clicked in the test. |
+
