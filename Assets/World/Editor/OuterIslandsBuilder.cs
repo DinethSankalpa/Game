@@ -71,20 +71,56 @@ namespace Subject22.World
             var pc = WorldLayout.PortCenter;
             h = Mathf.Lerp(h, baseY, WorldLayout.CircleMask(x, z, pc.x, pc.z, 24f, 18f));
 
-            // Flat bridge landing.
+            // Flat bridge landing, then a long gentle ramp up to the island (about 12 degrees). A 14 m blend made a
+            // 6 m bank right in front of the bridge, with the crumbling rim cut into it: the bridge ran into a pit
+            // with rock walls round it (playtest).
+            // The landing's height comes from island 1's end of the bridge, so the bridge stays nearly level
+            // (LandingY); past the flat pad the ground may climb at 10 degrees at most.
             var be = WorldLayout.Island2BridgeEnd;
-            h = Mathf.Lerp(h, be.y, WorldLayout.CircleMask(x, z, be.x, be.z, 10f, 14f));
+            float landY = LandingY;
+            h = Mathf.Lerp(h, landY, WorldLayout.CircleMask(x, z, be.x, be.z, 10f, 4f));
+            // Only round the landing: by ~60 m the ramp has reached the island's own height (about 20 m), and the
+            // cap fades out by 85 m so it never touches the lighthouse knoll or the port.
+            float fromPad = Mathf.Max(0f, Vector2.Distance(new Vector2(x, z), new Vector2(be.x, be.z)) - 10f);
+            float capped = Mathf.Min(h, landY + fromPad * Mathf.Tan(10f * Mathf.Deg2Rad));
+            h = Mathf.Lerp(h, capped, WorldLayout.CircleMask(x, z, be.x, be.z, 60f, 25f));
 
-            // Crumbling rim.
+            // Crumbling rim, except where the bridge lands.
             float edge = Island2EdgeDistance(x, z);
-            h -= (1f - WorldLayout.Smooth(0f, 8f, edge)) * 3f;
+            float crumble = 1f - WorldLayout.CircleMask(x, z, be.x, be.z, 12f, 10f);
+            h -= (1f - WorldLayout.Smooth(0f, 8f, edge)) * 3f * crumble;
             _ = c;
             return h;
+        }
+
+        static float _landingY = float.NaN;
+
+        /// <summary>Height of island 2's bridge landing: set from island 1's end of the bridge while island 2 is built.</summary>
+        public static float LandingY => float.IsNaN(_landingY) ? WorldLayout.Island2BridgeEnd.y : _landingY;
+
+        /// <summary>
+        /// Island 1's end of the bridge (found the same way as BuildBridge) plus a gentle 6 degree rise over the span:
+        /// the landing on island 2 at this height keeps the bridge under the verifier's 12 degrees.
+        /// </summary>
+        static float BridgeLandingHeight()
+        {
+            var t1 = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            if (t1 == null) return WorldLayout.Island2BridgeEnd.y;
+            Vector3 c1 = new Vector3(WorldLayout.BridgeAnchor.x - 40f, 0f, WorldLayout.BridgeAnchor.z);
+            Vector3 c2 = WorldLayout.Island2Center; c2.y = 0f;
+            Vector3 dir = c2 - c1; dir.y = 0f; dir.Normalize();
+            Vector3 a = c1, b = c2;
+            for (int i = 0; i < 400; i++) { var n = a + dir * 0.5f; if (WorldLayout.IslandEdgeDistance(n.x, n.z) < 1.5f) break; a = n; }
+            for (int i = 0; i < 400; i++) { var n = b - dir * 0.5f; if (Island2EdgeDistance(n.x, n.z) < 1.5f) break; b = n; }
+            float aY = t1.SampleHeight(a) + t1.transform.position.y;
+            return aY + Vector3.Distance(a, b) * Mathf.Tan(6f * Mathf.Deg2Rad);
         }
 
         public static void BuildIsland2(Transform island2Root)
         {
             var c = WorldLayout.Island2Center;
+            _landingY = BridgeLandingHeight();
+            Debug.Log($"[World] Island 2 bridge landing at {_landingY:0.0} m");
 
             // ---- terrain -------------------------------------------------
             WorldAssets.EnsureFolder(TerrainFolder);

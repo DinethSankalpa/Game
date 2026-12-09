@@ -938,6 +938,19 @@ namespace Subject22.World
             r.Check(Exists("Distant_Lighthouse_Beacon"), "island 3 beacon missing");
             if (t2 != null)
             {
+                // The ground past the bridge end climbs gently (it was a pit with a 6 m bank, playtest).
+                var t2t = t2.GetComponent<Terrain>();
+                Vector3 land = WorldLayout.Island2BridgeEnd, inward = WorldLayout.Island2Center - land;
+                inward.y = 0f; inward.Normalize();
+                float steepest = 0f, at = 0f;
+                for (float s = 0f; s < 44f; s += 2f)
+                {
+                    Vector3 p0 = land + inward * s, p1 = land + inward * (s + 2f);
+                    float k = Mathf.Abs(t2t.SampleHeight(p1) - t2t.SampleHeight(p0)) / 2f;
+                    if (k > steepest) { steepest = k; at = s; }
+                }
+                float deg = Mathf.Atan(steepest) * Mathf.Rad2Deg;
+                r.Check(deg < 20f, $"island 2: the ground past the bridge end climbs at {deg:0} degrees, {at:0} m in (20 at most; run step 3)");
                 bool hit = RayDown(WorldLayout.Island2Center, 300f, out var h);
                 r.Check(hit, "island 2 ground not solid at its centre");
 
@@ -1228,6 +1241,21 @@ namespace Subject22.World
             int ledges = 0;
             foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)) if (!c.isTrigger && c.name.StartsWith("ClimbLedge")) ledges++;
             r.Check(ledges >= 20, $"only {ledges} ClimbLedge colliders for the player to grab");
+            // Hanging from each ledge, the camera can find a spot outside the mountain (the top ledge of the first
+            // climb had it inside the ground, playtest). Same spot as PlayerTraversal.HangPoint: 1.95 m under the top,
+            // eyes 1.6 m over the feet, moved up to 1.6 m out from the wall.
+            var buried = new List<string>();
+            foreach (var c in Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None))
+            {
+                if (c.isTrigger || !c.name.StartsWith("ClimbLedge")) continue;
+                Vector3 f = c.transform.forward; f.y = 0f; f.Normalize();
+                Vector3 hang = c.bounds.center + f * (c.size.z * 0.5f * c.transform.lossyScale.z + 0.4f);
+                hang.y = c.bounds.max.y - 1.95f + 1.6f;
+                bool ok = false;
+                for (float o = 0f; o <= 1.6f && !ok; o += 0.1f) ok = !Subject22.Player.PlayerTraversal.UnderTerrain(hang + f * o);
+                if (!ok) buried.Add(c.transform.parent.parent.name + "/" + c.name);
+            }
+            r.Check(buried.Count == 0, $"hanging from {buried.Count} climb ledge(s) puts the camera inside the mountain: {string.Join(", ", buried)}");
         }
 
         // Act VI waterfall descent (TODO W1, W2): the platforms are real, flat, open floors fixed to the cliff,
