@@ -5,6 +5,14 @@ checkbox: tick it in the PR that fixes it, and add the PR number. New sessions g
 
 ---
 
+## Session 2: 9 December 2026 (Maneesha)
+
+- [x] When the bear is killed, its body goes through the ground. _(Same as the session 1 item; fixed in `fix/playtest-glitches`, B50: the body now rests on the ground.)_
+- [x] Climbing the massive mountain, the last jump of the first climbing set shows the mountain from inside. _(Fixed in `fix/playtest-glitches`, B51: hanging never puts the camera under the terrain.)_
+- [x] Glitchy ground where the bridge reaches island 2 (a pit with a steep bank and rock walls). _(Fixed in `fix/playtest-glitches`, B52: the landing matches the bridge and the ground climbs gently.)_
+
+---
+
 ## Session 1: 9 December 2026 (Dineth, full run from the bunker to the waterfall)
 
 ### Blockers (stop the test from going further)
@@ -91,7 +99,7 @@ Cave issues:
 - [ ] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it.
 - [ ] Remove the stone between the sleeping bag and the campfire.
 - [ ] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts.
-- [ ] The dead bear sometimes falls through the terrain after dying.
+- [x] The dead bear sometimes falls through the terrain after dying. _(Fixed in `fix/playtest-glitches`, B50.)_
 - [ ] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite.
 - [ ] Remove the 2nd paddle crafting and the boat crafting.
 - [ ] The boat is on the wrong side at the dock: turn it 180°.
