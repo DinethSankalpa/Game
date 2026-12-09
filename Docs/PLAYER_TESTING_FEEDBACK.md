@@ -85,7 +85,7 @@ Before heading to the cave:
 
 Cave issues:
 
-- [ ] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor.
+- [x] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor. _(Fixed in `fix/story-loot-hold-check`: placing skips the terrain hole over the cave mouth and dead bodies; the torch lies beside the body.)_
 - [ ] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see?
 - [ ] The fire torch's light is too weak to see with.
 - [ ] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it.

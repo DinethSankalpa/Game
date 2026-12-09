@@ -467,6 +467,7 @@ namespace Subject22.World
         static void AddLightPickups(List<string> report)
         {
             var made = new List<string>();
+            TerrainPaintKeeper.RefreshColliders();   // terrain holes (the cave mouth) up to date before placing
 
             var lantern = Find("Pickup_Lantern");
             var deck = Find("Dock_Deck");
@@ -493,13 +494,17 @@ namespace Subject22.World
                 if (spot == null) { spot = new GameObject("CaveEntrance_Survivor").transform; spot.SetParent(world, false); }
                 var torch = FindUnder(spot, "Pickup_Firetorch");
                 if (torch == null) { torch = new GameObject("Pickup_Firetorch").transform; torch.SetParent(spot, false); }
-                torch.position = Ground(mouth.position + into * 1.5f + side * 1.4f, 1.2f, 6f) + Vector3.up * 0.3f;   // from head height: not onto the rock above
+                // Beside the lighter, on the side away from the body (BodiesBuilder lays it 0.9 m +x, 0.4 m +z of the lighter).
+                var lighterSpot = mouth.position + into * 1.9f + side * 0.8f;
+                torch.position = Ground(lighterSpot - new Vector3(0.9f, 0f, 0.4f).normalized * 1.1f, 1.2f, 6f) + Vector3.up * 0.3f;   // from head height: not onto the rock above
                 if (LightPickup(torch, LightModel.Firetorch, "Firetorch", "Take the torch")) made.Add("firetorch (cave entrance)");
+                LogFloor(torch);
                 var lighterAt = Find("Marker_SurvivorCorpse_Lighter");
                 if (lighterAt != null)
                 {
-                    lighterAt.position = Ground(mouth.position + into * 1.9f + side * 0.8f, 1.2f, 6f) + Vector3.up * 0.3f;
+                    lighterAt.position = Ground(lighterSpot, 1.2f, 6f) + Vector3.up * 0.3f;
                     if (LightPickup(lighterAt, LightModel.Lighter, "Lighter", "Take the lighter")) made.Add("lighter (cave entrance)");
+                    LogFloor(lighterAt);
                 }
             }
 
@@ -644,6 +649,17 @@ namespace Subject22.World
             ColliderTarget(marker, Placeholder.Tool);
             MakePickup(marker.gameObject, new[] { (item, 1) }, "", 0f);
             return true;
+        }
+
+        /// <summary>Logs what a pickup's model rests on (to check the cave entrance by eye in the Console).</summary>
+        static void LogFloor(Transform marker)
+        {
+            var model = marker.Find("PickupModel");
+            if (model == null) return;
+            Physics.SyncTransforms();
+            var b = PrefabDressing.Bounds(model.gameObject);
+            string on = GroundProbe.Floor(b.center, 0.3f, 3f, marker, out var hit) ? $"{GroundProbe.Describe(hit)}, {b.min.y - hit.point.y:0.00} m above it" : "nothing below it";
+            Debug.Log($"[World] {marker.name} at {b.center:F1} rests on {on}");
         }
 
         static bool LightPickup(Transform marker, LightModel kind, string item, string prompt)
@@ -2287,17 +2303,7 @@ namespace Subject22.World
         }
 
         internal static Vector3 Ground(Vector3 p, float above, float depth)
-        {
-            var hits = Physics.RaycastAll(p + Vector3.up * above, Vector3.down, above + depth, ~0, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue;
-            Vector3 point = p;
-            foreach (var h in hits)
-            {
-                if (h.collider.name == "Placeholder" || h.collider.name == "PickupCollider" || h.collider.name == "PickupModel" || h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
-                if (h.distance < best) { best = h.distance; point = h.point; }
-            }
-            return point;
-        }
+            => GroundProbe.Floor(p, above, depth, null, out var hit) ? hit.point : p;
 
         static Bounds Bounds(Transform t)
         {

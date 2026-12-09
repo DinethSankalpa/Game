@@ -689,9 +689,9 @@ namespace Subject22.World
                 if (rs.Length == 0) continue;
                 var bb = rs[0].bounds; foreach (var x in rs) bb.Encapsulate(x.bounds);
                 if (n.StartsWith("Body_")) r.Check(bb.size.y < 1.1f, $"{n} is {bb.size.y:0.0} m tall: should lie on the ground");
-                bool ground = Physics.RaycastAll(bb.center, Vector3.down, bb.extents.y + 0.6f, ~0, QueryTriggerInteraction.Ignore)
-                                     .Any(h => !h.transform.IsChildOf(go.transform));
+                bool ground = GroundProbe.Floor(bb.center, 0.1f, bb.extents.y + 0.6f, go.transform, out var floorHit);
                 r.Check(ground, $"{n} floats: no ground under it");
+                if (ground && n.StartsWith("Body_")) r.Check(bb.min.y - floorHit.point.y < 0.2f, $"{n} floats {bb.min.y - floorHit.point.y:0.00} m above {GroundProbe.Describe(floorHit)}");
             }
 
             // Church stands on the summit, not sunk into it.
@@ -1392,11 +1392,9 @@ namespace Subject22.World
                 if (!gives) continue;
                 var model = go.transform.Find("PickupModel");
                 var mb = model != null ? PrefabDressing.Bounds(model.gameObject) : new Bounds(go.transform.position, Vector3.zero);
-                float floor = float.NegativeInfinity;   // the first surface under it that isn't its own collider
-                foreach (var h in Physics.RaycastAll(mb.center + Vector3.up * 0.3f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
-                    if (!h.collider.transform.IsChildOf(go.transform)) floor = Mathf.Max(floor, h.point.y);
-                bool rests = Mathf.Abs(floor - mb.min.y) < 0.25f;
-                r.Check(rests, $"the {item} at {marker} isn't resting on anything");
+                // The first real surface under it (not its own collider, not a terrain hole such as the cave mouth).
+                bool rests = GroundProbe.Floor(mb.center, 0.3f, 1.5f, go.transform, out var under) && Mathf.Abs(under.point.y - mb.min.y) < 0.15f;
+                r.Check(rests, $"the {item} at {marker} isn't resting on anything" + (under.collider != null ? $" ({mb.min.y - under.point.y:0.00} m above {GroundProbe.Describe(under)})" : ""));
                 r.Check(!WaterVolume.TryGetSurface(mb.center, out _), $"the {item} at {marker} is in the water");
             }
             // The torch puzzle: the brambles really close the main route (at crawl, crouch and head height) until burned.
