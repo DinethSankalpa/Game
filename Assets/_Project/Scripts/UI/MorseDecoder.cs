@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Subject22.Interaction;
 using Subject22.Player;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using System.Linq;
 
 namespace Subject22.UI
 {
@@ -11,9 +11,9 @@ namespace Subject22.UI
     {
         static readonly string[] Codes = ".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --..".Split(' ');
         const string Message = "SOS";
-        readonly List<string> letters = new List<string>();
-        string current = "", feedback = "";
-        float pressed = -1, previousTime;
+        string answer = "", feedback = "";
+        float previousTime;
+        bool focusAnswer = true;
         Action solved;
         FirstPersonController player;
         bool previousInput, previousCursor;
@@ -68,31 +68,19 @@ namespace Subject22.UI
         }
 
         void Replay() { receiver.Stop(); receiver.clip = transmission; receiver.Play(); }
-        void Mark(char symbol) { if (current.Length < 4 && letters.Count < 24) current += symbol; feedback = ""; }
-        void Letter() { if (current.Length > 0) { letters.Add(current); current = ""; } }
-        void Undo()
+        void CheckAnswer()
         {
-            if (current.Length > 0) current = current.Substring(0,current.Length-1);
-            else if (letters.Count > 0) { current = letters[letters.Count-1]; letters.RemoveAt(letters.Count-1); }
-            feedback = "";
-        }
-        string Decode(string code)
-        {
-            int i = Array.IndexOf(Codes, code);
-            return i < 0 ? "?" : ((char)('A'+i)).ToString();
-        }
-        void Update()
-        {
-            var k = Keyboard.current;
-            if (k == null || !active) return;
-            if (k.escapeKey.wasPressedThisFrame) { Close(); return; }
-            if (k.spaceKey.wasPressedThisFrame) pressed = Time.unscaledTime;
-            if (pressed >= 0 && k.spaceKey.wasReleasedThisFrame)
-            { Mark(Time.unscaledTime - pressed >= .28f ? '-' : '.'); pressed = -1; }
-            if (k.periodKey.wasPressedThisFrame) Mark('.');
-            if (k.minusKey.wasPressedThisFrame) Mark('-');
-            if (k.enterKey.wasPressedThisFrame) Letter();
-            if (k.backspaceKey.wasPressedThisFrame) Undo();
+            if (answer == Message)
+            {
+                Close();
+                solved?.Invoke();
+                return;
+            }
+
+            feedback = answer.Length == 0
+                ? "Type the letters you heard."
+                : "Signal mismatch. Replay and check the letter gaps.";
+            focusAnswer = true;
         }
 
         void OnGUI()
@@ -108,22 +96,37 @@ namespace Subject22.UI
             for (int i=0;i<26;i++)
                 GUI.Label(new Rect(36+(i/9)*116,150+(i%9)*32,110,29), $"{(char)('A'+i)}     {Codes[i]}");
             GUI.Box(new Rect(404,38,432,444),"RECEIVED MESSAGE");
-            GUI.Label(new Rect(424,72,390,56),"Tap Space for a dot or hold for a dash. Press Enter after each letter, or use the buttons below.");
-            GUI.Label(new Rect(424,139,390,58),"Typed Morse   " + string.Join("  /  ",letters) + "   " + current);
-            string decoded = string.Join("",letters.ConvertAll(Decode)) + (current.Length>0 ? Decode(current) : "");
-            GUI.Label(new Rect(424,204,388,32),"Decoded   " + decoded);
-            if(GUI.Button(new Rect(424,250,76,38),"Dot  .")) Mark('.');
-            if(GUI.Button(new Rect(508,250,76,38),"Dash  -")) Mark('-');
-            if(GUI.Button(new Rect(592,250,120,38),"Next letter")) Letter();
-            if(GUI.Button(new Rect(720,250,92,38),"Undo")) Undo();
-            if(GUI.Button(new Rect(424,312,180,40),"Replay signal")) Replay();
-            if(GUI.Button(new Rect(616,312,196,40),"Check message"))
+            GUI.Label(new Rect(424,72,390,56),"Listen to the signal, use the chart, then type the decoded letters.");
+            var key = Event.current;
+            bool submit = key.type == EventType.KeyDown &&
+                (key.keyCode == KeyCode.Return || key.keyCode == KeyCode.KeypadEnter);
+            bool cancel = key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape;
+            if (submit || cancel) key.Use();
+
+            GUI.Label(new Rect(424,133,390,24),"Your answer");
+            GUI.SetNextControlName("MorseAnswer");
+            string typed = GUI.TextField(new Rect(424,160,388,40), answer, 24);
+            string normalized = new string(typed.ToUpperInvariant().Where(c => c >= 'A' && c <= 'Z').ToArray());
+            if (normalized != answer)
             {
-                if(decoded==Message) { var complete = solved; Close(); complete(); }
-                else feedback = "Signal mismatch. Replay and check the letter gaps.";
+                answer = normalized;
+                feedback = "";
             }
-            GUI.Label(new Rect(424,368,392,50),feedback);
-            if(GUI.Button(new Rect(710,428,102,34),"Close")) Close();
+
+            if (GUI.Button(new Rect(424,229,180,40),"Replay signal"))
+            {
+                Replay();
+                focusAnswer = true;
+            }
+            if (GUI.Button(new Rect(616,229,196,40),"Check message") || submit) CheckAnswer();
+            GUI.Label(new Rect(424,288,392,50),feedback);
+            if (GUI.Button(new Rect(710,428,102,34),"Close") || cancel) Close();
+
+            if (active && focusAnswer && Event.current.type == EventType.Repaint)
+            {
+                GUI.FocusControl("MorseAnswer");
+                focusAnswer = false;
+            }
             GUI.matrix = old;
         }
 
