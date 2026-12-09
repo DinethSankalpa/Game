@@ -242,7 +242,7 @@ namespace Subject22.World
             }
             Snap();
             if (Flat(_player.position - transform.position).magnitude < 3f && Combat.PlayerCombat.Instance != null)
-                Combat.PlayerCombat.Instance.ReceiveAttack(Combat.Telegraph.Red, biteDamage, transform.position);
+                Combat.PlayerCombat.Instance.ReceiveAttack(Combat.Telegraph.Red, biteDamage, transform.position, "the crocodile dragged you under");
             _biteT = -1f;
             _nextBite = Time.time + biteEvery;
         }

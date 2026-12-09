@@ -267,7 +267,7 @@ namespace Subject22.Combat
             if (!_resolved && toPlayer < 1.9f)
             {
                 _resolved = true;
-                var outcome = PlayerCombat.Instance != null ? PlayerCombat.Instance.ReceiveAttack(Telegraph.Yellow, swoopDamage, _pos) : AttackOutcome.Missed;
+                var outcome = PlayerCombat.Instance != null ? PlayerCombat.Instance.ReceiveAttack(Telegraph.Yellow, swoopDamage, _pos, "an eagle tore into you") : AttackOutcome.Missed;
                 Play(CombatSounds.Bite, 1.5f, 1f);
                 if (outcome == AttackOutcome.Parried)
                 {
@@ -512,7 +512,7 @@ namespace Subject22.Combat
             _bleedTick = 0f;
             float d = Mathf.Min(_bleedLeft, bleedDamage / Mathf.Max(0.5f, bleedSeconds) * 0.5f);
             _bleedLeft -= d;
-            _survivor.Damage(d);
+            _survivor.Damage(d, "you bled out from the eagle's claws");
         }
 
         // ------------------------------------------------------------------ looks

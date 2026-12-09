@@ -119,7 +119,7 @@ namespace Subject22.Story
             if (delta.magnitude < 2.1f && Time.time >= nextHit)
             {
                 nextHit = Time.time + 2;
-                survivor.Damage(15);
+                survivor.Damage(15, "the hound mauled you");
                 ScreenUI.Hint("Face the hound and hold E to stand your ground.", 2);
             }
         }

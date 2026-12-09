@@ -473,7 +473,7 @@ namespace Subject22.Combat
             bool inFront = Vector3.Angle(Forward, to) < 70f;
             bool sameLevel = Mathf.Abs(_player.position.y - _pos.y) < _height + 1f;
             if (!inReach || !inFront || !sameLevel) return;
-            var outcome = PlayerCombat.Instance.ReceiveAttack(m.telegraph, m.damage, transform.position);
+            var outcome = PlayerCombat.Instance.ReceiveAttack(m.telegraph, m.damage, transform.position, $"the {displayName.ToLowerInvariant()} killed you");
             if (outcome == AttackOutcome.Parried) Stagger(boss ? 1.4f : 1.8f);
         }
 
@@ -614,7 +614,7 @@ namespace Subject22.Combat
                 _auraTick = 0f;
                 if (_auraDamage > 0.01f)
                 {
-                    _survivor.Damage(_auraDamage);
+                    _survivor.Damage(_auraDamage, $"the {displayName.ToLowerInvariant()}'s radiation poisoned you");
                     if (!_auraTaught)
                     {
                         _auraTaught = true;

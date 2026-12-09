@@ -46,9 +46,13 @@ namespace Subject22.Player
             Health=Mathf.Clamp(hp,1,Max);
             stamina.SetMax(Max,true);
         }
-        public void Damage(float loss)
+        /// <summary>What did the last damage, for the death screen ("You were killed by the hound").</summary>
+        public string LastCause { get; private set; } = "";
+        /// <param name="cause">Short reason the death screen shows after "because", e.g. "the hound mauled you".</param>
+        public void Damage(float loss, string cause=null)
         {
             if(loss<=0 || Recovering || !motor.InputEnabled)return;
+            if(!string.IsNullOrEmpty(cause))LastCause=cause;
             Health=Mathf.Max(0,Health-loss);
             hitUntil=Time.time+.3f;
             Damaged?.Invoke(loss);
@@ -73,7 +77,7 @@ namespace Subject22.Player
                 Dead=false;
                 reviving=false;
                 Recovered?.Invoke();
-                ScreenUI.Hint(message);
+                if(!string.IsNullOrEmpty(message))ScreenUI.Hint(message);
             },.5f,.65f);
         }
         void Update()
