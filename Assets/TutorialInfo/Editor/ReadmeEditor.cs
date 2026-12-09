@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
@@ -23,25 +23,11 @@ public class ReadmeEditor : Editor {
 	{
 		if (!SessionState.GetBool(kShowedReadmeSessionStateName, false ))
 		{
-			var readme = SelectReadme();
-			SessionState.SetBool(kShowedReadmeSessionStateName, true);
-			
-			if (readme && !readme.loadedLayout)
-			{
-				LoadLayout();
-				readme.loadedLayout = true;
-			}
-		} 
-	}
-	
-	static void LoadLayout()
-	{
-		var assembly = typeof(EditorApplication).Assembly; 
-		var windowLayoutType = assembly.GetType("UnityEditor.WindowLayout", true);
-		var method = windowLayoutType.GetMethod("LoadWindowLayout", BindingFlags.Public | BindingFlags.Static);
-		method.Invoke(null, new object[]{Path.Combine(Application.dataPath, "IgniteCoders/Simple Water Shader/Info/Layout.wlt"), false});
-	}
-	
+			SelectReadme();
+            SessionState.SetBool(kShowedReadmeSessionStateName, true);
+        }
+    }
+
 	[MenuItem("Documentation/Simple Water Shader")]
 	static Readme SelectReadme() 
 	{
