@@ -39,7 +39,7 @@ namespace Subject22.Items
             gameObject.SetActive(!taken);
         }
 
-        public float HoldDuration => holdDuration;
+        public float HoldDuration => holdDuration * 0.5f;
         public UnityEvent OnPickedUp => onPickedUp;
         public IReadOnlyList<ItemAmount> Items => items;
 

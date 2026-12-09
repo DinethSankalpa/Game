@@ -58,7 +58,7 @@ namespace Subject22.Story
 
         // ------------------------------------------------------------------ IInteractable (picking it up)
 
-        public float HoldDuration => 1.5f;   // story loot: a long press
+        public float HoldDuration => 0.75f;   // story loot: a long press
         public string GetPrompt(PlayerInteractor interactor) => _stage == Stage.Lying ? "Pick up the ticking clock" : "";
         public bool CanInteract(PlayerInteractor interactor) => _stage == Stage.Lying;
 

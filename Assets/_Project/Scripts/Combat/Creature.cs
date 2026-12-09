@@ -580,7 +580,7 @@ namespace Subject22.Combat
         {
             get
             {
-                foreach (var l in loot) if (l.item != null && l.item.IsUnique) return 1.5f;
+                foreach (var l in loot) if (l.item != null && l.item.IsUnique) return 0.75f;
                 return 0f;
             }
         }
