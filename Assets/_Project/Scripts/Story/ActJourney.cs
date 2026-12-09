@@ -61,7 +61,7 @@ namespace Subject22.Story
                 box.center = Vector3.up * .4f;
                 box.size = new Vector3(1.2f,.8f,.8f);
             }
-            crate.AddComponent<ActStation>().Configure("Collect rations", .6f, () => Has(Safe) && !Has(Supplies), () =>
+            crate.AddComponent<ActStation>().Configure("Collect rations", .3f, () => Has(Safe) && !Has(Supplies), () =>
             {
                 bag.Add(ration, 2);
                 Set(Supplies);
