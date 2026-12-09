@@ -376,8 +376,8 @@ namespace Subject22.World
                     new Vector2(2.6f, ceil + 0.6f), 1.7f, 23 + side, 1.0f, CaveTint, true);
         }
 
-        /// <summary>The cave-exit camp (campfire at RockShelter, bedroll 1.5 m right, 3.5 m back): kept clear of boulders.</summary>
-        public static Vector2 CampClear => new Vector2(WorldLayout.RockShelter.x + 0.75f, WorldLayout.RockShelter.z - 1.75f);
+        /// <summary>The cave-exit camp (campfire at RockShelter, bedroll 1.6 m right, 2.3 m back): kept clear of boulders.</summary>
+        public static Vector2 CampClear => new Vector2(WorldLayout.RockShelter.x + 0.8f, WorldLayout.RockShelter.z - 1.15f);
         public const float CampClearRadius = 3f;
 
         private static void BuildPortal(Transform parent, string name, Vector3 mouth, Vector3 outward, Material rock, float length)

@@ -203,6 +203,15 @@ namespace Subject22.World
                     r.Check(p.HoldDuration >= 0.5f, $"{p.name} is story loot: it should be a long press of E (held {p.HoldDuration:0.##} s, needs 0.5 s or more)");
             }
             r.Check(slowCrates == 0, $"{slowCrates} of {crates} loot crates still need E held (ordinary loot is a tap)");
+            // Batteries are rare: only the story's battery spots give them, never ordinary loot or a creature's drop.
+            var batterySpots = new[] { "Loot_2Batteries_Tape_Wires", "Crate_10_Batteries" };
+            foreach (var p in Object.FindObjectsByType<Subject22.Items.Pickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (System.Array.IndexOf(batterySpots, p.name) < 0)
+                    foreach (var a in p.Items)
+                        r.Check(a.item == null || a.item.Id != "battery", $"{p.name} gives a battery (batteries only come from the story's battery spots)");
+            foreach (var cr in Object.FindObjectsByType<Subject22.Combat.Creature>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var a in cr.LootTable)
+                    r.Check(a.item == null || a.item.Id != "battery", $"{cr.name} drops a battery");
             bool squeeze = false;
             foreach (var c in Subject22.UI.TutorialCards.Cards) if (c.id == "squeeze") squeeze = true;
             r.Check(squeeze, "no tutorial card for going prone through the cave's tight gap");
@@ -699,6 +708,12 @@ namespace Subject22.World
                 Physics.SyncTransforms();
                 bool onGround = GroundProbe.Floor(bagB.center, 0.5f, 2f, roll != null ? roll.transform : null, out var bagFloor);
                 foreach (var c in bagCols) c.enabled = true;
+                var campFire = GameObject.Find("Campsite2_RockShelter/Campfire");
+                if (campFire != null)
+                {
+                    float toFire = Vector2.Distance(new Vector2(bagB.center.x, bagB.center.z), new Vector2(campFire.transform.position.x, campFire.transform.position.z));
+                    r.Check(toFire < 3.2f && toFire > 1.6f, $"the cave-exit camp's sleeping bag is {toFire:0.0} m from the campfire (should be in its light, 1.6-3.2 m)");
+                }
                 r.Check(onGround && Mathf.Abs(bagB.min.y - bagFloor.point.y) < 0.15f,
                         $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
             }
@@ -1354,6 +1369,8 @@ namespace Subject22.World
             if (boats.Length != 1) return;
             var boat = boats[0];
             float waterY = boat.WaterY;
+            var boatModel = boat.transform.Find("Hull/Model_Boat");
+            r.Check(boatModel != null && boatModel.Find("Turned180") != null, "the dock boat's model isn't turned to face the way it rows (play-test: turn it 180, run step 8)");
             Vector3 p = boat.transform.position;
             var lake = GameObject.Find("Water_GreatLake")?.GetComponent<WaterVolume>();
             r.Check(lake != null && Mathf.Abs(lake.surfaceY - waterY) < 0.05f, $"boat thinks the lake is at y {waterY:0.00} but it is at {(lake != null ? lake.surfaceY : -1f):0.00} (run step 8)");

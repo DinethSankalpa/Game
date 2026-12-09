@@ -47,7 +47,7 @@ Open `Assets/Scenes/SampleScene.unity` and press **Play**. You start by the bed 
 
 Movement uses the team's `FirstPersonController`, `PlayerInteractor`, `Inventory` and `Pickup` under `Assets/_Project`, copied in from main. On top of them:
 - `PlayerTraversal`: vault, mantle, ledges, ladders and swimming. It pauses the controller through the new `MovementSuspended` flag.
-- `PlayerDevTools`: F1 help, teleports and fly mode. Remove it from release builds.
+- `PlayerDevTools`: F1 help, teleports, fly mode, and L for the Tier 2 crowbar (opens the organizer loot boxes without reaching level 7). Remove it from release builds.
 - `Ladder` and `WaterVolume`: small world components the build places.
 
 Not done yet: saving every act (S6; until then dying wakes you at the last camp found). The Act IV boat is at the dock (hold E; before Act IV press O first); F9 still teleports to the mountain.

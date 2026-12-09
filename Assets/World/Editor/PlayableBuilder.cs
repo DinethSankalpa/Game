@@ -800,7 +800,7 @@ namespace Subject22.World
         {
             new[] { ("Wood", 2), ("ScrapMetal", 1) },
             new[] { ("Wire", 3), ("Tape", 1) },
-            new[] { ("Battery", 1), ("CanOfFood", 1) },
+            new[] { ("Wire", 2), ("CanOfFood", 1) },   // no batteries: they're rare, only from the clock and the story shelves (play-test)
             new[] { ("Tape", 1), ("Wood", 2) },   // no bandages or arrows: GDD - bandages aren't loot, arrows are crafted
             new[] { ("ScrapMetal", 2), ("Wood", 1) },   // no cardboard: it isn't a lootable item
         };
@@ -1135,6 +1135,7 @@ namespace Subject22.World
         public const string BoatName = "Boat_ActIV";
         /// <summary>A rowing boat, not the pack's 11 m one: longer models are scaled down to this length.</summary>
         const float BoatLength = 4.6f;
+        const string FlippedMarker = "Turned180";
 
         /// <summary>
         /// Makes the dock's boat model (Model_Boat, step 3) rowable: a Boat_ActIV root on the water surface with the
@@ -1148,7 +1149,17 @@ namespace Subject22.World
             foreach (var old in Object.FindObjectsByType<Boat>(FindObjectsInactive.Include))
             {
                 var m = FindUnder(old.transform, "Model_Boat");
-                if (m != null) { m.SetParent(old.transform.parent, true); m.gameObject.SetActive(true); model = m; }
+                if (m != null)
+                {
+                    m.SetParent(old.transform.parent, true); m.gameObject.SetActive(true); model = m;
+                    // Undo last run's half turn first, so running the step again doesn't flip it back.
+                    var flip = m.Find(FlippedMarker);
+                    if (flip != null)
+                    {
+                        m.RotateAround(PrefabDressing.Bounds(m.gameObject).center, Vector3.up, -180f);
+                        Object.DestroyImmediate(flip.gameObject);
+                    }
+                }
                 Object.DestroyImmediate(old.gameObject);
             }
             if (model == null) model = Find("Model_Boat");
@@ -1197,6 +1208,10 @@ namespace Subject22.World
             var hull = new GameObject("Hull").transform;
             hull.SetParent(root.transform, false);
             model.SetParent(hull, true);
+            // The model's own bow is at the other end from the way the boat rows (play-test: "the boat is on the wrong
+            // side at the dock, turn it 180"): turn the model half round in place. A marker child records it.
+            model.RotateAround(new Vector3(b.center.x, model.position.y, b.center.z), Vector3.up, 180f);
+            new GameObject(FlippedMarker).transform.SetParent(model, false);
             foreach (var c in model.GetComponentsInChildren<Collider>(true)) c.enabled = false;
 
             var box = root.AddComponent<BoxCollider>();

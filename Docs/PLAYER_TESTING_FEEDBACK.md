@@ -47,7 +47,7 @@ Other notes on the opening:
 
 ### The clock and the batteries
 
-- [ ] A battery came out of a normal loot box. Batteries are rare; they must never be in normal loot boxes. That's the whole point of finding the clock.
+- [x] A battery came out of a normal loot box. Batteries are rare; they must never be in normal loot boxes. That's the whole point of finding the clock. _(Fixed in `fix/story-loot-hold-check`: no crate mix has batteries; Verify checks every pickup and creature drop.)_
 - [ ] The clock face shows as a small ellipse that doesn't cover the whole white face. Fix it.
 - [ ] There's no black battery box behind the clock. Attach a small black box behind it.
 - [ ] After taking the batteries, don't just say "take the green lantern" (there is no green lantern in the game). Say something like "Ah, here are the batteries. We can head home now", so players follow the story.
@@ -96,13 +96,13 @@ Cave issues:
 ### Cave-exit campsite and the lake
 
 - [x] The sleeping bag floats in the air. _(Fixed in `fix/story-loot-hold-check`: laid on the ground, not on the grey-box bedroll over the slope.)_
-- [ ] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it.
+- [x] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it. _(Fixed in `fix/story-loot-hold-check`: moved into the firelight, 2.8 m from the fire.)_
 - [x] Remove the stone between the sleeping bag and the campfire. _(Fixed in `fix/story-loot-hold-check`: the cave-exit boulders keep 3 m clear of the camp.)_
 - [ ] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts.
 - [x] The dead bear sometimes falls through the terrain after dying. _(Fixed in `fix/playtest-glitches`, B50.)_
 - [ ] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite.
 - [ ] Remove the 2nd paddle crafting and the boat crafting.
-- [ ] The boat is on the wrong side at the dock: turn it 180°.
+- [x] The boat is on the wrong side at the dock: turn it 180°. _(Fixed in `fix/story-loot-hold-check`: the model faces the way it rows.)_
 - [ ] In one run the boat didn't move with the player across the lake, and the only sign of the attack was a splash sound. (In a later run the boat and the crocodile animation worked; why did the first run fail?)
 - [ ] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health.
 - [ ] Then he swims. Fake a swim animation by tilting the head a little from side to side.

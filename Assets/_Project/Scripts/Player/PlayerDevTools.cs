@@ -67,6 +67,16 @@ namespace Subject22.Player
                 Settings.DevMode.FreeRoam = !Settings.DevMode.FreeRoam;
                 UI.ScreenUI.Hint(Story.ActGate.Enforced ? "Act gates on" : "Act gates off: every place is open", 2.5f);
             }
+            if (Settings.DevMode.Keys && kb[Key.L].wasPressedThisFrame)
+            {
+                // The Tier 2 crowbar now, without reaching level 7: opens the organizer loot boxes and the port steel box.
+                if (Story.StoryState.Has(Progress.Experience.CrowbarTier2Flag)) UI.ScreenUI.Hint("You already have the Tier 2 crowbar", 2.5f);
+                else
+                {
+                    Story.StoryState.Set(Progress.Experience.CrowbarTier2Flag);
+                    UI.ScreenUI.Hint("Developer: crowbar upgraded to Tier 2 (loot boxes and steel boxes open)", 3f);
+                }
+            }
             if (Settings.DevMode.Keys && kb[Key.K].wasPressedThisFrame)
             {
                 World.CaveFlood.DevFlood = !World.CaveFlood.DevFlood;
@@ -142,6 +152,7 @@ namespace Subject22.Player
                 "V fly mode (Space up, C down, Shift fast)    G ghost fly: through walls, for testing",
                 "O opens / closes every act gate (the invisible walls that keep you out of later acts' places; also lets you take the Act IV boat early)",
                 "K floods the cave shortcut now (Act V)    J completes the current objective (XP and act end included)",
+                "L gives the Tier 2 crowbar now (opens the organizer loot boxes and the port steel box)",
                 "",
                 "TELEPORTS"
             };
