@@ -144,7 +144,7 @@ namespace Subject22.Story
             var size = st.CalcSize(new GUIContent(label));
             float total = key + 12f * S + size.x;
             float x = Screen.width * 0.5f - total * 0.5f, y = Screen.height - bar * 0.5f;
-            HudStyle.KeyCap(new Vector2(x + key * 0.5f, y), "E", key);
+            HudStyle.KeyCap(new Vector2(x + key * 0.5f, y), Subject22.Settings.GameSettings.KeyName(Subject22.Settings.GameSettings.KeyOf(Subject22.Settings.GameAction.Interact)), key);
             HudStyle.Text(new Rect(x + key + 12f * S, y - size.y * 0.5f, size.x + 4f, size.y), label, st, HudStyle.Cream, 1f);
         }
     }

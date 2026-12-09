@@ -491,6 +491,7 @@ namespace Subject22.Combat
         {
             if (_state == State.Dead) return;
             float dmg = hit.damage * (_state == State.Stagger ? 1.5f : 1f);
+            if (Subject22.Settings.DevMode.OneHitKill) dmg = Mathf.Max(dmg, _health);   // developer mode
             _health -= dmg;
             _flashUntil = Time.time + 0.12f;
             _shownUntil = Time.time + 8f;
@@ -540,6 +541,12 @@ namespace Subject22.Combat
             // No death cry (playtest: the generated yelp sounded wrong); it just drops.
             ScreenUI.Hint($"{displayName} is dead.", 3f);
             Killed?.Invoke(this);
+        }
+
+        /// <summary>A save was loaded after this animal started: if its killed flag is now set, lie dead.</summary>
+        public void RestoreFromSave()
+        {
+            if (_state != State.Dead && !string.IsNullOrEmpty(killedFlag) && StoryState.Has(killedFlag)) DieQuietly();
         }
 
         /// <summary>Already killed in a loaded save: lie there, searched or not.</summary>

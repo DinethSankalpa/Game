@@ -3,6 +3,7 @@ using Subject22.Player;
 using Subject22.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.UI
 {
@@ -89,7 +90,7 @@ namespace Subject22.UI
 
             var kb = Keyboard.current;
             if (kb == null) return;
-            if (kb[Key.M].wasPressedThisFrame)
+            if (GameSettings.Pressed(GameAction.Map))
             {
                 if (_open) Close();
                 else if (_fpc == null || _fpc.InputEnabled) Open();

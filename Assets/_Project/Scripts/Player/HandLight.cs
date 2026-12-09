@@ -3,6 +3,7 @@ using Subject22.Story;
 using Subject22.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.Player
 {
@@ -21,7 +22,7 @@ namespace Subject22.Player
         [SerializeField] ItemDefinition lantern;
         [SerializeField] ItemDefinition firetorch;
         [SerializeField] ItemDefinition lighter;
-        [SerializeField] Key key = Key.F;
+        Key key => GameSettings.KeyOf(GameAction.Light);   // Options > Controls
         [Tooltip("Story flag that burns the firetorch out (the cave's Marker_TorchDies_BearRoar).")]
         [SerializeField] string torchDiesFlag = "act3_torch_died";
 

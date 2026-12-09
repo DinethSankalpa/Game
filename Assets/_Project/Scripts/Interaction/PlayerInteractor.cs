@@ -2,6 +2,7 @@ using System;
 using Subject22.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.Interaction
 {
@@ -17,7 +18,7 @@ namespace Subject22.Interaction
         [Tooltip("A thin cast makes small items easier to aim at than a single ray.")]
         [SerializeField] float aimRadius = 0.08f;
         [SerializeField] LayerMask mask = ~0;
-        [SerializeField] Key interactKey = Key.E;
+        Key interactKey => GameSettings.KeyOf(GameAction.Interact);   // Options > Controls
 
         FirstPersonController _controller;
         IInteractable _current;

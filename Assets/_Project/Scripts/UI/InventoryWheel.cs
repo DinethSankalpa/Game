@@ -4,6 +4,7 @@ using Subject22.Items;
 using Subject22.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.UI
 {
@@ -18,7 +19,7 @@ namespace Subject22.UI
     /// </summary>
     public sealed class InventoryWheel : MonoBehaviour
     {
-        [SerializeField] Key key = Key.Tab;
+        Key key => GameSettings.KeyOf(GameAction.Inventory);   // Options > Controls
         [SerializeField] float slowMotion = 0.2f;
         [SerializeField] float radius = 140f;
         [Tooltip("Fixed slots, always shown in this order: greyed out until found, usable once carried, highlighted when in hand. Set by step 6.")]

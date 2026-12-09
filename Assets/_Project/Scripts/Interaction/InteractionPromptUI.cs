@@ -9,7 +9,7 @@ namespace Subject22.Interaction
     public class InteractionPromptUI : MonoBehaviour
     {
         [SerializeField] PlayerInteractor interactor;
-        [SerializeField] string keyLabel = "E";
+        string keyLabel => Subject22.Settings.GameSettings.KeyName(Subject22.Settings.GameSettings.KeyOf(Subject22.Settings.GameAction.Interact));   // follows Options > Controls
 
 
         void Awake()

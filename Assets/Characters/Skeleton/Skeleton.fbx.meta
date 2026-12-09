@@ -1,0 +1,893 @@
+fileFormatVersion: 2
+guid: 19e5204d802d87248a77cab645e82f1a
+ModelImporter:
+  serializedVersion: 24600
+  internalIDToNameTable: []
+  externalObjects: {}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 0
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 0
+    importLights: 0
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human:
+    - boneName: com
+      humanName: Hips
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: paha.l
+      humanName: LeftUpperLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: paha.r
+      humanName: RightUpperLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: betis.l
+      humanName: LeftLowerLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: betis.r
+      humanName: RightLowerLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: betis.l_end
+      humanName: LeftFoot
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: betis.r_end
+      humanName: RightFoot
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: perut
+      humanName: Spine
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: dada
+      humanName: Chest
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: leher
+      humanName: Neck
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kepala
+      humanName: Head
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: pundak.l
+      humanName: LeftShoulder
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: pundak.r
+      humanName: RightShoulder
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: latas.l
+      humanName: LeftUpperArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: latas.r
+      humanName: RightUpperArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: lbawah.l
+      humanName: LeftLowerArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: lbawah.r
+      humanName: RightLowerArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tangan.l
+      humanName: LeftHand
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tangan.r
+      humanName: RightHand
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jemp1.l
+      humanName: Left Thumb Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jemp2.l
+      humanName: Left Thumb Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jemp3.l
+      humanName: Left Thumb Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tel1.l
+      humanName: Left Index Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tel2.l
+      humanName: Left Index Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tel3.l
+      humanName: Left Index Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jteng1.l
+      humanName: Left Middle Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jteng2.l
+      humanName: Left Middle Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jteng3.l
+      humanName: Left Middle Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jman1.l
+      humanName: Left Ring Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jman2.l
+      humanName: Left Ring Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jman3.l
+      humanName: Left Ring Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kel1.l
+      humanName: Left Little Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kel2.l
+      humanName: Left Little Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kel3.l
+      humanName: Left Little Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jemp1.r
+      humanName: Right Thumb Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jemp2.r
+      humanName: Right Thumb Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jemp3.r
+      humanName: Right Thumb Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tel1.r
+      humanName: Right Index Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tel2.r
+      humanName: Right Index Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: tel3.r
+      humanName: Right Index Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jteng1.r
+      humanName: Right Middle Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jteng2.r
+      humanName: Right Middle Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jteng3.r
+      humanName: Right Middle Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jman1.r
+      humanName: Right Ring Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jman2.r
+      humanName: Right Ring Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: jman3.r
+      humanName: Right Ring Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kel1.r
+      humanName: Right Little Proximal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kel2.r
+      humanName: Right Little Intermediate
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: kel3.r
+      humanName: Right Little Distal
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    skeleton:
+    - name: Skeleton(Clone)
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Skeleton.001
+      parentName: Skeleton(Clone)
+      position: {x: -0, y: 0, z: -0.11981816}
+      rotation: {x: -0.00000003774895, y: 0, z: -0, w: 1}
+      scale: {x: 19.067335, y: 19.067335, z: 19.067335}
+    - name: com
+      parentName: Skeleton.001
+      position: {x: -0, y: 0.050403595, z: 0.0018687993}
+      rotation: {x: -0.7219642, y: -0.00000006459557, z: 0.00000006739935, w: 0.6919305}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    - name: perut
+      parentName: com
+      position: {x: 6.9074196e-10, y: 0.00107934, z: 0.0036995166}
+      rotation: {x: 0.6522325, y: -0.0000000071116375, z: -0.00000012789812, w: 0.75801903}
+      scale: {x: 1, y: 1, z: 1}
+    - name: dada
+      parentName: perut
+      position: {x: 1.8444108e-16, y: 0.009501757, z: -7.4505804e-11}
+      rotation: {x: 0.05278489, y: -6.2446004e-10, z: -0.000000010879048, w: 0.99860597}
+      scale: {x: 1, y: 0.9999998, z: 0.9999998}
+    - name: leher
+      parentName: dada
+      position: {x: 4.7227656e-12, y: 0.014031338, z: -1.110223e-18}
+      rotation: {x: 0.19155881, y: 0.0001340784, z: -0.00855271, w: 0.9814439}
+      scale: {x: 1, y: 1, z: 1.0000001}
+    - name: kepala
+      parentName: leher
+      position: {x: -1.0484655e-10, y: 0.008020652, z: -0.0000000038324286}
+      rotation: {x: 0.026262399, y: 0.0011723294, z: 0.013327032, w: 0.9995656}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: kepala_end
+      parentName: kepala
+      position: {x: -0, y: 0.013607923, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: pundak.l
+      parentName: dada
+      position: {x: -0.0049481764, y: 0.013548189, z: 0.0039251647}
+      rotation: {x: 0.46069953, y: -0.4926111, z: 0.6221178, w: 0.39756706}
+      scale: {x: 0.99999994, y: 0.99999976, z: 0.99999994}
+    - name: latas.l
+      parentName: pundak.l
+      position: {x: -1.11758706e-10, y: 0.0049086097, z: 0.000000004111789}
+      rotation: {x: -0.12997189, y: -0.030109368, z: -0.15046929, w: 0.97957116}
+      scale: {x: 0.99999994, y: 1.0000002, z: 0.99999994}
+    - name: lbawah.l
+      parentName: latas.l
+      position: {x: -2.9802322e-10, y: 0.0132564055, z: 0.000000002393499}
+      rotation: {x: 0.00890667, y: -0.047231294, z: -0.0053704726, w: 0.9988299}
+      scale: {x: 1, y: 1, z: 1}
+    - name: tangan.l
+      parentName: lbawah.l
+      position: {x: 7.4505804e-11, y: 0.013496007, z: -0.000000001770677}
+      rotation: {x: 0.02236314, y: 0.109122805, z: 0.01562746, w: 0.99365383}
+      scale: {x: 1.0000005, y: 1.0000001, z: 1}
+    - name: jemp1.l
+      parentName: tangan.l
+      position: {x: 0.0014880323, y: 0.0011386676, z: 0.00088425574}
+      rotation: {x: -0.056250878, y: -0.3495542, z: -0.3593778, w: 0.8634208}
+      scale: {x: 1.0000001, y: 1.0000002, z: 1.0000005}
+    - name: jemp2.l
+      parentName: jemp1.l
+      position: {x: 0.0000000023841857, y: 0.002206351, z: -0.0000000020861626}
+      rotation: {x: -0.012174545, y: 0.81092453, z: 0.030782068, w: 0.58421373}
+      scale: {x: 1.0000002, y: 1.0000001, z: 0.99999994}
+    - name: jemp3.l
+      parentName: jemp2.l
+      position: {x: 8.5681673e-10, y: 0.0014248168, z: 0}
+      rotation: {x: 0.016447134, y: -0.12750992, z: 0.031501286, w: 0.9912005}
+      scale: {x: 1.0000001, y: 1.0000007, z: 1.0000001}
+    - name: jemp3.l_end
+      parentName: jemp3.l
+      position: {x: -0, y: 0.00185982, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: tel1.l
+      parentName: tangan.l
+      position: {x: 0.0017492607, y: 0.0049059535, z: 0.0004568361}
+      rotation: {x: -0.048689533, y: -0.04436403, z: -0.07242063, w: 0.9951967}
+      scale: {x: 1, y: 0.99999994, z: 1.0000002}
+    - name: tel2.l
+      parentName: tel1.l
+      position: {x: -1.4901161e-10, y: 0.001460919, z: -0.0000000025937332}
+      rotation: {x: 0.036624685, y: 0.062973894, z: 0.013851377, w: 0.99724674}
+      scale: {x: 0.99999976, y: 0.99999964, z: 0.9999998}
+    - name: tel3.l
+      parentName: tel2.l
+      position: {x: -5.2154064e-10, y: 0.0014602805, z: -0.0000000030733645}
+      rotation: {x: 0.0057222527, y: -0.013092154, z: -0.025555309, w: 0.9995714}
+      scale: {x: 1.0000001, y: 1.0000002, z: 0.99999994}
+    - name: tel3.l_end
+      parentName: tel3.l
+      position: {x: -0, y: 0.0017796707, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: jteng1.l
+      parentName: tangan.l
+      position: {x: 0.00018054883, y: 0.0054348013, z: 0.00013774035}
+      rotation: {x: -0.068230435, y: -0.025722755, z: -0.0278454, w: 0.99694914}
+      scale: {x: 1.0000002, y: 1, z: 1.0000005}
+    - name: jteng2.l
+      parentName: jteng1.l
+      position: {x: -0.000000001117587, y: 0.0015532855, z: 0.0000000045262274}
+      rotation: {x: 0.032736864, y: 0.05260651, z: 0.021567557, w: 0.99784553}
+      scale: {x: 1.0000005, y: 1.0000004, z: 1.0000001}
+    - name: jteng3.l
+      parentName: jteng2.l
+      position: {x: 0.0000000023841857, y: 0.0013810716, z: -0.000000008456409}
+      rotation: {x: -0.0006283147, y: 0.0343038, z: 0.0020461252, w: 0.99940914}
+      scale: {x: 1.0000001, y: 1.0000005, z: 1.0000002}
+    - name: jteng3.l_end
+      parentName: jteng3.l
+      position: {x: -0, y: 0.0021205351, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: jman1.l
+      parentName: tangan.l
+      position: {x: -0.00074186025, y: 0.0053879023, z: -0.00005731404}
+      rotation: {x: -0.06955597, y: -0.024996717, z: -0.007831241, w: 0.99723417}
+      scale: {x: 0.9999997, y: 1, z: 1.0000001}
+    - name: jman2.l
+      parentName: jman1.l
+      position: {x: 2.2351741e-10, y: 0.0013380572, z: 0.0000000012665987}
+      rotation: {x: 0.033250812, y: 0.052678417, z: 0.019570509, w: 0.997866}
+      scale: {x: 1.0000001, y: 0.9999997, z: 0.99999994}
+    - name: jman3.l
+      parentName: jman2.l
+      position: {x: 0.0000000020861626, y: 0.0014303481, z: 0.0000000032037495}
+      rotation: {x: -0.00046210724, y: -0.006905889, z: 0.0017062864, w: 0.9999746}
+      scale: {x: 1.0000005, y: 1.0000001, z: 1.0000001}
+    - name: jman3.l_end
+      parentName: jman3.l
+      position: {x: -0, y: 0.0018560815, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: kel1.l
+      parentName: tangan.l
+      position: {x: -0.0020951447, y: 0.0048581026, z: -0.00035304672}
+      rotation: {x: -0.05811856, y: -0.063433364, z: 0.022728352, w: 0.99603313}
+      scale: {x: 1, y: 1, z: 1.0000001}
+    - name: kel2.l
+      parentName: kel1.l
+      position: {x: 8.9406965e-10, y: 0.0011852857, z: -3.7252902e-11}
+      rotation: {x: 0.036319356, y: 0.0057168463, z: 0.011460681, w: 0.9992582}
+      scale: {x: 1.0000004, y: 0.99999994, z: 1.0000001}
+    - name: kel3.l
+      parentName: kel2.l
+      position: {x: -0, y: 0.0011198528, z: -0.00000000230968}
+      rotation: {x: -0.0051742513, y: 0.012444108, z: 0.040908016, w: 0.9990721}
+      scale: {x: 1.0000002, y: 1.0000005, z: 1.0000002}
+    - name: kel3.l_end
+      parentName: kel3.l
+      position: {x: -0, y: 0.0013779458, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: weapon.l
+      parentName: tangan.l
+      position: {x: -0.0027254322, y: 0.0038018962, z: 0.0018733375}
+      rotation: {x: 0.074330054, y: -0.071574144, z: -0.7146047, w: 0.691876}
+      scale: {x: 0.9999998, y: 1.0000002, z: 1.0000004}
+    - name: weapon.l_end
+      parentName: weapon.l
+      position: {x: -0, y: 0.024163969, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: pundak.r
+      parentName: dada
+      position: {x: 0.0049481783, y: 0.013548189, z: 0.003925163}
+      rotation: {x: -0.4771658, y: -0.50306314, z: 0.60957986, w: -0.3842559}
+      scale: {x: 1.0000004, y: 1.0000002, z: 1.0000002}
+    - name: latas.r
+      parentName: pundak.r
+      position: {x: 7.45058e-10, y: 0.0049086106, z: -0.0000000010617077}
+      rotation: {x: -0.14038692, y: 0.047749568, z: 0.14080158, w: 0.97887003}
+      scale: {x: 0.99999994, y: 0.99999994, z: 0.99999994}
+    - name: lbawah.r
+      parentName: latas.r
+      position: {x: -2.5145708e-10, y: 0.013256405, z: -0.0000000074369018}
+      rotation: {x: -0.0087149115, y: 0.0076324465, z: -0.0056754127, w: -0.9999168}
+      scale: {x: 0.9999998, y: 1.0000002, z: 1.0000004}
+    - name: tangan.r
+      parentName: lbawah.r
+      position: {x: -1.11758706e-10, y: 0.013496009, z: -6.1583705e-10}
+      rotation: {x: 0.02360019, y: -0.0048043435, z: -0.01368882, w: 0.9996162}
+      scale: {x: 1.0000002, y: 1, z: 1.0000001}
+    - name: jemp1.r
+      parentName: tangan.r
+      position: {x: -0.0016275964, y: 0.0011386697, z: 0.0005891307}
+      rotation: {x: -0.09551207, y: 0.28080773, z: 0.35099038, w: 0.8881611}
+      scale: {x: 0.9999997, y: 0.99999976, z: 0.99999964}
+    - name: jemp2.r
+      parentName: jemp1.r
+      position: {x: -6.705522e-10, y: 0.0022063497, z: -0.0000000021606683}
+      rotation: {x: -0.008414541, y: -0.75674766, z: -0.032016966, w: 0.6528683}
+      scale: {x: 0.99999994, y: 1.0000001, z: 1}
+    - name: jemp3.r
+      parentName: jemp2.r
+      position: {x: 0.0000000023841857, y: 0.0014248184, z: -5.9604643e-10}
+      rotation: {x: 0.023550747, y: 0.16312131, z: -0.02662182, w: 0.98596567}
+      scale: {x: 1.0000002, y: 1.0000002, z: 0.9999998}
+    - name: jemp3.r_end
+      parentName: jemp3.r
+      position: {x: -0, y: 0.0018598259, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: tel1.r
+      parentName: tangan.r
+      position: {x: -0.0018039256, y: 0.004905958, z: 0.0001202606}
+      rotation: {x: -0.05722291, y: -0.020997534, z: 0.06588486, w: 0.9959639}
+      scale: {x: 0.99999994, y: 0.99999994, z: 1}
+    - name: tel2.r
+      parentName: tel1.r
+      position: {x: 1.4901161e-10, y: 0.00146091, z: 4.9360094e-10}
+      rotation: {x: 0.03757602, y: -0.044329472, z: -0.011019237, w: 0.9982493}
+      scale: {x: 1.0000001, y: 0.9999998, z: 1}
+    - name: tel3.r
+      parentName: tel2.r
+      position: {x: -8.1956386e-10, y: 0.0014602855, z: 0.0000000020675361}
+      rotation: {x: 0.0032632046, y: 0.013444752, z: 0.025983855, w: 0.9995666}
+      scale: {x: 1.0000001, y: 1.0000004, z: 0.99999994}
+    - name: tel3.r_end
+      parentName: tel3.r
+      position: {x: -0, y: 0.0017796707, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: jteng1.r
+      parentName: tangan.r
+      position: {x: -0.00020319944, y: 0.0054348013, z: 0.000101382684}
+      rotation: {x: -0.07160572, y: -0.014161137, z: 0.017416503, w: 0.99718046}
+      scale: {x: 0.9999998, y: 0.9999998, z: 0.99999964}
+    - name: jteng2.r
+      parentName: jteng1.r
+      position: {x: 7.4505804e-11, y: 0.0015532806, z: 0.0000000015227124}
+      rotation: {x: 0.035393827, y: -0.023309464, z: -0.016849961, w: 0.99895954}
+      scale: {x: 1.0000005, y: 1.0000002, z: 1.0000002}
+    - name: jteng3.r
+      parentName: jteng2.r
+      position: {x: -7.45058e-10, y: 0.0013810808, z: -0.0000000022444873}
+      rotation: {x: -0.0002292096, y: -0.011202554, z: -0.0021283405, w: 0.999935}
+      scale: {x: 0.9999999, y: 1, z: 1}
+    - name: jteng3.r_end
+      parentName: jteng3.r
+      position: {x: -0, y: 0.0021205351, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: jman1.r
+      parentName: tangan.r
+      position: {x: 0.00073942816, y: 0.0053879023, z: 0.00008298967}
+      rotation: {x: -0.06997251, y: -0.027590262, z: -0.00168215, w: 0.9971659}
+      scale: {x: 0.9999998, y: 0.99999994, z: 0.99999964}
+    - name: jman2.r
+      parentName: jman1.r
+      position: {x: -0, y: 0.0013380541, z: -0.0000000039488075}
+      rotation: {x: -0.03558704, y: 0.0004550757, z: 0.014889186, w: -0.9992556}
+      scale: {x: 0.9999998, y: 1, z: 1.0000002}
+    - name: jman3.r
+      parentName: jman2.r
+      position: {x: 1.4901161e-10, y: 0.0014303493, z: 0.000000003185123}
+      rotation: {x: -0.00013819333, y: 0.0051301974, z: -0.0017624783, w: 0.9999853}
+      scale: {x: 1.0000001, y: 0.99999964, z: 0.99999976}
+    - name: jman3.r_end
+      parentName: jman3.r
+      position: {x: -0, y: 0.0018560815, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: kel1.r
+      parentName: tangan.r
+      position: {x: 0.0021241715, y: 0.004858098, z: 0.000046610356}
+      rotation: {x: -0.0546984, y: 0.0040802932, z: -0.030035218, w: 0.9980428}
+      scale: {x: 0.99999964, y: 0.99999976, z: 0.9999998}
+    - name: kel2.r
+      parentName: kel1.r
+      position: {x: -1.4901161e-10, y: 0.0011852887, z: -0.0000000012834789}
+      rotation: {x: 0.03725011, y: 0.020391729, z: -0.007924202, w: 0.9990665}
+      scale: {x: 1.0000005, y: 1.0000002, z: 1}
+    - name: kel3.r
+      parentName: kel2.r
+      position: {x: 0.0000000010430813, y: 0.0011198489, z: -0.00000000647502}
+      rotation: {x: 0.00036127103, y: 0.000021325413, z: -0.041231185, w: 0.9991496}
+      scale: {x: 1, y: 0.9999998, z: 1.0000002}
+    - name: kel3.r_end
+      parentName: kel3.r
+      position: {x: -0, y: 0.0013779461, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: weapon.r
+      parentName: tangan.r
+      position: {x: 0.0023252214, y: 0.0038018988, z: 0.0023517436}
+      rotation: {x: 0.013705498, y: -0.0008587114, z: 0.71832937, w: 0.6955678}
+      scale: {x: 0.99999964, y: 0.9999998, z: 0.99999976}
+    - name: weapon.r_end
+      parentName: weapon.r
+      position: {x: -0, y: 0.024163982, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: paha.l
+      parentName: com
+      position: {x: -0.0066436124, y: 0.0005505706, z: -0.0039425106}
+      rotation: {x: 0.664905, y: 0.060915653, z: -0.0030308329, w: -0.7444337}
+      scale: {x: 1, y: 1, z: 1.0000004}
+    - name: betis.l
+      parentName: paha.l
+      position: {x: 8.387724e-10, y: 0.021309124, z: 7.357448e-10}
+      rotation: {x: 0.018827885, y: -0.2243239, z: 0.015344799, w: 0.974212}
+      scale: {x: 1, y: 1.000001, z: 1.0000005}
+    - name: betis.l_end
+      parentName: betis.l
+      position: {x: -0, y: 0.02137282, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: paha.r
+      parentName: com
+      position: {x: 0.006643611, y: 0.0005505706, z: -0.0039425083}
+      rotation: {x: 0.2156258, y: -0.7231115, z: 0.628978, w: -0.1870883}
+      scale: {x: 0.9999997, y: 1.0000001, z: 0.99999994}
+    - name: betis.r
+      parentName: paha.r
+      position: {x: 5.541369e-10, y: 0.021309156, z: 5.913898e-10}
+      rotation: {x: 0.01816748, y: -0.74177265, z: 0.016120426, w: 0.67021155}
+      scale: {x: 1.0000001, y: 0.99999994, z: 0.99999976}
+    - name: betis.r_end
+      parentName: betis.r
+      position: {x: -0, y: 0.021372806, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: foot_con.l
+      parentName: Skeleton.001
+      position: {x: -0.0042544045, y: 0.00399998, z: -0.0022142564}
+      rotation: {x: 2.4264703e-22, y: 0.00000005960466, z: 1, w: -5.5511172e-15}
+      scale: {x: 1, y: 1, z: 1}
+    - name: kaki.l
+      parentName: foot_con.l
+      position: {x: -0, y: 0, z: 0.000000007152557}
+      rotation: {x: 0.31326795, y: -0.5967005, z: -0.4676292, w: 0.57195693}
+      scale: {x: 0.99999976, y: 0.99999964, z: 0.9999998}
+    - name: kaki.l_end
+      parentName: kaki.l
+      position: {x: -0, y: 0.004944053, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: jkaki.l
+      parentName: foot_con.l
+      position: {x: 0.00079635467, y: 0.0018113655, z: 0.004530832}
+      rotation: {x: 0.3564362, y: -0.60279864, z: -0.5197156, w: 0.4893697}
+      scale: {x: 1.0000001, y: 1, z: 0.9999998}
+    - name: jkaki.l_end
+      parentName: jkaki.l
+      position: {x: -0, y: 0.010087626, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: foot_con.r
+      parentName: Skeleton.001
+      position: {x: 0.0042544045, y: 0.00399998, z: -0.0022142564}
+      rotation: {x: 2.4264703e-22, y: 0.00000005960466, z: 1, w: -5.5511172e-15}
+      scale: {x: 1, y: 1, z: 1}
+    - name: kaki.r
+      parentName: foot_con.r
+      position: {x: -0, y: 0, z: 0.000000007152557}
+      rotation: {x: -0.31326792, y: -0.5967005, z: -0.46762916, w: -0.571957}
+      scale: {x: 0.99999976, y: 0.9999998, z: 0.9999999}
+    - name: kaki.r_end
+      parentName: kaki.r
+      position: {x: -0, y: 0.004944053, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: jkaki.r
+      parentName: foot_con.r
+      position: {x: -0.00079635467, y: 0.0018113655, z: 0.004530832}
+      rotation: {x: -0.3564362, y: -0.6027987, z: -0.5197156, w: -0.4893697}
+      scale: {x: 1.0000001, y: 1, z: 0.99999994}
+    - name: jkaki.r_end
+      parentName: jkaki.r
+      position: {x: -0, y: 0.010087626, z: 0}
+      rotation: {x: 0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Skeleton
+      parentName: Skeleton(Clone)
+      position: {x: -0, y: 0.861026, z: -0.096972026}
+      rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+      scale: {x: 19.067333, y: 19.067333, z: 19.067333}
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 3
+  humanoidOversampling: 1
+  avatarSetup: 1
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

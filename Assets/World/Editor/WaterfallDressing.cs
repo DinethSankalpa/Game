@@ -23,6 +23,9 @@ namespace Subject22.World
             var fbx = Dir + "CliffWaterfall.fbx";
             var water = GameObject.Find("Waterfall_Water");
             var root = GameObject.Find("Waterfall_And_Descent");
+            // The splash cloud came after step 4 had been run: add (or refresh) it here too.
+            var fxRoot = root != null ? root.transform.Find("Waterfall_FX") : null;
+            if (fxRoot != null) WaterfallFx.BuildSplashCloud(fxRoot);
             if (water == null || root == null || AssetDatabase.LoadAssetAtPath<GameObject>(fbx) == null) return "WaterfallDressing: skipped (waterfall or pack missing)";
 
             // 1. Water texture.

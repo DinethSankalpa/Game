@@ -55,7 +55,7 @@ namespace Subject22.Progress
 
         void Update()
         {
-            if (_dev && Keyboard.current != null && Keyboard.current[Key.J].wasPressedThisFrame && Current.HasValue)
+            if (_dev && Subject22.Settings.DevMode.Keys && Keyboard.current != null && Keyboard.current[Key.J].wasPressedThisFrame && Current.HasValue)
             {
                 Complete(Current.Value, true);
                 _nextCheck = 0f;

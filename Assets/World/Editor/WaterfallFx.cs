@@ -30,6 +30,7 @@ namespace Subject22.World
             fx.position = splash;
 
             BuildSplash(fx, splash);
+            BuildSplashCloud(fx);
             BuildFoam(fx, splash);
             BuildStepFx(fx, wf, pts);
             BuildSound(fx, pts, splash, dir);
@@ -82,6 +83,58 @@ namespace Subject22.World
             col = spray.colorOverLifetime; col.enabled = true; col.color = CreatureLook.Fade(0.05f, 0.6f);
             sz = spray.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.6f));
             Billboard(spray, CreatureLook.ParticleMaterial("M_FX_Spray", CreatureLook.DotTexture(), false));
+        }
+
+        /// <summary>
+        /// Splash_Cloud: the big white spray cloud boiling up where the water lands (soft puffs, 3-9 m, rising and
+        /// drifting out), plus Splash_Burst, heavy droplets kicked up and falling back. Idempotent: replaces old ones,
+        /// so step 6 (WaterfallDressing) can add it to a world whose step 4 ran before it existed.
+        /// </summary>
+        public static void BuildSplashCloud(Transform fx)
+        {
+            foreach (var n in new[] { "Splash_Cloud", "Splash_Burst" })
+            {
+                var old = fx.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+
+            var cloud = CreatureLook.NewSystem(fx, "Splash_Cloud", Vector3.up * 0.3f);
+            cloud.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+            var m = cloud.main;
+            m.loop = true; m.prewarm = true; m.playOnAwake = true; m.duration = 4f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4.5f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 4f);
+            m.startSize = new ParticleSystem.MinMaxCurve(3f, 6f);
+            m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            m.startColor = new Color(0.95f, 0.97f, 1f, 0.55f);
+            m.gravityModifier = -0.04f;
+            m.maxParticles = 140;
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = cloud.emission; em.rateOverTime = 30f;
+            var sh = cloud.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 55f; sh.radius = 2.2f;
+            var col = cloud.colorOverLifetime; col.enabled = true; col.color = CreatureLook.Fade(0.12f, 0.45f);
+            var sz = cloud.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.6f));
+            var rot = cloud.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+            var vel = cloud.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f); vel.y = new ParticleSystem.MinMaxCurve(0.2f, 0.8f); vel.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
+            Billboard(cloud, CreatureLook.ParticleMaterial("M_FX_SplashCloud", CreatureLook.FogTexture(), false));
+
+            var burst = CreatureLook.NewSystem(fx, "Splash_Burst", Vector3.up * 0.3f);
+            burst.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+            m = burst.main;
+            m.loop = true; m.prewarm = true; m.playOnAwake = true; m.duration = 1.5f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.3f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(6f, 13f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.5f);
+            m.startColor = new Color(0.95f, 0.98f, 1f, 0.85f);
+            m.gravityModifier = 1.3f;
+            m.maxParticles = 300;
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            em = burst.emission; em.rateOverTime = 160f;
+            sh = burst.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 30f; sh.radius = 1.8f;
+            col = burst.colorOverLifetime; col.enabled = true; col.color = CreatureLook.Fade(0.02f, 0.7f);
+            var r = Billboard(burst, CreatureLook.ParticleMaterial("M_FX_Spray", CreatureLook.DotTexture(), false));
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1.5f;
         }
 
         static void BuildFoam(Transform fx, Vector3 splash)

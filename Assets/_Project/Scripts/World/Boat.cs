@@ -4,6 +4,7 @@ using Subject22.Story;
 using Subject22.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.World
 {
@@ -160,9 +161,9 @@ namespace Subject22.World
 
             var kb = Keyboard.current;
             bool input = kb != null && _fpc.InputEnabled && Cursor.lockState == CursorLockMode.Locked;
-            float row = input ? (kb[Key.W].isPressed ? 1f : 0f) - (kb[Key.S].isPressed ? 1f : 0f) : 0f;
-            float steer = input ? (kb[Key.D].isPressed ? 1f : 0f) - (kb[Key.A].isPressed ? 1f : 0f) : 0f;
-            if (input && kb[Key.E].wasPressedThisFrame) { TryGetOut(); return; }
+            float row = input ? GameSettings.Move().y : 0f;
+            float steer = input ? GameSettings.Move().x : 0f;
+            if (input && GameSettings.Pressed(GameAction.Interact)) { TryGetOut(); return; }
 
             float dt = Time.deltaTime;
             float target = row > 0f ? row * maxSpeed : row * maxReverse;

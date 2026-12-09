@@ -5,6 +5,7 @@ using Subject22.Player;
 using Subject22.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.Combat
 {
@@ -126,10 +127,10 @@ namespace Subject22.Combat
 
             if (_action == Action.None && kb != null && mouse != null && CanAct)
             {
-                bool shift = kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed;
-                if (kb[Key.LeftCtrl].wasPressedThisFrame && Time.time >= _nextDodge) StartDodge(kb);
+                bool shift = GameSettings.Held(GameAction.Sprint) || kb[Key.RightShift].isPressed;
+                if (GameSettings.Pressed(GameAction.Dodge) && Time.time >= _nextDodge) StartDodge(kb);
                 else if (BowUp) { }   // LMB looses an arrow while the bow is up (PlayerBow)
-                else if (kb[Key.Q].wasPressedThisFrame && _current.HasValue) Start(Action.Parry, parryStamina);
+                else if (GameSettings.Pressed(GameAction.Parry) && _current.HasValue) Start(Action.Parry, parryStamina);
                 else if (mouse.leftButton.wasPressedThisFrame && _current.HasValue)
                     Start(shift ? Action.Heavy : Action.Light, shift ? heavyStamina : lightStamina);
             }
@@ -153,8 +154,7 @@ namespace Subject22.Combat
 
         void StartDodge(Keyboard kb)
         {
-            var input = new Vector3((kb[Key.D].isPressed ? 1f : 0f) - (kb[Key.A].isPressed ? 1f : 0f), 0f,
-                                    (kb[Key.W].isPressed ? 1f : 0f) - (kb[Key.S].isPressed ? 1f : 0f));
+            var input = new Vector3(GameSettings.Move().x, 0f, GameSettings.Move().y);
             if (input.sqrMagnitude < 0.01f) input = Vector3.back;
             var dir = transform.TransformDirection(input.normalized);
             dir.y = 0f;

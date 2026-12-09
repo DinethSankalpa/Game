@@ -35,6 +35,7 @@ namespace Subject22.Audio
             go.transform.SetParent(transform, false);
             var a = go.AddComponent<AudioSource>();
             a.clip = clip; a.loop = true; a.spatialBlend = 0f; a.volume = 0f; a.playOnAwake = false;
+            Subject22.Settings.SoundMixer.Scripted(a);   // faded here; scaled by the Music volume below
             a.time = Random.Range(0f, Mathf.Max(0f, clip.length - 1f));
             a.Play();
             return a;
@@ -67,7 +68,7 @@ namespace Subject22.Audio
         static void Set(AudioSource a, float target)
         {
             if (a == null) return;
-            a.volume = Mathf.MoveTowards(a.volume, target, Time.unscaledDeltaTime * 0.5f);
+            a.volume = Mathf.MoveTowards(a.volume, target * Subject22.Settings.GameSettings.Music, Time.unscaledDeltaTime * 0.5f);
         }
     }
 }

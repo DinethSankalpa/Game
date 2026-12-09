@@ -36,8 +36,15 @@ namespace Subject22.Items
             inventory.Consumed -= OnConsumed;
         }
 
+        /// <summary>True while a save is loaded: the restored bag isn't news.</summary>
+        public static bool Muted;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetMuted() => Muted = false;
+
         void OnChanged(ItemDefinition item, int newCount, int delta)
         {
+            if (Muted) return;
             string text = delta > 0 ? "+" + item.Describe(delta) : "-" + item.Describe(-delta);
             if (!item.IsUnique) text += $"   ({newCount})";
             Push(text, delta > 0);

@@ -58,7 +58,7 @@ namespace Subject22.Progress
             "Act IV  ·  The Lake and the Church",
             "Act V  ·  The Flooded Cave",
             "Act VI  ·  The Waterfall Descent",
-            "Act VII  ·  The Rescue",
+            "Act VII  ·  The Beacon",
         };
 
         public static readonly ObjectiveStep[] Steps =
@@ -110,13 +110,21 @@ namespace Subject22.Progress
             Flag("a6_falls", 6, "Rope down to the lower falls", "RappelAnchor_2", 0f, "area_lower_falls"),
             Kill("a6_eagle", 6, "Kill the bridge eagle", "Spawn_BridgeEagle_ActVI", 0f, "act6_eagle_defeated"),
 
-            // Act VII (level 7)
+            // Act VII (level 7). Changed 9 Dec: a big signal fire on the gallery instead of the water lens and gasoline.
+            // The beats live in Story/LighthouseEnding (flags a7_*); the isle is built by LighthouseBuilder (step 6).
             Flag("a7_island", 7, "Cross the bridge to the lighthouse isle", "ActGate_Bridge_Island2", 0f, "area_island2"),
-            Kill("a7_pack", 7, "Kill the alpha wolf and its pack at the port", "Creature_AlphaWolf", 0f,
-                 "act7_alpha_wolf_defeated", "act7_pack_wolf_a_defeated", "act7_pack_wolf_b_defeated", "act7_pack_wolf_c_defeated"),
-            Kill("a7_houses", 7, "Clear the eagle and the dogs from the forgotten houses", "Zone07_UnexploredHousing", 30f,
-                 "act7_housing_dog_a_defeated", "act7_housing_dog_b_defeated", "act7_housing_eagle_defeated"),
-            Reach("a7_beacon", 7, "Light the lighthouse beacon", "FastTravel_lighthouse", 4f),
+            Flag("a7_gate", 7, "Pry the padlock off the lighthouse gate", "Point_Padlock", 0f, "a7_gate_open"),
+            Reach("a7_climb", 7, "Grapple up to the lighthouse gallery", "Campsite4_Bedroll", 6f),
+            Flag("a7_scope", 7, "Look out with the binoculars", "Point_Binoculars", 0f, "a7_scoped"),
+            Flag("a7_lamp", 7, "Get the lighthouse lamp working", "Point_Lamp", 0f, "a7_lamp_smashed"),
+            Flag("a7_camp", 7, "Make camp on the gallery and sleep", "Point_Sleep", 0f, "a7_camped"),
+            Flag("a7_gather", 7, "Find 60 wood and 50 scrap metal on the island", "Beacon_Materials", 40f, "a7_materials"),
+            Flag("a7_pit", 7, "Build the fire pit on the gallery", "Point_FirePit", 0f, "a7_pit_built"),
+            Flag("a7_light", 7, "Light the signal fire (20 wood)", "Point_FirePit", 0f, "a7_fire_1"),
+            Flag("a7_wait", 7, "Watch the far island", "Point_Binoculars", 0f, "a7_no_answer"),
+            Flag("a7_rest", 7, "Sleep until midnight", "Point_Sleep", 0f, "a7_rested"),
+            Flag("a7_wood", 7, "Find 20 more wood", "Beacon_Materials", 40f, "a7_more_wood"),
+            Flag("a7_relight", 7, "Light the signal fire again", "Point_FirePit", 0f, "a7_answered"),
         };
     }
 }

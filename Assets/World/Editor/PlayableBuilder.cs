@@ -957,7 +957,7 @@ namespace Subject22.World
             var prompts = new Dictionary<string, string>
             {
                 { "Interact_AntennaJunction", "Repair antenna junction" },
-                { "Interact_DisassembleGlass", "Take apart the glass box" },
+                // Interact_DisassembleGlass: no longer used (9 Dec: the signal fire replaced the water lens).
                 { "Interact_CableConnector", "Start the generator" },
             };
             foreach (var kv in prompts)

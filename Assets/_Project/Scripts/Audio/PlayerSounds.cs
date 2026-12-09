@@ -32,6 +32,7 @@ namespace Subject22.Audio
             var go = new GameObject("Sfx_FloorCreak");
             go.transform.SetParent(transform, false);
             _creak = go.AddComponent<AudioSource>();
+            Subject22.Settings.SoundMixer.Scripted(_creak);
             _creak.playOnAwake = false;
             _creak.spatialBlend = 0f;
             _creak.loop = false;
@@ -67,7 +68,7 @@ namespace Subject22.Audio
                 float left = _creakStop - Time.time, into = _creakLen - left;
                 float env = Mathf.Clamp01(into / 0.06f) * Mathf.Clamp01(left / 0.12f);
                 if (!onBoards) _creakStop = Mathf.Min(_creakStop, Time.time + 0.08f);
-                _creak.volume = _creakVol * env;
+                _creak.volume = _creakVol * env * Subject22.Settings.GameSettings.Effects;
                 if (left <= 0f) _creak.Stop();
             }
             if (!onBoards) { _walked = 0f; return; }

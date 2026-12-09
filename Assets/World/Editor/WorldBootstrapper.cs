@@ -191,7 +191,11 @@ namespace Subject22.World
             UnityEngine.Debug.Log(BunkerDressing.Build());      // Flooded Grounds furniture, bulbs and glowsticks in both bunkers
             UnityEngine.Debug.Log(WaterfallDressing.Build());   // real waterfall texture and plunge-pool boulders
             RadPondBuilder.Build();    // radioactive pond FX, extra radioactive pools, radiation zones
+            UnityEngine.Debug.Log(LighthouseBuilder.Gallery());  // lighthouse markers onto the real gallery deck (before the rope and camp)
             PlayableBuilder.Build();   // step 8: player, ladders, hatches, water, pickups
+            UnityEngine.Debug.Log(BodiesBuilder.Build());       // the dead (GDD) and the generator models
+            UnityEngine.Debug.Log(LighthouseBuilder.Build());   // Act VII: fence, gate + padlock, fire pit, wood and scrap
+            UnityEngine.Debug.Log(PropsBuilder.Build());        // real models for cans, binoculars, hook, torch, bags; rats; paddles
             UnityEngine.Debug.Log(AudioBuilder.Build());       // recorded sounds: bank, ambience, player sounds
         }
 

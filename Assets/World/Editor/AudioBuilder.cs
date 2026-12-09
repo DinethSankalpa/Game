@@ -58,7 +58,7 @@ namespace Subject22.World
                 var imp = (AudioImporter)AssetImporter.GetAtPath(p);
                 var s = imp.defaultSampleSettings;
                 var fn = System.IO.Path.GetFileName(p);
-                bool loop = fn.StartsWith("Amb_") || fn.StartsWith("Radio_") || fn.StartsWith("Clock_");
+                bool loop = fn.StartsWith("Amb_") || fn.StartsWith("Radio_") || fn.StartsWith("Clock_") || fn.StartsWith("Generator_") || fn.StartsWith("Fire_") || fn.StartsWith("Heli_");
                 var want = loop ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                 if (s.loadType == want && imp.forceToMono == !loop) continue;
                 s.loadType = want;
@@ -113,8 +113,12 @@ namespace Subject22.World
                 ("Radio.Morse", new[] { "Radio_Morse.mp3" }),
                 ("Music.Drum", new[] { "Music_Drum.mp3" }),
                 ("World.ClockTick", new[] { "Clock_Ticking.mp3" }),
+                ("World.Generator", new[] { "Generator_Running.mp3" }),
+                ("World.Rat", new[] { "Rat_Squeak.mp3" }),                 // rats bolting in the Act I building (Rat)
+                ("World.GlassBreak", new[] { "Glass_Break.mp3" }),         // the lighthouse lamp smashed (LighthouseEnding)
+                ("World.BigFire", new[] { "Fire_Blazing.mp3" }),           // the signal fire on the lighthouse gallery   // the church generator once started (FlagLoop)
                 // Optional: the pause menu's hover tick and click (generated ones play until these files are added).
-                ("UI.Hover", new[] { "UI_Hover.mp3" }),
+                ("UI.Hover", new[] { "UI_Click.mp3" }),   // the same mouse click as select, played quieter on hover
                 ("UI.Click", new[] { "UI_Click.mp3" }),
             };
             var list = new List<SoundBank.Entry>();
