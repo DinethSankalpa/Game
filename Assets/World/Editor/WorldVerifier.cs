@@ -677,6 +677,22 @@ namespace Subject22.World
             r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
                     "a light brighter than 1000 (a downloaded model brought its own sun)");
 
+            // The cave-exit camp's sleeping bag lies on the ground, not on the bedroll it replaced (play-test session 1).
+            var campBag = GameObject.Find("Campsite2_RockShelter/SleepingBag");
+            r.Check(campBag != null, "the cave-exit camp has no sleeping bag (run step 6)");
+            if (campBag != null)
+            {
+                var bagB = PrefabDressing.Bounds(campBag);
+                var roll = GameObject.Find("Campsite2_RockShelter/Bedroll");
+                var bagCols = campBag.GetComponentsInChildren<Collider>().Where(c => c.enabled).ToArray();
+                foreach (var c in bagCols) c.enabled = false;
+                Physics.SyncTransforms();
+                bool onGround = GroundProbe.Floor(bagB.center, 0.5f, 2f, roll != null ? roll.transform : null, out var bagFloor);
+                foreach (var c in bagCols) c.enabled = true;
+                r.Check(onGround && Mathf.Abs(bagB.min.y - bagFloor.point.y) < 0.15f,
+                        $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
+            }
+
             // The dead (GDD) and the generator models (BodiesBuilder, step 6): there, textured, lying on the ground.
             foreach (var n in new[] { "Body_ChurchGirl", "Body_CaveSurvivor", "Body_CampSkeleton", "Body_ShoreVictim",
                                       "Model_Generator_Generator_Broken", "Model_Generator_SolarGenerator_CablePuzzle" })
@@ -1390,8 +1406,11 @@ namespace Subject22.World
                 if (p != null) foreach (var a in p.Items) if (a.item != null && a.item.Id == item) gives = true;
                 r.Check(gives, $"no {item} pickup at {marker} (run step 8)");
                 if (!gives) continue;
-                var model = go.transform.Find("PickupModel");
-                var mb = model != null ? PrefabDressing.Bounds(model.gameObject) : new Bounds(go.transform.position, Vector3.zero);
+                // The model the player sees: the real one (PropsBuilder's PropModel) once it replaced the grey stand-in.
+                var model = go.transform.Find("PropModel") ?? go.transform.Find("PickupModel");
+                var shown = model != null ? model.GetComponentsInChildren<Renderer>().Where(x => x.enabled).ToArray() : new Renderer[0];
+                var mb = shown.Length > 0 ? shown[0].bounds : new Bounds(go.transform.position, Vector3.zero);
+                foreach (var x in shown) mb.Encapsulate(x.bounds);
                 // The first real surface under it (not its own collider, not a terrain hole such as the cave mouth).
                 bool rests = GroundProbe.Floor(mb.center, 0.3f, 1.5f, go.transform, out var under) && Mathf.Abs(under.point.y - mb.min.y) < 0.15f;
                 r.Check(rests, $"the {item} at {marker} isn't resting on anything" + (under.collider != null ? $" ({mb.min.y - under.point.y:0.00} m above {GroundProbe.Describe(under)})" : ""));

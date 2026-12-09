@@ -321,20 +321,34 @@ namespace Subject22.World
                     var b = sc != null ? sc.bounds : Bounds(bed.gameObject);
                     foreach (var r in bed.GetComponentsInChildren<Renderer>()) if (!r.transform.IsChildOf(bed.Find("SleepingBag") ?? bed)) r.enabled = false;
                     float yaw = b.size.x > b.size.z ? 90f : 0f;
-                    if (Bag(bed, new Vector3(b.center.x, b.min.y, b.center.z), yaw, mat)) n++;
+                    // Play-test: the bag floated on the grey-box bedroll, which hangs over the slope. Lay the bag on the
+                    // ground itself, then sink the (hidden) bedroll, whose collider is the sleep spot, to the ground under it.
+                    var roll = spot.transform;
+                    if (Bag(bed, new Vector3(b.center.x, b.min.y, b.center.z), yaw, mat, roll, out float ground))
+                    {
+                        n++;
+                        if (sc != null)
+                        {
+                            roll.position += Vector3.up * (ground - sc.bounds.min.y);
+                            var rr = roll.GetComponent<Renderer>();
+                            if (rr != null) rr.enabled = false;
+                            Physics.SyncTransforms();
+                        }
+                    }
                 }
             var lh = GameObject.Find("Campsite4_Bedroll");
             if (lh != null)
             {
                 var c = new Vector3(425.4f, lh.transform.position.y, 256.6f);
                 var tangent = Vector3.Cross(Vector3.up, lh.transform.position - c).normalized;   // along the gallery ring
-                if (Bag(lh.transform, lh.transform.position, Quaternion.LookRotation(tangent).eulerAngles.y, mat)) n++;
+                if (Bag(lh.transform, lh.transform.position, Quaternion.LookRotation(tangent).eulerAngles.y, mat, null, out _)) n++;
             }
             return n;
         }
 
-        static bool Bag(Transform parent, Vector3 at, float yaw, Material mat)
+        static bool Bag(Transform parent, Vector3 at, float yaw, Material mat, Transform skip, out float ground)
         {
+            ground = at.y;
             var old = parent.Find("SleepingBag");
             if (old != null) Object.DestroyImmediate(old.gameObject);
             var go = Model(P + "SleepingBag/SleepingBag.fbx", parent, "SleepingBag");
@@ -349,7 +363,18 @@ namespace Subject22.World
             float longAxis = b.size.x >= b.size.z ? 90f : 0f;
             go.transform.rotation = Quaternion.Euler(0f, yaw - longAxis, 0f) * go.transform.rotation;
             b = Bounds(go);
-            float floor = Floor(new Vector3(at.x, at.y + 0.3f, at.z), go);
+            float floor;
+            if (skip != null)   // the real ground: not the bedroll it replaces (nor a terrain hole)
+            {
+                var own = go.GetComponentsInChildren<Collider>();
+                foreach (var c in own) c.enabled = false;
+                Physics.SyncTransforms();
+                floor = GroundProbe.Floor(new Vector3(at.x, at.y, at.z), 1.5f, 3f, skip, out var hit) ? hit.point.y : at.y;
+                foreach (var c in own) c.enabled = true;
+                Debug.Log($"[World] {parent.name}/SleepingBag rests on {(hit.collider != null ? GroundProbe.Describe(hit) : "nothing")}");
+            }
+            else floor = Floor(new Vector3(at.x, at.y + 0.3f, at.z), go);
+            ground = floor;
             go.transform.position += new Vector3(at.x - b.center.x, floor - b.min.y + 0.01f, at.z - b.center.z);
             return true;
         }

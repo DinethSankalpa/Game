@@ -95,7 +95,7 @@ Cave issues:
 
 ### Cave-exit campsite and the lake
 
-- [ ] The sleeping bag floats in the air.
+- [x] The sleeping bag floats in the air. _(Fixed in `fix/story-loot-hold-check`: laid on the ground, not on the grey-box bedroll over the slope.)_
 - [ ] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it.
 - [ ] Remove the stone between the sleeping bag and the campfire.
 - [ ] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts.
