@@ -5,6 +5,8 @@ from the GDD (*Part 4: Act-by-Act Gameplay, Cutscenes, Dialogues & Combat*) as c
 [the 9 December play-test](PLAYER_TESTING_FEEDBACK.md) and the new lighthouse ending (see "The story: what changed
 from the GDD" in [READ_ME_FIRST.md](../READ_ME_FIRST.md)). TODO items C1–C5 cover the cutscenes.
 
+**Voice lines:** the exact words and the clip file for every line are in [VOICE_LINES.md](VOICE_LINES.md); where the lines below differ, that file wins.
+
 **Two kinds:**
 
 - **Video**: a pre-made MP4 (1080p, H.264), played full screen and skippable by holding Space. These are the
