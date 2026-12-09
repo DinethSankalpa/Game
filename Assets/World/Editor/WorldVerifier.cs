@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
@@ -602,7 +603,7 @@ namespace Subject22.World
             r.Check(fx != null, "waterfall FX missing (run step 4)");
             if (fx == null) return;
             float waterY = WorldLayout.LowerLakeWaterY;
-            foreach (var n in new[] { "Splash_Ring", "Splash_Spray", "Foam" })
+            foreach (var n in new[] { "Splash_Ring", "Splash_Spray", "Foam", "Splash_Cloud", "Splash_Burst" })
             {
                 var ps = fx.Find(n)?.GetComponent<ParticleSystem>();
                 r.Check(ps != null && ps.main.loop && ps.GetComponent<ParticleSystemRenderer>().sharedMaterial != null, $"waterfall FX: {n} missing or has no material");
@@ -649,6 +650,46 @@ namespace Subject22.World
                 var fb = fall.GetComponent<Renderer>().bounds;
                 r.Check(fb.size.y > 90f, $"waterfall only {fb.size.y:0} m tall - should run from the ledge pond to the lower lake");
                 CheckWaterfallFx(r, fall.transform.parent);
+            }
+
+            // Act VII lighthouse (LighthouseBuilder, step 6): markers on the gallery deck, the beats wired, enough wood and scrap.
+            var beacon = GameObject.Find("Lighthouse_Beacon");
+            r.Check(beacon != null && beacon.GetComponent<Subject22.Story.LighthouseEnding>() != null, "Lighthouse_Beacon / LighthouseEnding missing (run step 6)");
+            if (beacon != null)
+            {
+                var le = beacon.GetComponent<Subject22.Story.LighthouseEnding>();
+                r.Check(le.scopePoint && le.lampPoint && le.bedPoint && le.pitPoint && le.pit && le.fire && le.farBeacon && le.wood && le.scrap && le.lighter,
+                        "lighthouse ending: a point, the pit, the fire, the far beacon or an item is not set");
+                foreach (var n in new[] { "Pickup_Binoculars", "Campsite4_Bedroll", "Crate_10_Batteries", "SignalFire_GlassLens_Point" })
+                {
+                    var m = GameObject.Find(n);
+                    r.Check(m != null && Physics.Raycast(m.transform.position + Vector3.up * 0.5f, Vector3.down, out var dh, 1.5f, ~0, QueryTriggerInteraction.Ignore) && dh.point.y < 82f,
+                            $"{n} is not on the lighthouse gallery deck (left on the lamp room roof?)");
+                }
+                var mats = GameObject.Find("Beacon_Materials");
+                int wp = 0, sp = 0;
+                if (mats != null) foreach (Transform pile in mats.transform) { if (pile.name.StartsWith("Pile_Wood")) wp++; else if (pile.name.StartsWith("Pile_Scrap")) sp++; }
+                r.Check(wp * 10 >= Subject22.Story.LighthouseEnding.PitWood + 2 * Subject22.Story.LighthouseEnding.FireWood && sp * 10 >= Subject22.Story.LighthouseEnding.PitScrap,
+                        $"lighthouse isle: {wp} wood piles and {sp} scrap piles - not enough for the fire pit and two fires");
+            }
+            r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
+                    "a light brighter than 1000 (a downloaded model brought its own sun)");
+
+            // The dead (GDD) and the generator models (BodiesBuilder, step 6): there, textured, lying on the ground.
+            foreach (var n in new[] { "Body_ChurchGirl", "Body_CaveSurvivor", "Body_CampSkeleton", "Body_ShoreVictim",
+                                      "Model_Generator_Generator_Broken", "Model_Generator_SolarGenerator_CablePuzzle" })
+            {
+                var go = GameObject.Find(n);
+                r.Check(go != null, $"{n} missing (run step 6; needs the models in Assets/Characters and Assets/Environment/Generator)");
+                if (go == null) continue;
+                var rs = go.GetComponentsInChildren<Renderer>().Where(x => x.enabled).ToArray();
+                r.Check(rs.Length > 0 && rs.All(x => x.sharedMaterials.All(m => m != null && m.shader != null && m.shader.name.StartsWith("Universal"))), $"{n}: a part has no URP material");
+                if (rs.Length == 0) continue;
+                var bb = rs[0].bounds; foreach (var x in rs) bb.Encapsulate(x.bounds);
+                if (n.StartsWith("Body_")) r.Check(bb.size.y < 1.1f, $"{n} is {bb.size.y:0.0} m tall: should lie on the ground");
+                bool ground = Physics.RaycastAll(bb.center, Vector3.down, bb.extents.y + 0.6f, ~0, QueryTriggerInteraction.Ignore)
+                                     .Any(h => !h.transform.IsChildOf(go.transform));
+                r.Check(ground, $"{n} floats: no ground under it");
             }
 
             // Church stands on the summit, not sunk into it.
@@ -871,32 +912,12 @@ namespace Subject22.World
                 r.Check(new SerializedObject(lidPickup).FindProperty("requiresFlag").stringValue == Act7Builder.Tier2Flag,
                     "Act VII: the steel box isn't locked to the Tier 2 crowbar");
 
-            foreach (var (marker, item) in new[] { ("Pickup_Cardboard", "Cardboard"), ("Pickup_SpareLens", "SpareLens") })
-            {
-                var go = GameObject.Find(marker);
-                var p = go != null ? go.GetComponent<Subject22.Items.Pickup>() : null;
-                r.Check(p != null && p.Items.Count == 1 && p.Items[0].item != null && p.Items[0].item.name == item,
-                    $"Act VII: {marker} missing or doesn't give the {item} (run step 8)");
-                if (go != null) r.Check(FloorUnder(go.transform, go.transform.position), $"Act VII: {marker} has no floor under it");
-            }
-            r.Check(GameObject.Find("Interact_DisassembleGlass") == null, "Act VII: the old 'take apart the glass box' point is still there (run step 8)");
-
+            // 9 Dec: the lens beacon, spare lens and cardboard were replaced by the fire pit (LighthouseBuilder, checked elsewhere).
+            foreach (var gone in new[] { "Pickup_Cardboard", "Pickup_SpareLens", "Interact_DisassembleGlass" })
+                r.Check(GameObject.Find(gone) == null, $"Act VII: {gone} is still in the scene (the lens version of the beacon; run step 6)");
             var point = GameObject.Find("SignalFire_GlassLens_Point");
-            var beacon = point != null ? point.GetComponent<Subject22.Story.LighthouseBeacon>() : null;
-            r.Check(beacon != null, "Act VII: no lighthouse beacon on SignalFire_GlassLens_Point (run step 8)");
-            if (beacon == null) return;
-            r.Check(beacon.SpareLens != null && beacon.Wood != null && beacon.Gasoline != null && beacon.Cardboard != null,
-                "Act VII: the beacon is missing an item (spare lens, wood, gasoline or cardboard)");
-            r.Check(beacon.CrackedGlass != null && beacon.CrackedGlass.activeSelf, "Act VII: the beacon's cracked lamp glass is missing or hidden");
-            r.Check(beacon.Lens != null && !beacon.Lens.activeSelf, "Act VII: the beacon's lens is missing or already fitted");
-            r.Check(beacon.Fire != null && !beacon.Fire.activeSelf, "Act VII: the beacon's fire is missing or already lit");
-            r.Check(beacon.Beam != null && beacon.Shutter != null, "Act VII: the beacon's beam or cardboard shutter is missing");
-            // Every piece stands on the gallery floor, not over the edge.
-            foreach (var n in new[] { "Beacon_Stand", "Beacon_FireDrum" })
-            {
-                var t = point.transform.Find(n);
-                r.Check(t != null && FloorUnder(point.transform, t.position), $"Act VII: {n} isn't standing on the gallery floor");
-            }
+            r.Check(point == null || point.transform.Cast<Transform>().All(c => !c.name.StartsWith("Beacon_")),
+                "Act VII: pieces of the old lens beacon are still on the signal point (run step 6)");
         }
 
         /// <summary>Something solid within 1.5 m below the point that isn't part of `self`.</summary>

@@ -48,6 +48,7 @@ namespace Subject22.Combat
             _audio.playOnAwake = false;
             _audio.spatialBlend = 0f;
             _heart = gameObject.AddComponent<AudioSource>();
+            Subject22.Settings.SoundMixer.Scripted(_heart);
             _heart.playOnAwake = false;
             _heart.spatialBlend = 0f;
             _heart.loop = true;
@@ -137,7 +138,7 @@ namespace Subject22.Combat
                 _heart.clip = CombatSounds.Heartbeat;
                 _heart.Play();
             }
-            _heart.volume = Mathf.MoveTowards(_heart.volume, want, Time.deltaTime);
+            _heart.volume = Mathf.MoveTowards(_heart.volume, want * Subject22.Settings.GameSettings.Effects, Time.deltaTime);
             _heart.pitch = Mathf.Lerp(1.25f, 0.95f, Mathf.Clamp01(k / lowHealth));
             if (_heart.isPlaying && _heart.volume <= 0f) _heart.Stop();
         }

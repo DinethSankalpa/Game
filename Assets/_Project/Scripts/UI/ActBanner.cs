@@ -26,7 +26,7 @@ namespace Subject22.UI
         void OnFlag(string flag)
         {
             var m = ActDone.Match(flag);
-            if (!m.Success || Time.timeSinceLevelLoad < 2f || PauseMenu.DevSwitching) return;   // developer act jumps stay quiet
+            if (!m.Success || Time.timeSinceLevelLoad < 2f || PauseMenu.DevSwitching || Subject22.Story.SaveGame.Restoring) return;   // developer act jumps stay quiet
             Show(int.Parse(m.Groups[1].Value));
         }
 
@@ -40,7 +40,8 @@ namespace Subject22.UI
             {
                 var go = new GameObject("Sfx_ActBanner");
                 var a = go.AddComponent<AudioSource>();
-                a.clip = clip; a.spatialBlend = 0f; a.volume = 0.8f; a.ignoreListenerPause = true;
+                a.clip = clip; a.spatialBlend = 0f; a.volume = 0.8f * Subject22.Settings.GameSettings.Music; a.ignoreListenerPause = true;
+                Subject22.Settings.SoundMixer.Scripted(a);
                 a.Play();
                 Destroy(go, clip.length + 0.2f);
             }

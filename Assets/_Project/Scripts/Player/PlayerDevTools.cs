@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 namespace Subject22.Player
 {
     /// <summary>
-    /// Play-testing helpers: F1 shows the controls, F2-F12 jump to the main areas of the map,
+    /// Play-testing helpers, all off until Developer mode is turned on in the pause menu (Settings/DevMode), each
+    /// behind its own toggle there: F1 shows the controls, F2-F12 jump to the main areas of the map (Quick travel),
     /// V toggles fly mode (WASD, Space up, C down, Shift fast), which still bumps into walls and the ground,
     /// so it can't take the player out of the cave or into the terrain. While flying the body is prone-sized,
     /// so it fits through the same low gaps as crawling; landing gets up as far as there is room. G toggles ghost fly, which goes
@@ -45,7 +46,7 @@ namespace Subject22.Player
             _fpc = GetComponent<FirstPersonController>();
             _traversal = GetComponent<PlayerTraversal>();
             _cc = GetComponent<CharacterController>();
-            _helpUntil = Time.time + showHelpForSeconds;
+            _helpUntil = 0f;   // no help sheet at the start: F1 shows it in developer mode
         }
 
         void Update()
@@ -53,24 +54,32 @@ namespace Subject22.Player
             var kb = Keyboard.current;
             if (kb == null) return;
 
-            if (kb[Key.F1].wasPressedThisFrame) { _help = !_help; _helpUntil = 0f; }
-            if (kb[Key.V].wasPressedThisFrame) SetFlying(!(_flying && !_ghost), false);
-            if (kb[Key.G].wasPressedThisFrame) SetFlying(!(_flying && _ghost), true);
-            if (kb[Key.O].wasPressedThisFrame)
+            // Fly turned off in the menu (or developer mode left) while flying: land.
+            if (_flying && !Settings.DevMode.Fly) SetFlying(false, false);
+            if (!Settings.DevMode.Keys) _help = false;
+            if (!_fpc.InputEnabled) return;
+
+            if (Settings.DevMode.Keys && kb[Key.F1].wasPressedThisFrame) { _help = !_help; _helpUntil = 0f; }
+            if (Settings.DevMode.Fly && kb[Key.V].wasPressedThisFrame) SetFlying(!(_flying && !_ghost), false);
+            if (Settings.DevMode.Fly && kb[Key.G].wasPressedThisFrame) SetFlying(!(_flying && _ghost), true);
+            if (Settings.DevMode.Keys && kb[Key.O].wasPressedThisFrame)
             {
-                Story.ActGate.Enforced = !Story.ActGate.Enforced;
+                Settings.DevMode.FreeRoam = !Settings.DevMode.FreeRoam;
                 UI.ScreenUI.Hint(Story.ActGate.Enforced ? "Act gates on" : "Act gates off: every place is open", 2.5f);
             }
-            if (kb[Key.K].wasPressedThisFrame)
+            if (Settings.DevMode.Keys && kb[Key.K].wasPressedThisFrame)
             {
                 World.CaveFlood.DevFlood = !World.CaveFlood.DevFlood;
                 UI.ScreenUI.Hint(World.CaveFlood.DevFlood ? "Cave flooded (Act V)" : "Cave flood off (back to its act)", 2.5f);
             }
 
             // F2-F12 for the first 11 destinations, Shift + F2-F12 for the next 11.
-            int page = kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed ? TeleportKeys.Length : 0;
-            for (int i = 0; i < TeleportKeys.Length && page + i < destinations.Count; i++)
-                if (kb[TeleportKeys[i]].wasPressedThisFrame) GoTo(destinations[page + i]);
+            if (Settings.DevMode.QuickTravel)
+            {
+                int page = kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed ? TeleportKeys.Length : 0;
+                for (int i = 0; i < TeleportKeys.Length && page + i < destinations.Count; i++)
+                    if (kb[TeleportKeys[i]].wasPressedThisFrame) GoTo(destinations[page + i]);
+            }
 
             if (_flying) Fly(kb);
         }
@@ -112,9 +121,10 @@ namespace Subject22.Player
 
         void OnGUI()
         {
+            if (!Settings.DevMode.On || UI.StartMenu.Active) return;
             if (!_help && Time.time > _helpUntil)
             {
-                GUI.Label(new Rect(20f, Screen.height - 30f, 300f, 22f), "F1: controls and teleports");
+                if (Settings.DevMode.Keys) GUI.Label(new Rect(20f, Screen.height - 30f, 400f, 22f), "Developer mode    F1: developer keys and teleports");
                 return;
             }
 

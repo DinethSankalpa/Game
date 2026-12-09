@@ -21,6 +21,9 @@ namespace Subject22.UI
         float _oldScale = 1f;
         GUIStyle _title, _button, _small;
         AudioSource _ui;
+        bool _optionsOpen;
+        GUIStyle _toggle;
+        readonly OptionsPanel _options = new OptionsPanel();
         int _hovered = -1, _hoverThisFrame = -1;
         float _nextAreaCheck;
 
@@ -40,6 +43,7 @@ namespace Subject22.UI
             _ui.playOnAwake = false;
             _ui.spatialBlend = 0f;
             _ui.ignoreListenerPause = true;   // the menu's own ticks play while the world is paused
+            _options.Sound = click => _ui.PlayOneShot(click ? Subject22.Combat.CombatSounds.UiClick : Subject22.Combat.CombatSounds.UiHover, click ? 0.6f : 0.5f);
         }
 
         void OnDisable() { if (_open) Close(); }
@@ -48,7 +52,8 @@ namespace Subject22.UI
         {
             DevAct();
             var kb = Keyboard.current;
-            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame) return;
+            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame || StartMenu.Active) return;
+            if (_optionsOpen) return;   // the options panel handles Esc itself (back to this menu)
             if (Subject22.Items.Crafting.IsOpen || Subject22.Items.Crafting.ClosedThisFrame) return;   // Esc closes the crafting window first
             if (_open) Close(); else if (!InventoryWheel.AnyOpen && !WorldMap.IsOpen) Open();
         }
@@ -68,6 +73,7 @@ namespace Subject22.UI
         void Close()
         {
             _open = IsOpen = false;
+            _optionsOpen = false;
             Time.timeScale = _oldScale <= 0f ? 1f : _oldScale;
             AudioListener.pause = false;
             if (_fpc != null) _fpc.InputEnabled = true;
@@ -116,10 +122,10 @@ namespace Subject22.UI
 
         // ------------------------------------------------------------------ drawing
 
-        bool Button(Rect r, string label, int id)
+        bool Button(Rect r, string label, int id, GUIStyle style = null)
         {
             if (r.Contains(Event.current.mousePosition)) _hoverThisFrame = id;
-            bool pressed = GUI.Button(r, label, _button);
+            bool pressed = GUI.Button(r, label, style ?? _button);
             if (pressed) _ui.PlayOneShot(Subject22.Combat.CombatSounds.UiClick, 0.6f);
             return pressed;
         }
@@ -127,11 +133,13 @@ namespace Subject22.UI
         void OnGUI()
         {
             if (!_open) return;
+            GUI.depth = -500;   // above the HUD, area titles and hints (the start menu is at -1000)
             if (_title == null)
             {
                 _title = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 _title.normal.textColor = new Color(0.96f, 0.93f, 0.86f);
                 _button = new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 40 };
+                _toggle = new GUIStyle(GUI.skin.button) { fontSize = 13, fixedHeight = 30, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 8, 4, 4) };
                 _small = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.UpperCenter, wordWrap = true };
                 _small.normal.textColor = new Color(0.8f, 0.78f, 0.72f);
             }
@@ -141,27 +149,60 @@ namespace Subject22.UI
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = old;
 
-            float w = 340f, x = (Screen.width - w) * 0.5f, y = Screen.height * 0.25f;
+            if (_optionsOpen)
+            {
+                float S = HudStyle.S;
+                var r = new Rect(Screen.width * 0.5f - 560f * S, Screen.height * 0.5f - 400f * S, 1120f * S, 800f * S);
+                if (!_options.Draw(r)) _optionsOpen = false;
+                return;
+            }
+
+            float w = 340f, x = (Screen.width - w) * 0.5f, y = Screen.height * 0.18f;
             GUI.Label(new Rect(x, y, w, 50), "PAUSED", _title);
             y += 70f;
             if (Button(new Rect(x, y, w, 40), "Resume", 0)) Close();
             y += 52f;
-            bool free = !ActGate.Enforced;
-            if (Button(new Rect(x, y, w, 40), free ? "Developer mode ON (no act limits)" : "Developer mode OFF (acts on)", 1))
-                ActGate.Enforced = !ActGate.Enforced;
-            y += 44f;
-            GUI.Label(new Rect(x, y, w, 52), "Developer mode opens every area, wakes every animal, lets you loot anything, and moves the story to the act of the place you walk into.", _small);
-            y += 62f;
-            if (Button(new Rect(x, y, w, 40), "Quit", 2))
+            if (Button(new Rect(x, y, w, 40), "Options", 3)) { _optionsOpen = true; _options.Reset(); }
+            y += 52f;
+            if (Button(new Rect(x, y, w, 40), "Save and quit to main menu", 4))
             {
+                _open = IsOpen = false;   // the start menu keeps the world frozen
+                StartMenu.ShowFromGame();
+                return;
+            }
+            y += 52f;
+            bool dev = Subject22.Settings.DevMode.On;
+            if (Button(new Rect(x, y, w, 40), dev ? "Developer mode: ON" : "Developer mode: OFF", 1))
+                Subject22.Settings.DevMode.On = !dev;
+            y += 46f;
+            if (dev)
+            {
+                // One toggle per tool; all of them work only while developer mode is on.
+                for (int i = 0; i < Subject22.Settings.DevMode.Labels.Length; i++)
+                {
+                    bool v = Subject22.Settings.DevMode.Raw(i);
+                    if (Button(new Rect(x + 20f, y, w - 20f, 30f), (v ? "[ON]   " : "[off]  ") + Subject22.Settings.DevMode.Labels[i], 10 + i, _toggle))
+                        Subject22.Settings.DevMode.Set(i, !v);
+                    y += 34f;
+                }
+                y += 6f;
+            }
+            else
+            {
+                GUI.Label(new Rect(x, y, w, 40), "For testing: free roam, fly, one-hit kills, quick travel and developer keys.", _small);
+                y += 46f;
+            }
+            if (Button(new Rect(x, y, w, 40), "Quit to desktop", 2))
+            {
+                if (Subject22.Story.SaveGame.Instance != null) Subject22.Story.SaveGame.Instance.Save();
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
 #else
                 Application.Quit();
 #endif
             }
-            y += 56f;
-            GUI.Label(new Rect(x, y, w, 40), "Save, load, settings and key bindings are coming (TODO U5, S6, U8).", _small);
+            y += 50f;
+            GUI.Label(new Rect(x, y, w, 40), "The game also saves by itself as you progress.", _small);
 
             // A tick each time the mouse moves onto a different button (checked once per repaint).
             if (Event.current.type == EventType.Repaint)

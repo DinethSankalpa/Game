@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Subject22.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Subject22.Settings;
 
 namespace Subject22.Player
 {
@@ -80,9 +81,9 @@ namespace Subject22.Player
         [SerializeField] float ropeTopDrop = 1.15f;
 
         [Header("Input")]
-        [SerializeField] Key jumpKey = Key.Space;
-        [SerializeField] Key letGoKey = Key.C;
-        [SerializeField] Key sprintKey = Key.LeftShift;
+        Key jumpKey => GameSettings.KeyOf(GameAction.Jump);   // Options > Controls
+        Key letGoKey => GameSettings.KeyOf(GameAction.Crouch);
+        Key sprintKey => GameSettings.KeyOf(GameAction.Sprint);
         [SerializeField] LayerMask mask = ~0;
 
         FirstPersonController _fpc;
@@ -179,8 +180,8 @@ namespace Subject22.Player
         static Vector2 ReadMove(Keyboard k)
         {
             var v = new Vector2(
-                (k[Key.D].isPressed ? 1f : 0f) - (k[Key.A].isPressed ? 1f : 0f),
-                (k[Key.W].isPressed ? 1f : 0f) - (k[Key.S].isPressed ? 1f : 0f));
+                (GameSettings.Held(GameAction.Right) ? 1f : 0f) - (GameSettings.Held(GameAction.Left) ? 1f : 0f),
+                (GameSettings.Held(GameAction.Forward) ? 1f : 0f) - (GameSettings.Held(GameAction.Back) ? 1f : 0f));
             return v.sqrMagnitude > 1f ? v.normalized : v;
         }
 

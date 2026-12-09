@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Subject22.Items;
 using Subject22.UI;
+using Subject22.Settings;
 
 namespace Subject22.Player
 {
@@ -79,8 +80,8 @@ namespace Subject22.Player
         {
             var kb=Keyboard.current;
             if(!motor.InputEnabled || kb==null || Cursor.lockState!=CursorLockMode.Locked)return;
-            if(kb.hKey.wasPressedThisFrame)Use(ItemCategory.Medical);
-            if(kb.rKey.wasPressedThisFrame)Use(ItemCategory.Food);   // R: F is the light (GDD 3.1)
+            if(GameSettings.Pressed(GameAction.Heal))Use(ItemCategory.Medical);
+            if(GameSettings.Pressed(GameAction.Eat))Use(ItemCategory.Food);   // R: F is the light (GDD 3.1)
         }
         void Use(ItemCategory category)
         {
@@ -101,7 +102,7 @@ namespace Subject22.Player
             }
             // The Tab list is replaced by the inventory wheel (UI/InventoryWheel) when the Player has one.
             if(GetComponent<Subject22.UI.InventoryWheel>())return;
-            if(Keyboard.current==null || !Keyboard.current.tabKey.isPressed)return;
+            if(Keyboard.current==null || !GameSettings.Held(GameAction.Inventory))return;
             var rect=new Rect(16,112,246,Mathf.Min(76+bag.Items.Count*23,Screen.height-120));
             GUI.Box(rect,"FIELD PACK     /     LEVEL "+Level);
             float y=rect.y+28;

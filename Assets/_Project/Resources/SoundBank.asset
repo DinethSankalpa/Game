@@ -133,9 +133,24 @@ MonoBehaviour:
   - key: World.ClockTick
     clips:
     - {fileID: 8300000, guid: 4ef62e9cb04826747a9f891c2cf74515, type: 3}
+  - key: World.Generator
+    clips:
+    - {fileID: 8300000, guid: 6166514bf1be7de4988331f3e67494e5, type: 3}
+  - key: World.Rat
+    clips:
+    - {fileID: 8300000, guid: 55149b72350d9b6439067f5b040a195f, type: 3}
   - key: World.GlassBreak
     clips:
     - {fileID: 8300000, guid: 7006f756c5143fc4fa501c9ac68353e7, type: 3}
+  - key: World.BigFire
+    clips:
+    - {fileID: 8300000, guid: c82c1fd1f41622f4b9ba68cd3122768e, type: 3}
   - key: World.FireIgnite
     clips:
     - {fileID: 8300000, guid: edb5497c8c77d9645b01ad13b5c5264b, type: 3}
+  - key: UI.Hover
+    clips:
+    - {fileID: 8300000, guid: 9aecc3cb27eea5d4faee3820b0019652, type: 3}
+  - key: UI.Click
+    clips:
+    - {fileID: 8300000, guid: 9aecc3cb27eea5d4faee3820b0019652, type: 3}

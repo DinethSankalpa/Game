@@ -450,7 +450,7 @@ namespace Subject22.Combat
         public void TakeHit(PlayerHit hit)
         {
             if (!Alive) return;
-            Damage(hit.damage, false);
+            Damage(Subject22.Settings.DevMode.OneHitKill ? Mathf.Max(hit.damage, _health) : hit.damage, false);   // one-hit kills: developer mode
             // A blade that reaches it in the air (on the way down or out of a dive) knocks it down, and so does an
             // arrow anywhere in the sky (F4): it tumbles to the ground, in reach of a blade.
             if (Alive && (hit.ranged || _state == State.Dive || _state == State.Climb || _state == State.Windup)) KnockDown();

@@ -8,7 +8,8 @@ using UnityEngine;
 namespace Subject22.World
 {
     /// <summary>
-    /// Act VII items and the lighthouse beacon (TODO P9), run by step 8 (PlayableBuilder) after the lighthouse gate.
+    /// Act VII items, run by step 8 (PlayableBuilder) after the lighthouse gate. Since 9 Dec only the port steel box is
+    /// built here (the new beacon is LighthouseBuilder's fire pit); the lens-beacon code below is kept unused for now.
     /// - The port steel box (SteelBox_Gasoline_CrowbarT2) gets a lid that pries off with the Tier 2 crowbar
     ///   (flag crowbar_tier2, granted at level 7 by Experience) and gives the Gasoline Can.
     /// - Pickup_Cardboard lies on the lighthouse gallery next to the signal point.
@@ -24,19 +25,35 @@ namespace Subject22.World
 
         public static void Build(List<string> report)
         {
+            // 9 Dec: Act VII changed to a big signal fire on the gallery (LighthouseBuilder / LighthouseEnding, step 6):
+            // no spare lens, cardboard shutter or lens beacon any more. Their pieces are cleared out; the port steel
+            // box with the gasoline can stays as loot.
             var parts = new List<string>();
             parts.Add(SteelBox() ? "steel box" : "steel box MISSING");
-            parts.Add(SpareLens() ? "spare lens" : "spare lens MISSING");
-            var point = PlayableBuilder.Find("SignalFire_GlassLens_Point");
-            if (point == null) parts.Add("signal point MISSING");
-            else
-            {
-                var d = Outward(point);
-                var drumAt = Beacon(point, d);
-                parts.Add(Cardboard(point, d, drumAt) ? "cardboard" : "cardboard MISSING");
-                parts.Add("beacon");
-            }
+            parts.Add(RemoveLensBeacon());
             report.Add("Act VII: " + string.Join(", ", parts));
+        }
+
+        /// <summary>Removes the lens version of the beacon (stand, ring, drum, fire, beam, shutter), the spare lens and the cardboard.</summary>
+        static string RemoveLensBeacon()
+        {
+            int n = 0;
+            foreach (var name in new[] { "Pickup_SpareLens", "Pickup_Cardboard", "Interact_DisassembleGlass" })
+            {
+                var go = PlayableBuilder.Find(name);
+                if (go != null) { Object.DestroyImmediate(go.gameObject); n++; }
+            }
+            var point = PlayableBuilder.Find("SignalFire_GlassLens_Point");
+            if (point != null)
+            {
+                for (int i = point.childCount - 1; i >= 0; i--)
+                    if (point.GetChild(i).name.StartsWith("Beacon_")) { Object.DestroyImmediate(point.GetChild(i).gameObject); n++; }
+                foreach (var b in point.GetComponents<MonoBehaviour>())
+                    if (b != null && b.GetType().Name == "LighthouseBeacon") { Object.DestroyImmediate(b); n++; }
+                foreach (var it in point.GetComponents<Interactable>()) Object.DestroyImmediate(it);
+                foreach (var c in point.GetComponents<Collider>()) Object.DestroyImmediate(c);
+            }
+            return n > 0 ? $"lens beacon removed ({n} pieces)" : "no lens beacon";
         }
 
         /// <summary>Out from the lighthouse tower towards the sea, flat.</summary>

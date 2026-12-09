@@ -283,6 +283,7 @@ namespace Subject22.UI
         /// </summary>
         public static void KeyCap(Vector2 centre, string key, float size, float progress = 0f, float alpha = 1f)
         {
+            if (key != null && key.Length > 2) { KeyPill(centre, key, size, progress, alpha); return; }
             var r = new Rect(centre.x - size * 0.5f, centre.y - size * 0.5f, size, size);
             Draw(r, Disc, new Color(0f, 0f, 0f, 0.45f * alpha));
             Draw(r, Ring(0.1f), new Color(Cream.r, Cream.g, Cream.b, 0.9f * alpha));
@@ -299,6 +300,39 @@ namespace Subject22.UI
                 }
             }
             var st = Style(Label, size * 0.56f / S, TextAnchor.MiddleCenter, false);
+            Text(new Rect(r.x, r.y - size * 0.02f, r.width, r.height), key, st, Cream, alpha);
+        }
+
+        /// <summary>Width of the key glyph KeyCap draws for this label at this size (wider for "SPACE", "L-SHIFT").</summary>
+        public static float KeyWidth(string key, float size)
+        {
+            if (key == null || key.Length <= 2) return size;
+            var st = Style(Label, size * 0.5f / S, TextAnchor.MiddleCenter, false);
+            return st.CalcSize(new GUIContent(key)).x + size * 0.7f;
+        }
+
+        // Long key names in a rounded box (a circle can't hold them); hold progress fills a gold line under it.
+        static void KeyPill(Vector2 centre, string key, float size, float progress, float alpha)
+        {
+            float w = KeyWidth(key, size), h = size * 0.86f;
+            var r = new Rect(centre.x - w * 0.5f, centre.y - h * 0.5f, w, h);
+            float cap = h;   // rounded ends: half discs, then the middle
+            var dark = new Color(0f, 0f, 0f, 0.45f * alpha);
+            Draw(new Rect(r.x, r.y, cap, cap), Disc, dark);
+            Draw(new Rect(r.xMax - cap, r.y, cap, cap), Disc, dark);
+            Fill(new Rect(r.x + cap * 0.5f, r.y, w - cap, h), dark);
+            var line = new Color(Cream.r, Cream.g, Cream.b, 0.9f * alpha);
+            float t = Mathf.Max(1f, size * 0.06f);
+            Fill(new Rect(r.x + cap * 0.5f, r.y, w - cap, t), line);
+            Fill(new Rect(r.x + cap * 0.5f, r.yMax - t, w - cap, t), line);
+            Draw(new Rect(r.x, r.y, cap, cap), Ring(0.1f), line);
+            Draw(new Rect(r.xMax - cap, r.y, cap, cap), Ring(0.1f), line);
+            // Hide the inner halves of the end rings so the outline reads as one rounded box.
+            Fill(new Rect(r.x + cap * 0.5f, r.y + t, w - cap, h - 2f * t), dark);
+            if (progress > 0f)
+                Fill(new Rect(r.x + cap * 0.3f, r.yMax + t * 1.5f, (w - cap * 0.6f) * Mathf.Clamp01(progress), t * 2f),
+                     new Color(Gold.r, Gold.g, Gold.b, alpha));
+            var st = Style(Label, size * 0.5f / S, TextAnchor.MiddleCenter, false);
             Text(new Rect(r.x, r.y - size * 0.02f, r.width, r.height), key, st, Cream, alpha);
         }
 

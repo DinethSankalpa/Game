@@ -143,7 +143,7 @@ namespace Subject22.Items
             var kb = Keyboard.current;
             if (kb == null) return;
             if (Time.frameCount == _openedFrame) return;   // the E that opened it mustn't close it
-            if (kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { Close(); return; }
+            if (kb.escapeKey.wasPressedThisFrame || Subject22.Settings.GameSettings.Pressed(Subject22.Settings.GameAction.Interact)) { Close(); return; }
             if (recipes.Count == 0) return;
             if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) _selected = (_selected + recipes.Count - 1) % recipes.Count;
             if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) _selected = (_selected + 1) % recipes.Count;
