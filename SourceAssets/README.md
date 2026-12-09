@@ -26,3 +26,9 @@ sound bank (`AudioBuilder`, step 6) maps them to keys such as `World.BigFire`. S
 | Helicopter | `Assets/Environment/Props/Helicopter` | the rescue helicopter (PZL W-3 Sokol) at the end |
 
 Download links and licences still have to be added (TODO T4).
+
+## Voice
+
+`Voice/`: the hero's voice lines from ElevenLabs (voice "Jacob L. - Action Hero & Adventure"), named by recording time
+and speed (`HERO_<hh_mm_ss>_sp<speed>.mp3`). They were recorded roughly in the order of `Docs/VOICE_LINES.md`, but they
+aren't matched to line IDs yet (TODO C6, C7).
