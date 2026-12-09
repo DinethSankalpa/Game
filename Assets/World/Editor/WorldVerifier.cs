@@ -957,6 +957,9 @@ namespace Subject22.World
             r.Check(solid == 0, $"island 3: {solid} collider(s) on it; it must stay out of reach (run step 3)");
             r.Warn(root.transform.Find("Island03_Lighthouse") != null, "island 3: no lighthouse model (LightHouse_A missing? run step 0), a grey cylinder stands in");
             r.Warn(root.transform.Find("Island03_CloudBand") != null, "island 3: no cloud band under it (run step 3)");
+            var t3 = root.transform.Find("Terrain_Island03")?.GetComponent<Terrain>();
+            r.Check(t3 != null, "island 3: no grass terrain on top (run step 3)");
+            if (t3 != null) r.Warn(t3.terrainData.treeInstances.Length > 100, $"island 3: only {t3.terrainData.treeInstances.Length} trees (island 1's trees missing?)");
 
             // From the gallery's binoculars spot: in sight, inside the camera's draw distance and not lost in the fog.
             var scope = GameObject.Find("Point_Binoculars");

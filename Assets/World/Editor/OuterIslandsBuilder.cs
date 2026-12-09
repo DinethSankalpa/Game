@@ -16,6 +16,7 @@ namespace Subject22.World
     {
         private const string TerrainFolder = "Assets/World/Terrain";
         private const string Island2DataPath = TerrainFolder + "/TerrainData_Island02.asset";
+        private const string Island3DataPath = TerrainFolder + "/TerrainData_Island03.asset";
         private const int Island2Res = 257;
         private const float Island2MaxHeight = 80f;
 
@@ -401,6 +402,49 @@ namespace Subject22.World
         // Island 3 - visual only
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// While an object of this name is under Hand_Placed, island 3 holds the team's hand edits and step 3 leaves it
+        /// alone. The Subject 22 > Island 3 menus add and remove it.
+        /// </summary>
+        public const string Island3LockName = "Island3_HandEdited";
+        public static bool Island3Locked => HandPlaced.Has(Island3LockName);
+
+        [MenuItem("Subject 22/Island 3/Lock (Keep Hand Edits)", false, 220)]
+        static void LockIsland3Menu()
+        {
+            SetIsland3Lock(true);
+            Debug.Log("[World] Island 3 locked: step 3 now leaves it alone. Save the scene (Ctrl+S).");
+        }
+
+        [MenuItem("Subject 22/Island 3/Lock (Keep Hand Edits)", true)]
+        static bool LockIsland3Valid() => !Island3Locked;
+
+        [MenuItem("Subject 22/Island 3/Rebuild (Replaces Hand Edits)", false, 221)]
+        static void RebuildIsland3Menu()
+        {
+            if (Island3Locked && !EditorUtility.DisplayDialog("Subject 22", "Replace island 3's hand edits with a fresh build?", "Replace", "Cancel")) return;
+            SetIsland3Lock(false);
+            var root = GameObject.Find("World_Root/ISLAND_03_DISTANT")?.transform;
+            if (root == null) { Debug.LogWarning("[World] No World_Root/ISLAND_03_DISTANT"); return; }
+            for (int i = root.childCount - 1; i >= 0; i--) Object.DestroyImmediate(root.GetChild(i).gameObject);
+            BuildIsland3(root);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        }
+
+        public static void SetIsland3Lock(bool on)
+        {
+            var root = HandPlaced.Root(on);
+            var existing = root != null ? root.Find(Island3LockName) : null;
+            if (on && existing == null)
+            {
+                var go = new GameObject(Island3LockName);
+                Undo.RegisterCreatedObjectUndo(go, "Lock island 3");
+                go.transform.SetParent(root, false);
+            }
+            else if (!on && existing != null) Undo.DestroyObjectImmediate(existing.gameObject);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+        }
+
         public static void BuildIsland3(Transform island3Root)
         {
             island3Root.position = Vector3.zero;
@@ -416,7 +460,7 @@ namespace Subject22.World
 
             var mesh = Island01Builder.BuildRockChunk("Island03_LowPoly", edge, top, new Vector2(-10f, 6f), 160f, 71f, ring: 40, bands: 6);
             // Cap the top with a fan so the chunk is solid from above.
-            mesh = AddTopCap(mesh, 40, new Vector3(c.x, c.y + 8f, c.z));
+            mesh = AddTopCap(mesh, 40, new Vector3(c.x, c.y - 4f, c.z));   // under the terrain top
             SaveMesh(mesh, TerrainFolder + "/Island03_LowPoly.asset");
 
             var go = new GameObject("LowPoly_Island03_Mesh");
@@ -428,15 +472,49 @@ namespace Subject22.World
             mr.receiveShadows = false;
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
-            // A temporary collider on the island so the buildings can be set on its top; removed at the end
-            // (island 3 is scenery only: nothing there may be walked on or reached).
-            var placeCol = go.AddComponent<MeshCollider>();
-            placeCol.sharedMesh = mesh;
-            Physics.SyncTransforms();
-            float GroundY(float x, float z)
+            // A grassy terrain top like islands 1 and 2 (same layers and material), cut to the rock's outline.
+            bool Inside(float x, float z, float margin)
             {
-                return placeCol.Raycast(new Ray(new Vector3(x, c.y + 400f, z), Vector3.down), out var hit, 800f) ? hit.point.y : c.y + 8f;
+                float ang = Mathf.Atan2(z - c.z, x - c.x);
+                if (ang < 0f) ang += Mathf.PI * 2f;
+                return Vector2.Distance(new Vector2(x, z), new Vector2(c.x, c.z)) < Vector2.Distance(edge(ang), new Vector2(c.x, c.z)) - margin;
             }
+            const float tSize = 360f, tBase = -20f, tHeight = 60f;
+            const int tRes = 257;
+            if (AssetDatabase.LoadAssetAtPath<TerrainData>(Island3DataPath) != null) AssetDatabase.DeleteAsset(Island3DataPath);
+            var td = new TerrainData { name = "TerrainData_Island03" };
+            td.heightmapResolution = tRes;
+            td.size = new Vector3(tSize, tHeight, tSize);
+            AssetDatabase.CreateAsset(td, Island3DataPath);
+            float tx0 = c.x - tSize * 0.5f, tz0 = c.z - tSize * 0.5f, ty0 = c.y + tBase;
+            float tCell = tSize / (tRes - 1);
+            var th = new float[tRes, tRes];
+            for (int z = 0; z < tRes; z++)
+                for (int x = 0; x < tRes; x++)
+                    th[z, x] = Mathf.Clamp01((top(tx0 + x * tCell, tz0 + z * tCell) - ty0) / tHeight);
+            td.SetHeights(0, 0, th);
+            int thr = td.holesResolution;
+            var tholes = new bool[thr, thr];
+            for (int z = 0; z < thr; z++)
+                for (int x = 0; x < thr; x++)
+                    tholes[z, x] = Inside(tx0 + (x + 0.5f) * tSize / thr, tz0 + (z + 0.5f) * tSize / thr, 0f);
+            td.SetHoles(0, 0, tholes);
+            td.terrainLayers = Island01Builder.LoadTerrainLayers();
+            var tgo = Terrain.CreateTerrainGameObject(td);
+            tgo.name = "Terrain_Island03";
+            tgo.transform.SetParent(island3Root, false);
+            tgo.transform.position = new Vector3(tx0, ty0, tz0);
+            var terrain = tgo.GetComponent<Terrain>();
+            Object.DestroyImmediate(tgo.GetComponent<TerrainCollider>());   // out of reach: nothing to stand on
+            var islandMat = AssetDatabase.LoadAssetAtPath<Material>(WorldAssets.MaterialFolder + "/M_Terrain_Island01.mat");
+            if (islandMat != null) terrain.materialTemplate = islandMat;
+            terrain.drawInstanced = true;
+            terrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            terrain.treeDistance = 2500f;          // seen from ~800 m
+            terrain.treeBillboardDistance = 250f;
+            terrain.basemapDistance = 1500f;
+            terrain.heightmapPixelError = 8f;
+            float GroundY(float x, float z) => terrain.SampleHeight(new Vector3(x, 0f, z)) + ty0;
 
             var ruinMat = WorldAssets.Get("M_ConcreteDark", new Color(0.3f, 0.3f, 0.32f));
             var lh = WorldLayout.Island3Lighthouse;
@@ -510,6 +588,76 @@ namespace Subject22.World
                 lampAt = lh + Vector3.up * 2f;
             }
 
+            // Ground: grass with mud patches, rock on the steep bits, dirt round the buildings and the lighthouse.
+            taken.Add(new Bounds(new Vector3(lh.x, c.y, lh.z), new Vector3(22f, 400f, 22f)));
+            foreach (Transform t in ruins.transform)
+            {
+                var tb = PrefabDressing.Bounds(t.gameObject);
+                taken.Add(new Bounds(new Vector3(tb.center.x, c.y, tb.center.z), new Vector3(tb.size.x + 2f, 400f, tb.size.z + 2f)));
+            }
+            int ares = 256;
+            td.alphamapResolution = ares;
+            var amap = new float[ares, ares, td.terrainLayers.Length];
+            float astep = tSize / ares;
+            for (int z = 0; z < ares; z++)
+                for (int x = 0; x < ares; x++)
+                {
+                    float wx = tx0 + (x + 0.5f) * astep, wz = tz0 + (z + 0.5f) * astep;
+                    float slope = td.GetSteepness((x + 0.5f) / ares, (z + 0.5f) / ares);
+                    float rock = WorldLayout.Smooth(24f, 38f, slope);
+                    var pt = new Vector3(wx, c.y, wz);
+                    float dirt = 0f;
+                    foreach (var b in taken) if (b.Contains(pt)) { dirt = 0.85f; break; }
+                    dirt *= 1f - rock;
+                    float grass = Mathf.Clamp01(1f - rock - dirt);
+                    float mud = grass * 0.4f * Island01Builder.Fbm(wx * 0.05f, wz * 0.05f, 2);
+                    grass -= mud;
+                    amap[z, x, 0] = grass;
+                    amap[z, x, 1] = mud;
+                    amap[z, x, 2] = rock;
+                    if (amap.GetLength(2) > 5) amap[z, x, 5] = dirt; else amap[z, x, 1] += dirt;
+                }
+            td.SetAlphamaps(0, 0, amap);
+
+            // Trees: island 1's trees (not its fences), in groves round the town and thinning into it.
+            var t1 = GameObject.Find("Terrain_Island01")?.GetComponent<Terrain>();
+            int trees = 0;
+            if (t1 != null && t1.terrainData.treeInstances.Length > 0)
+            {
+                var src = t1.terrainData;
+                td.treePrototypes = src.treePrototypes;
+                td.RefreshPrototypes();
+                var templates = new System.Collections.Generic.List<TreeInstance>();
+                foreach (var ti in src.treeInstances)
+                {
+                    var pr = src.treePrototypes[ti.prototypeIndex].prefab;
+                    if (pr != null && !pr.name.ToLowerInvariant().Contains("fence")) templates.Add(ti);
+                }
+                var inst = new System.Collections.Generic.List<TreeInstance>();
+                for (int i = 0; i < 6000 && trees < 700 && templates.Count > 0; i++)
+                {
+                    float x = tx0 + R() * tSize, z = tz0 + R() * tSize;
+                    if (!Inside(x, z, 5f)) continue;
+                    float grove = Mathf.PerlinNoise(x * 0.03f + 7.1f, z * 0.03f + 3.9f);
+                    float fromTown = Vector2.Distance(new Vector2(x, z), new Vector2(c.x, c.z));
+                    if (R() > Mathf.InverseLerp(0.3f, 0.7f, grove) * Mathf.InverseLerp(40f, 110f, fromTown) + 0.05f) continue;
+                    float u = (x - tx0) / tSize, v = (z - tz0) / tSize;
+                    if (td.GetSteepness(u, v) > 32f) continue;
+                    var at = new Vector3(x, c.y, z);
+                    bool hit = false;
+                    foreach (var b in taken) if (b.Contains(at)) { hit = true; break; }
+                    if (hit) continue;
+                    var tree = templates[(int)(R() * templates.Count) % templates.Count];
+                    tree.position = new Vector3(u, td.GetInterpolatedHeight(u, v) / tHeight, v);
+                    tree.rotation = R() * Mathf.PI * 2f;
+                    inst.Add(tree);
+                    trees++;
+                }
+                td.SetTreeInstances(inst.ToArray(), true);
+            }
+            EditorUtility.SetDirty(td);
+            Debug.Log($"[World] Island 3: {placed} buildings, {trees} trees");
+
             // A band of cloud under the island, like the haze the other islands float in.
             var clouds = CreatureLook.NewSystem(island3Root, "Island03_CloudBand", Vector3.zero);
             clouds.transform.position = new Vector3(c.x, c.y - 45f, c.z);
@@ -532,7 +680,6 @@ namespace Subject22.World
             clouds.gameObject.AddComponent<NightDimmer>();
 
             // Scenery only: no shadows, no colliders anywhere on the island.
-            Object.DestroyImmediate(placeCol);
             foreach (var col in island3Root.GetComponentsInChildren<Collider>(true)) col.enabled = false;
             foreach (var rend in island3Root.GetComponentsInChildren<Renderer>(true))
             {
