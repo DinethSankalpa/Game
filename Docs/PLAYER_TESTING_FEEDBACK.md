@@ -97,7 +97,7 @@ Cave issues:
 
 - [x] The sleeping bag floats in the air. _(Fixed in `fix/story-loot-hold-check`: laid on the ground, not on the grey-box bedroll over the slope.)_
 - [ ] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it.
-- [ ] Remove the stone between the sleeping bag and the campfire.
+- [x] Remove the stone between the sleeping bag and the campfire. _(Fixed in `fix/story-loot-hold-check`: the cave-exit boulders keep 3 m clear of the camp.)_
 - [ ] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts.
 - [x] The dead bear sometimes falls through the terrain after dying. _(Fixed in `fix/playtest-glitches`, B50.)_
 - [ ] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite.

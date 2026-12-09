@@ -677,6 +677,16 @@ namespace Subject22.World
             r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
                     "a light brighter than 1000 (a downloaded model brought its own sun)");
 
+            // Nothing between the cave-exit camp's campfire and its bedroll (play-test session 1: a boulder sat there).
+            var exitMouth = GameObject.Find("CaveMouth_Exit/Mouth_Boulders");
+            if (exitMouth != null)
+                foreach (Transform bo in exitMouth.transform)
+                {
+                    var bp = new Vector2(bo.position.x, bo.position.z);
+                    r.Check(Vector2.Distance(bp, CaveBuilder.CampClear) >= CaveBuilder.CampClearRadius,
+                            $"{bo.name} lies in the cave-exit camp between the campfire and the bedroll (run step 2)");
+                }
+
             // The cave-exit camp's sleeping bag lies on the ground, not on the bedroll it replaced (play-test session 1).
             var campBag = GameObject.Find("Campsite2_RockShelter/SleepingBag");
             r.Check(campBag != null, "the cave-exit camp has no sleeping bag (run step 6)");
