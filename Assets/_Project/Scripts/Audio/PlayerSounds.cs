@@ -12,7 +12,14 @@ namespace Subject22.Audio
     [RequireComponent(typeof(AudioSource))]
     public sealed class PlayerSounds : MonoBehaviour
     {
-        AudioSource _src, _creak;
+        AudioSource _src, _creak, _splash;
+        float _splashStop = -1f, _nextSplash;
+
+        /// <summary>
+        /// Only the first splash of the clip, faded out (the recording is ~6 s of several splashes one after another:
+        /// play-test, "splash sounds at the campsite"), and at most one every few seconds while bobbing at a shore.
+        /// </summary>
+        const float SplashLength = 1.3f, SplashGap = 4f;
         CharacterController _cc;
         float _walked, _creakStop, _creakLen, _creakVol;
         PlayerTraversal _trav;
@@ -36,13 +43,26 @@ namespace Subject22.Audio
             _creak.playOnAwake = false;
             _creak.spatialBlend = 0f;
             _creak.loop = false;
+            var sg = new GameObject("Sfx_Splash");
+            sg.transform.SetParent(transform, false);
+            _splash = sg.AddComponent<AudioSource>();
+            Subject22.Settings.SoundMixer.Scripted(_splash);
+            _splash.playOnAwake = false;
+            _splash.spatialBlend = 0f;
+            _splash.loop = false;
         }
 
         void Update()
         {
             bool swimming = _trav != null && _trav.Current == PlayerTraversal.State.Swimming;
-            if (swimming && !_wasSwimming) Play("Player.Splash", 0.8f);
+            if (swimming && !_wasSwimming) Splash();
             _wasSwimming = swimming;
+            if (_splashStop > 0f)
+            {
+                float left = _splashStop - Time.time;
+                _splash.volume = 0.8f * Mathf.Clamp01(left / 0.4f) * Subject22.Settings.GameSettings.Effects;
+                if (left <= 0f) { _splash.Stop(); _splashStop = -1f; }
+            }
 
             // Heavy breathing whenever stamina is low (below a quarter), not only when it runs out.
             bool low = _stamina != null && (_stamina.IsExhausted || _stamina.Normalized < 0.25f);
@@ -104,6 +124,19 @@ namespace Subject22.Audio
                 if (t.name.StartsWith("Model_Pref_BrickHouse") || t.name.StartsWith("Model_Pref_Cabin")) return true;
             }
             return false;
+        }
+
+        void Splash()
+        {
+            if (Time.time < _nextSplash) return;
+            var clip = SoundBank.Pick("Player.Splash");
+            if (clip == null) return;
+            _nextSplash = Time.time + SplashGap;
+            _splash.clip = clip;
+            _splash.time = 0f;
+            _splash.volume = 0.8f * Subject22.Settings.GameSettings.Effects;
+            _splash.Play();
+            _splashStop = Time.time + Mathf.Min(SplashLength, clip.length);
         }
 
         void Play(string key, float volume)

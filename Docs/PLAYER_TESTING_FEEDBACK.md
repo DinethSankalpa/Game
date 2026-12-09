@@ -72,8 +72,8 @@ Other notes on the opening:
 
 ### Audio
 
-- [ ] The ambient sound stops completely when the player enters a house. Keep playing it faintly.
-- [ ] Water-splash sounds play at the cave-exit campsite. Maybe the water is placed wrong, or the splash clip has several delayed splashes in it.
+- [x] The ambient sound stops completely when the player enters a house. Keep playing it faintly. _(Fixed in `fix/story-loot-hold-check`: quieter and muffled under a roof; silent only underground.)_
+- [x] Water-splash sounds play at the cave-exit campsite. Maybe the water is placed wrong, or the splash clip has several delayed splashes in it. _(Fixed in `fix/story-loot-hold-check`: no lake sounds within earshot of the camp; the swim splash plays only its first splash, at most every 4 s.)_
 
 ### Act II: the cave
 
@@ -91,7 +91,7 @@ Cave issues:
 - [x] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it. _(Fixed in `fix/story-loot-hold-check`: the prompt says to light the torch (F) then hold E; the wall stays solid with the act gates off; flames burn across it.)_
 - [x] No "press Z to crawl" message just before the narrow path. _(Fixed in `fix/story-loot-hold-check`: a hint at each end of the gap.)_
 - [x] The player can **crouch** through the small gap; only crawling should work there. _(Fixed in `fix/story-loot-hold-check`: an invisible ceiling 0.8 m over the gap floor.)_
-- [ ] The water layer in the cave is far above the ground, above the player, instead of at the floor.
+- [x] The water layer in the cave is far above the ground, above the player, instead of at the floor. _(Fixed in `fix/story-loot-hold-check`: the Act V flood is lowered under the dry floors and its surface follows the shortcut tunnel.)_
 
 ### Cave-exit campsite and the lake
 

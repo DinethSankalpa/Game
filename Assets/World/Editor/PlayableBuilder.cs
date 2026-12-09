@@ -1275,14 +1275,83 @@ namespace Subject22.World
             var flood = bodies != null ? bodies.Find("FloodWater_Cave_ActV") : null;
             if (flood == null) { report.Add("cave flood: FloodWater_Cave_ActV missing (run step 1)"); return; }
             flood.gameObject.SetActive(false);
+            // The surface follows the shortcut tunnel, only where its floor is under the water (play-test: a flat box
+            // hung over dry floor, above the player's head). The swim area is the same cells.
+            flood.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            flood.localScale = Vector3.one;
+            flood.GetComponent<MeshFilter>().sharedMesh = FloodSurface();
+            foreach (var c in flood.GetComponents<Collider>()) Object.DestroyImmediate(c);
+            var line = Find("Marker_FloodLine_ActV");
+            if (line != null) line.position = new Vector3(line.position.x, WorldLayout.CaveFloodY, line.position.z);
             var w = GetOrAdd<WaterVolume>(flood.gameObject);
             w.surfaceY = WorldLayout.CaveFloodY;
-            w.footprintFromMesh = false;   // the ellipse inside the box: the shortcut's dip, not chamber A or B
+            w.footprintFromMesh = true;
+            w.cellSize = FloodCell;
             w.underground = true;
             EditorUtility.SetDirty(w);
             var go = new GameObject(CaveFloodName);
             go.AddComponent<CaveFlood>().Configure(flood.gameObject, 5);
             report.Add($"cave flood at y {WorldLayout.CaveFloodY} (on in Act V)");
+        }
+
+        public const float FloodCell = 1f;
+        public const string FloodMeshName = "FloodWater_Cave_Shortcut";
+
+        /// <summary>
+        /// The flood's water surface: 1 m cells along the shortcut tunnel (a little past its walls, hidden in the rock)
+        /// wherever the tunnel floor is under the flood line. Both faces, so it shows from under the water too.
+        /// </summary>
+        static Mesh FloodSurface()
+        {
+            const string path = "Assets/World/Prefabs/Generated/" + FloodMeshName + ".asset";
+            WorldAssets.EnsureFolder("Assets/World/Prefabs/Generated");
+            var s = WorldLayout.CaveShortcut;
+            float y = WorldLayout.CaveFloodY;
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            foreach (var n in s) { x0 = Mathf.Min(x0, n.p.x - n.rx); x1 = Mathf.Max(x1, n.p.x + n.rx); z0 = Mathf.Min(z0, n.p.z - n.rx); z1 = Mathf.Max(z1, n.p.z + n.rx); }
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var up = new List<int>();
+            var down = new List<int>();
+            for (float x = Mathf.Floor(x0); x < x1; x += FloodCell)
+                for (float z = Mathf.Floor(z0); z < z1; z += FloodCell)
+                {
+                    var c = new Vector2(x + FloodCell * 0.5f, z + FloodCell * 0.5f);
+                    float best = float.MaxValue, floor = 0f, rx = 0f;
+                    for (int i = 0; i + 1 < s.Length; i++)
+                    {
+                        var a = new Vector2(s[i].p.x, s[i].p.z);
+                        var b = new Vector2(s[i + 1].p.x, s[i + 1].p.z);
+                        float t = Mathf.Clamp01(Vector2.Dot(c - a, b - a) / Mathf.Max(0.001f, (b - a).sqrMagnitude));
+                        float d = Vector2.Distance(c, Vector2.Lerp(a, b, t));
+                        if (d < best) { best = d; floor = Mathf.Lerp(s[i].p.y, s[i + 1].p.y, t); rx = Mathf.Lerp(s[i].rx, s[i + 1].rx, t); }
+                    }
+                    if (best > rx + 0.6f || floor > y - 0.15f) continue;
+                    int k = v.Count;
+                    v.Add(new Vector3(x, y, z)); v.Add(new Vector3(x + FloodCell, y, z));
+                    v.Add(new Vector3(x, y, z + FloodCell)); v.Add(new Vector3(x + FloodCell, y, z + FloodCell));
+                    foreach (var p in v.GetRange(k, 4)) uv.Add(new Vector2(p.x / 8f, p.z / 8f));
+                    up.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
+                    down.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 });
+                }
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool isNew = mesh == null;
+            if (isNew) mesh = new Mesh { name = FloodMeshName };
+            mesh.Clear();
+            // The underside gets its own copies of the corners, so its normals face down and don't cancel the top's.
+            int top = v.Count;
+            v.AddRange(v.GetRange(0, top));
+            uv.AddRange(uv.GetRange(0, top));
+            for (int i = 0; i < down.Count; i++) down[i] += top;
+            mesh.indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            up.AddRange(down);
+            mesh.SetTriangles(up, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            if (isNew) AssetDatabase.CreateAsset(mesh, path); else EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         // ------------------------------------------------------------------ boat (TODO P3)

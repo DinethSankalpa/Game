@@ -702,6 +702,15 @@ namespace Subject22.World
             r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
                     "a light brighter than 1000 (a downloaded model brought its own sun)");
 
+            // No lake lapping within earshot of the cave-exit camp (play-test: it read as splashes there).
+            foreach (var a in Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+                if (a.name == "Amb_LakeShore")
+                {
+                    var c = WorldLayout.RockShelter;
+                    r.Check(new Vector2(a.transform.position.x - c.x, a.transform.position.z - c.z).magnitude >= AudioBuilder.ShoreQuietRadius,
+                            $"a lake-shore sound at {a.transform.position} can be heard at the cave-exit camp (run step 6)");
+                }
+
             // The cave-exit camp's fire shows its logs (play-test: the sleeping-bag step had hidden them).
             var fireModel = GameObject.Find("Campsite2_RockShelter/Campfire_Model");
             r.Check(fireModel != null && fireModel.GetComponentsInChildren<Renderer>().Any(x => x.enabled && !x.name.StartsWith("fire")),
@@ -915,6 +924,14 @@ namespace Subject22.World
                         else under = 0f;
                     }
                 r.Check(deepest < WorldLayout.CaveFloodY - 1.5f, "the flood doesn't make the shortcut dip a swim");
+                // Play-test: the water hung over dry floor above the player. It must stay under the floors it doesn't fill,
+                // and its surface must be the tunnel-shaped one (the swim area is the same cells).
+                r.Check(s[0].p.y > WorldLayout.CaveFloodY + 0.2f && s[s.Length - 1].p.y > WorldLayout.CaveFloodY + 0.2f && s[s.Length - 2].p.y > WorldLayout.CaveFloodY + 0.2f,
+                        "the Act V flood line is over chamber A's, chamber B's or the B tunnel's floor (it would hang over dry ground)");
+                var fmf = flood.GetComponent<MeshFilter>();
+                r.Check(fw != null && fw.footprintFromMesh && fmf != null && fmf.sharedMesh != null && fmf.sharedMesh.name == PlayableBuilder.FloodMeshName
+                        && fmf.sharedMesh.vertexCount > 0 && Mathf.Abs(flood.position.y) < 0.01f,
+                        "the Act V flood isn't the tunnel-shaped surface (run step 8)");
                 // Diving at 2.4 m/s with 25 s of breath; leave half of it spare.
                 r.Check(longest / 2.4f < 12.5f, $"the flooded shortcut has {longest:0} m under the ceiling: too long for one breath");            }
             var stones = GameObject.Find("RadPond_SteppingStones");
