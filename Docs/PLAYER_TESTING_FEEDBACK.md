@@ -42,7 +42,7 @@ Other notes on the opening:
 - [ ] **Show new objectives after the voice line or cutscene, not before. Don't rush.**
 - [ ] Animate each new objective (a pop or blink at the top of the screen) so players notice it.
 - [ ] Close the hatch automatically when going out, so the player has to open it to get back in.
-- [ ] Climbing down the ladder with S sometimes doesn't work.
+- [x] Climbing down the ladder with S sometimes doesn't work. _(Fixed in `fix/story-loot-hold-check`: S at the top grabs the ladder, and the body gets over the shaft before going down.)_
 - [x] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work. _(Fixed in `fix/story-loot-hold-check`: the whole bed is the sleep spot; the objective marker stands beside it.)_
 
 ### The clock and the batteries
@@ -88,9 +88,9 @@ Cave issues:
 - [x] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor. _(Fixed in `fix/story-loot-hold-check`: placing skips the terrain hole over the cave mouth and dead bodies; the torch lies beside the body.)_
 - [ ] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see?
 - [ ] The fire torch's light is too weak to see with.
-- [ ] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it.
-- [ ] No "press Z to crawl" message just before the narrow path.
-- [ ] The player can **crouch** through the small gap; only crawling should work there.
+- [x] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it. _(Fixed in `fix/story-loot-hold-check`: the prompt says to light the torch (F) then hold E; the wall stays solid with the act gates off; flames burn across it.)_
+- [x] No "press Z to crawl" message just before the narrow path. _(Fixed in `fix/story-loot-hold-check`: a hint at each end of the gap.)_
+- [x] The player can **crouch** through the small gap; only crawling should work there. _(Fixed in `fix/story-loot-hold-check`: an invisible ceiling 0.8 m over the gap floor.)_
 - [ ] The water layer in the cave is far above the ground, above the player, instead of at the floor.
 
 ### Cave-exit campsite and the lake

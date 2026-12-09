@@ -220,6 +220,17 @@ namespace Subject22.World
             bool squeeze = false;
             foreach (var c in Subject22.UI.TutorialCards.Cards) if (c.id == "squeeze") squeeze = true;
             r.Check(squeeze, "no tutorial card for going prone through the cave's tight gap");
+            // The tight gap is crawl-only: a crouching body (1.0 m) hits its ceiling, a crawling one (0.6 m) passes (play-test).
+            {
+                var M = WorldLayout.CaveMainPath;
+                var mid = Vector3.Lerp(M[4].p, M[5].p, 0.5f);
+                const float rad = 0.3f;
+                bool crouchBlocked = Physics.CheckCapsule(mid + Vector3.up * (rad + 0.05f), mid + Vector3.up * (1.0f - rad), rad, ~0, QueryTriggerInteraction.Ignore);
+                bool crawlFree = !Physics.CheckCapsule(mid + Vector3.up * (rad + 0.05f), mid + Vector3.up * (0.6f - rad), rad * 0.95f, ~0, QueryTriggerInteraction.Ignore);
+                r.Check(crouchBlocked, "the cave's tight gap lets a crouching player through (run step 8)");
+                r.Check(crawlFree, "the cave's tight gap blocks a crawling player");
+                r.Check(GameObject.Find("CrawlGap_Hint_In") != null, "no 'press Z to crawl' hint before the cave's tight gap (run step 8)");
+            }
         }
 
         private static void CheckCrafting(Report r)
@@ -690,6 +701,11 @@ namespace Subject22.World
             }
             r.Check(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(l => l.intensity < 1000f),
                     "a light brighter than 1000 (a downloaded model brought its own sun)");
+
+            // The cave-exit camp's fire shows its logs (play-test: the sleeping-bag step had hidden them).
+            var fireModel = GameObject.Find("Campsite2_RockShelter/Campfire_Model");
+            r.Check(fireModel != null && fireModel.GetComponentsInChildren<Renderer>().Any(x => x.enabled && !x.name.StartsWith("fire")),
+                    "the cave-exit camp's campfire has no visible logs (run step 6)");
 
             // Nothing between the cave-exit camp's campfire and its bedroll (play-test session 1: a boulder sat there).
             var exitMouth = GameObject.Find("CaveMouth_Exit/Mouth_Boulders");
@@ -1467,6 +1483,11 @@ namespace Subject22.World
             // The torch puzzle: the brambles really close the main route (at crawl, crouch and head height) until burned.
             var bb = Object.FindAnyObjectByType<BrambleBarrier>(FindObjectsInactive.Include);
             r.Check(bb != null && bb.Block != null && bb.Block.enabled && !bb.Block.isTrigger, "the cave's bramble barrier isn't a solid wall (run step 8)");
+            if (bb != null)
+            {
+                var fl = bb.transform.Find("Bramble_Flames");
+                r.Check(fl != null && !fl.gameObject.activeSelf && fl.GetComponentInChildren<ParticleSystem>(true) != null, "the cave's brambles have no hidden flames to play while they burn (run step 8)");
+            }
             if (bb != null && bb.Block != null)
             {
                 var M = WorldLayout.CaveMainPath;

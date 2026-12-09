@@ -50,6 +50,7 @@ namespace Subject22.World
             AddLightPickups(report);
             AddLakeTrinkets(report);
             AddBrambleBarrier(report);
+            AddCrawlGap(report);
             AddLootCrates(report);
             AddFoodCans(report);
             AddStoryInteractions(report);
@@ -650,6 +651,49 @@ namespace Subject22.World
         /// the lit firetorch (BrambleBarrier). The wall fills the tunnel from below the floor to above the ceiling and
         /// runs into the rock either side, so it can't be crawled under or squeezed past.
         /// </summary>
+        /// <summary>Height of the crawl gap's invisible ceiling over its floor: under a crouch (1.0 m), over a crawl (0.6 m).</summary>
+        public const float CrawlCeiling = 0.8f;
+
+        /// <summary>
+        /// The cave's tight gap (main route nodes 4-5) is crawl-only (play-test: crouching got through its 1.07 m).
+        /// An invisible ceiling 0.8 m over the floor runs the length of it, and a CrawlHint trigger before each end
+        /// says "Press Z to crawl".
+        /// </summary>
+        static void AddCrawlGap(List<string> report)
+        {
+            var marker = Find("Marker_CrouchGap_MainRoute");
+            if (marker == null) { report.Add("crawl gap: Marker_CrouchGap_MainRoute missing (run step 2)"); return; }
+            foreach (var n in new[] { "CrawlGap_Ceiling", "CrawlGap_Hint_In", "CrawlGap_Hint_Out" })
+            {
+                var old = marker.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            var M = WorldLayout.CaveMainPath;
+            Vector3 a = M[4].p, b = M[5].p;
+            var along = b - a; along.y = 0f;
+            float len = along.magnitude;
+            var rot = Quaternion.LookRotation(along.normalized, Vector3.up);
+            float width = Mathf.Max(M[4].rx, M[5].rx) * 2f + 1.5f;   // into the rock either side
+            float floor = Mathf.Max(a.y, b.y);
+
+            var ceiling = new GameObject("CrawlGap_Ceiling");
+            ceiling.transform.SetParent(marker, false);
+            ceiling.transform.SetPositionAndRotation(new Vector3((a.x + b.x) * 0.5f, floor + CrawlCeiling + 1f, (a.z + b.z) * 0.5f), rot);
+            ceiling.AddComponent<BoxCollider>().size = new Vector3(width, 2f, len + 0.6f);
+
+            foreach (var (name, at, dir) in new[] { ("CrawlGap_Hint_In", a, -along.normalized), ("CrawlGap_Hint_Out", b, along.normalized) })
+            {
+                var hint = new GameObject(name);
+                hint.transform.SetParent(marker, false);
+                hint.transform.SetPositionAndRotation(new Vector3(at.x, floor + 1f, at.z) + dir * 1.8f, rot);
+                var box = hint.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = new Vector3(width, 2f, 2.4f);
+                hint.AddComponent<CrawlHint>();
+            }
+            report.Add($"crawl gap: ceiling {CrawlCeiling} m over {len:0.0} m, hints at both ends");
+        }
+
         static void AddBrambleBarrier(List<string> report)
         {
             var brambles = Find("Prop_BrambleBarrier");
@@ -663,8 +707,17 @@ namespace Subject22.World
             block.transform.localPosition = new Vector3(0f, h * 0.5f - 0.5f, 0f);
             var box = block.AddComponent<BoxCollider>();
             box.size = new Vector3(node.rx * 2f + 1.5f, h, 1.2f);
+            // Flames across the brambles, hidden until they're set alight (play-test: no fire when it burned).
+            var oldFlames = brambles.Find("Bramble_Flames");
+            if (oldFlames != null) Object.DestroyImmediate(oldFlames.gameObject);
+            var flames = new GameObject("Bramble_Flames").transform;
+            flames.SetParent(brambles, false);
+            float across = node.rx * 0.8f;
+            for (int i = -1; i <= 1; i++)
+                CampfireBuilder.AddFlames(flames, brambles.TransformPoint(new Vector3(i * across, 0.3f, 0f)), 1.6f);
+            flames.gameObject.SetActive(false);
             var b = GetOrAdd<BrambleBarrier>(brambles.gameObject);
-            b.Configure(box);
+            b.Configure(box, flames.gameObject);
             EditorUtility.SetDirty(b);
             report.Add("bramble barrier blocks the cave's main route (burn it with the firetorch)");
         }

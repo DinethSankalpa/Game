@@ -52,6 +52,15 @@ namespace Subject22.World
             if (oldBeacon != null) Object.DestroyImmediate(oldBeacon.gameObject);
             var bedOld = z.Find("Campsite4_Bedroll")?.Find("SleepingBag");
             if (bedOld != null) Object.DestroyImmediate(bedOld.gameObject);
+            // The markers' own colliders (the crate's, from the last run) would catch the floor rays too: each rebuild set
+            // the crate on top of itself, a little higher every time (Verify: "not on the gallery deck"). Off while placing.
+            var markers = new[] { "Pickup_Binoculars", "Campsite4_Bedroll", "Crate_10_Batteries", "SignalFire_GlassLens_Point", "Grapple_Anchor_Top" };
+            var off = new System.Collections.Generic.List<Collider>();
+            foreach (var n in markers)
+            {
+                var m = z.Find(n);
+                if (m != null) foreach (var c in m.GetComponentsInChildren<Collider>()) if (c.enabled) { c.enabled = false; off.Add(c); }
+            }
             Physics.SyncTransforms();
             float far = FarAngle();
             Move(z, "Pickup_Binoculars", Ring(far - 14f, 4.4f, 0.05f));
@@ -59,6 +68,8 @@ namespace Subject22.World
             Move(z, "Crate_10_Batteries", Ring(far + 240f, 4.4f, 0.05f));
             Move(z, "SignalFire_GlassLens_Point", Ring(far + 80f, 4.25f, 0f));
             Move(z, "Grapple_Anchor_Top", Ring(far - 55f, ROut - 0.1f, 1.0f));
+            foreach (var c in off) c.enabled = true;
+            Physics.SyncTransforms();
             return "LighthouseBuilder: gallery markers on the deck";
         }
 

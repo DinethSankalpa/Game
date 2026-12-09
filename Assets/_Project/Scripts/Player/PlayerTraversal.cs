@@ -204,7 +204,10 @@ namespace Subject22.Player
             // Lying down (B9): no ladders, ledges or vaults until the player gets up (Z).
             if (_fpc.IsProne) return;
 
-            if ((mv.y > 0.1f || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder))
+            // W at the foot (or falling into the shaft), and S at the top: back down into the hatch (play-test: S at the
+            // top did nothing, only W grabbed the ladder).
+            if ((mv.y > 0.1f || mv.y < -0.1f || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder)
+                && (mv.y > 0.1f || !_fpc.IsGrounded || transform.position.y > ladder.TopY - 0.6f))
             {
                 _fpc.StandUpNow();
                 BeginLadder(ladder);
@@ -618,7 +621,12 @@ namespace Subject22.Player
 
             Vector3 line = _ladder.ClimbLine;
             Vector3 toLine = new Vector3(line.x - p.x, 0f, line.z - p.z);
-            Vector3 move = toLine * Mathf.Min(1f, 8f * Time.deltaTime) + Vector3.up * (mv.y * ladderSpeed * Time.deltaTime);
+            float down = mv.y * ladderSpeed * Time.deltaTime;
+            // At the top, off to the side of the shaft: get over it before going down, or the hatch rim stops the body
+            // (play-test: S "sometimes" didn't climb down - it did when grabbed straight over the shaft).
+            // (only just after grabbing, so a climb line the body can't quite reach never blocks it for good)
+            if (down < 0f && p.y > _ladder.TopY - 1.6f && toLine.magnitude > 0.12f && Time.time < _ladderSince + 0.4f) down = 0f;
+            Vector3 move = toLine * Mathf.Min(1f, 12f * Time.deltaTime) + Vector3.up * down;
             if (p.y + move.y > _ladder.TopY + 0.05f) move.y = Mathf.Max(0f, _ladder.TopY + 0.05f - p.y);
             _cc.Move(move);
         }

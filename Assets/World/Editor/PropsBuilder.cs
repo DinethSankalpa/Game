@@ -319,7 +319,9 @@ namespace Subject22.World
                     // The bedroll's own renderers are hidden after the first run: measure its sleep collider.
                     var sc = spot.GetComponent<Collider>();
                     var b = sc != null ? sc.bounds : Bounds(bed.gameObject);
-                    foreach (var r in bed.GetComponentsInChildren<Renderer>()) if (!r.transform.IsChildOf(bed.Find("SleepingBag") ?? bed)) r.enabled = false;
+                    // Hide only the grey-box bedroll the bag replaces. (This used to hide everything in the camp but the bag,
+                    // the campfire's logs included: play-test, "no wood in the fire place".)
+                    foreach (var r in spot.GetComponentsInChildren<Renderer>()) if (!r.transform.IsChildOf(bed.Find("SleepingBag") ?? spot.transform)) r.enabled = false;
                     float yaw = b.size.x > b.size.z ? 90f : 0f;
                     // Play-test: the bag floated on the grey-box bedroll, which hangs over the slope. Lay the bag on the
                     // ground itself, then sink the (hidden) bedroll, whose collider is the sleep spot, to the ground under it.
