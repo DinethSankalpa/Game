@@ -428,32 +428,122 @@ namespace Subject22.World
             mr.receiveShadows = false;
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
 
-            // Ruined city silhouette: a few broken towers.
+            // A temporary collider on the island so the buildings can be set on its top; removed at the end
+            // (island 3 is scenery only: nothing there may be walked on or reached).
+            var placeCol = go.AddComponent<MeshCollider>();
+            placeCol.sharedMesh = mesh;
+            Physics.SyncTransforms();
+            float GroundY(float x, float z)
+            {
+                return placeCol.Raycast(new Ray(new Vector3(x, c.y + 400f, z), Vector3.down), out var hit, 800f) ? hit.point.y : c.y + 8f;
+            }
+
             var ruinMat = WorldAssets.Get("M_ConcreteDark", new Color(0.3f, 0.3f, 0.32f));
+            var lh = WorldLayout.Island3Lighthouse;
             var ruins = new GameObject("LowPoly_Ruins_Silhouette");
             ruins.transform.SetParent(island3Root, false);
             var rng = new System.Random(22);
-            for (int i = 0; i < 14; i++)
+            float R() => (float)rng.NextDouble();
+
+            // The ruined city: the Flooded Grounds buildings at their real size (next to the 32 m lighthouse; scaled
+            // up they looked like giants), leaning a little and sunk in as if half fallen, kept apart from each other.
+            // Four broken high-rise stumps behind them give the skyline some height.
+            string[] cityPrefabs = { "Pref_BrickHouse_A", "Pref_BrickHouse_B", "Pref_BrickHouse_C", "Pref_IndBuilding1_A",
+                                     "Pref_IndBuilding1_B", "Pref_IndBuilding2_A", "Pref_IndBuilding2_B", "Pref_Cabin1_A",
+                                     "Pref_Cabin2_A", "Pref_Church1_A" };
+            var taken = new System.Collections.Generic.List<Bounds> { new Bounds(new Vector3(lh.x, c.y, lh.z), new Vector3(30f, 400f, 30f)) };
+            int placed = 0;
+            for (int i = 0; i < 200 && placed < 30; i++)
             {
-                float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float d = (float)rng.NextDouble() * 90f;
-                float hgt = 12f + (float)rng.NextDouble() * 45f;
-                var p = new Vector3(c.x + Mathf.Cos(ang) * d, c.y + 6f + hgt * 0.5f, c.z + Mathf.Sin(ang) * d);
-                var b = WorldAssets.Box(ruins.transform, "Ruin_" + i, Vector3.zero, new Vector3(8f + (float)rng.NextDouble() * 10f, hgt, 8f + (float)rng.NextDouble() * 10f), ruinMat, false);
-                b.transform.position = p;
-                b.transform.rotation = Quaternion.Euler((float)rng.NextDouble() * 6f, (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 6f);
-                b.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                float ang = R() * Mathf.PI * 2f, dist = 10f + R() * 100f;
+                float x = c.x + Mathf.Cos(ang) * dist, z = c.z + Mathf.Sin(ang) * dist;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDressing.Prefab(cityPrefabs[placed % cityPrefabs.Length]));
+                if (prefab == null) break;
+                var b0 = (GameObject)PrefabUtility.InstantiatePrefab(prefab, ruins.transform);
+                b0.transform.localScale = Vector3.one * (0.9f + R() * 0.3f);
+                b0.transform.rotation = Quaternion.Euler(R() * 4f - 2f, R() * 360f, R() * 4f - 2f);
+                b0.transform.position = new Vector3(x, 0f, z);
+                var bb = PrefabDressing.Bounds(b0);
+                var flat = new Bounds(new Vector3(bb.center.x, c.y, bb.center.z), new Vector3(bb.size.x + 4f, 400f, bb.size.z + 4f));
+                bool clash = false;
+                foreach (var t in taken) if (t.Intersects(flat)) { clash = true; break; }
+                if (clash) { Object.DestroyImmediate(b0); continue; }
+                taken.Add(flat);
+                b0.name = "Ruin_" + placed;
+                b0.transform.position += Vector3.up * (GroundY(x, z) - bb.min.y - 0.5f - R() * 1f);
+                placed++;
+            }
+            int towers = placed > 0 ? 4 : 14;   // without the pack: the old grey-box city
+            for (int i = 0; i < towers; i++)
+            {
+                float ang = R() * Mathf.PI * 2f, dist = 30f + R() * 70f;
+                float x = c.x + Mathf.Cos(ang) * dist, z = c.z + Mathf.Sin(ang) * dist;
+                float hgt = placed > 0 ? 14f + R() * 10f : 12f + R() * 45f;
+                var t = WorldAssets.Box(ruins.transform, "Tower_" + i, Vector3.zero, new Vector3(7f + R() * 4f, hgt, 7f + R() * 4f), ruinMat, false);
+                t.transform.position = new Vector3(x, GroundY(x, z) + hgt * 0.5f - 1f, z);
+                t.transform.rotation = Quaternion.Euler(R() * 6f, R() * 90f, R() * 6f);
             }
 
-            // Distant lighthouse + blinking beacon.
-            var lh = WorldLayout.Island3Lighthouse;
-            var tower = WorldAssets.Cylinder(island3Root, "LowPoly_Lighthouse", Vector3.zero, new Vector3(6f, (lh.y - c.y) * 0.5f, 6f), ruinMat, false);
-            tower.transform.position = new Vector3(lh.x, (lh.y + c.y) * 0.5f, lh.z);
-            tower.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The signalman's lighthouse: the same model as island 2's, 32 m tall.
+            float lhGround = GroundY(lh.x, lh.z);
+            Vector3 lampAt = lh;
+            var lhPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDressing.Prefab("LightHouse_A"));
+            if (lhPrefab != null)
+            {
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(lhPrefab, island3Root);
+                model.name = "Island03_Lighthouse";
+                model.transform.position = new Vector3(lh.x, lhGround, lh.z);
+                var mb = PrefabDressing.Bounds(model);
+                model.transform.localScale = Vector3.one * (32f / Mathf.Max(1f, mb.size.y));
+                mb = PrefabDressing.Bounds(model);
+                model.transform.position += Vector3.up * (lhGround - mb.min.y - 0.5f);
+                mb = PrefabDressing.Bounds(model);
+                // Centred where Dineth's lighthouse stood (WorldLayout.Island3Lighthouse); the model's pivot is off-centre.
+                model.transform.position += new Vector3(lh.x - mb.center.x, 0f, lh.z - mb.center.z);
+                mb = PrefabDressing.Bounds(model);
+                lampAt = new Vector3(mb.center.x, mb.max.y - mb.size.y * 0.12f, mb.center.z);   // the lamp room under the roof
+            }
+            else
+            {
+                var tower = WorldAssets.Cylinder(island3Root, "LowPoly_Lighthouse", Vector3.zero, new Vector3(6f, (lh.y - lhGround) * 0.5f, 6f), ruinMat, false);
+                tower.transform.position = new Vector3(lh.x, (lh.y + lhGround) * 0.5f, lh.z);
+                lampAt = lh + Vector3.up * 2f;
+            }
 
+            // A band of cloud under the island, like the haze the other islands float in.
+            var clouds = CreatureLook.NewSystem(island3Root, "Island03_CloudBand", Vector3.zero);
+            clouds.transform.position = new Vector3(c.x, c.y - 45f, c.z);
+            var cm = clouds.main;
+            cm.loop = true; cm.prewarm = true; cm.playOnAwake = true; cm.duration = 40f;
+            cm.startLifetime = new ParticleSystem.MinMaxCurve(50f, 80f);
+            cm.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
+            cm.startSize = new ParticleSystem.MinMaxCurve(60f, 110f);
+            cm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            cm.startColor = new ParticleSystem.MinMaxGradient(new Color(0.92f, 0.94f, 0.97f, 0.42f), new Color(0.8f, 0.83f, 0.88f, 0.3f));
+            cm.maxParticles = 90; cm.simulationSpace = ParticleSystemSimulationSpace.World;
+            var ce = clouds.emission; ce.rateOverTime = 1.4f;
+            var cs = clouds.shape; cs.shapeType = ParticleSystemShapeType.Donut; cs.radius = 150f; cs.donutRadius = 45f; cs.rotation = new Vector3(90f, 0f, 0f);
+            var cc = clouds.colorOverLifetime; cc.enabled = true; cc.color = CreatureLook.Fade(0.15f, 0.8f);
+            var cr = clouds.GetComponent<ParticleSystemRenderer>();
+            cr.sharedMaterial = CreatureLook.ParticleMaterial("M_FX_CloudPuff", CreatureLook.DotTexture(), false);
+            cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            cr.receiveShadows = false;
+            cr.maxParticleSize = 5f;
+            clouds.gameObject.AddComponent<NightDimmer>();
+
+            // Scenery only: no shadows, no colliders anywhere on the island.
+            Object.DestroyImmediate(placeCol);
+            foreach (var col in island3Root.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+            foreach (var rend in island3Root.GetComponentsInChildren<Renderer>(true))
+            {
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
+
+            // The blinking beacon in the lamp room: dim by day, bright with a big halo at night (BeaconBlink).
             var beacon = new GameObject("Distant_Lighthouse_Beacon");
             beacon.transform.SetParent(island3Root, false);
-            beacon.transform.position = lh + Vector3.up * 2f;
+            beacon.transform.position = lampAt;
             var light = beacon.AddComponent<Light>();
             light.type = LightType.Point;
             light.range = 120f;
@@ -465,12 +555,63 @@ namespace Subject22.World
             var blink = beacon.AddComponent<BeaconBlink>();
             blink.glow = glow.GetComponent<Renderer>();
             blink.beaconLight = light;
-            blink.enabledOnStart = false; // turned on by the Act VI / VII story scripts
+            blink.enabledOnStart = false; // turned on by the Act VII story (LighthouseEnding: the binoculars)
+
+            // Its light is turned on island 2: a beam from the lamp room to the island 2 lighthouse gallery, blinking
+            // with the beacon at night. Head-on (from the gallery) it reads as a bright flash; from the side, a beam.
+            var gallery = GameObject.Find("SignalFire_GlassLens_Point");
+            Vector3 target = gallery != null ? gallery.transform.position : WorldLayout.LighthouseCenter + Vector3.up * 38f;
+            var beamMesh = BeamCone(180f, 0.8f, 14f, 24);
+            SaveMesh(beamMesh, TerrainFolder + "/Island03_BeaconBeam.asset");
+            var beam = new GameObject("Beacon_Beam");
+            beam.transform.SetParent(beacon.transform, false);
+            beam.transform.rotation = Quaternion.LookRotation(target - lampAt);
+            beam.AddComponent<MeshFilter>().sharedMesh = beamMesh;
+            var beamR = beam.AddComponent<MeshRenderer>();
+            var fade = CreatureLook.MakeTexture("T_FX_BeamFade", 64, (u, v) => new Color(1f, 1f, 1f, Mathf.Pow(1f - v, 1.6f)));
+            var beamMat = CreatureLook.ParticleMaterial("M_FX_BeaconBeam", fade, true);
+            beamMat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.55f, 0.55f));
+            beamMat.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(beamMat);
+            beamR.sharedMaterial = beamMat;
+            beamR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            beamR.receiveShadows = false;
+            beamR.enabled = false;
+            blink.beam = beamR;
+            light.type = LightType.Spot;   // and the light itself shines that way
+            light.transform.rotation = Quaternion.LookRotation(target - lampAt);
+            beam.transform.localRotation = Quaternion.identity;   // turned with the beacon
+            light.spotAngle = 30f;
+            light.range = 200f;
         }
 
         // ------------------------------------------------------------------
         // Helpers
         // ------------------------------------------------------------------
+
+        /// <summary>An open cone along +Z: radius r0 at the apex end, r1 at `length`; v runs 0 → 1 along it.</summary>
+        private static Mesh BeamCone(float length, float r0, float r1, int sides)
+        {
+            var v = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var t = new System.Collections.Generic.List<int>();
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = i / (float)sides * Mathf.PI * 2f;
+                var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                v.Add(dir * r0); uv.Add(new Vector2(i / (float)sides, 0f));
+                v.Add(dir * r1 + Vector3.forward * length); uv.Add(new Vector2(i / (float)sides, 1f));
+            }
+            for (int i = 0; i < sides; i++)
+            {
+                int k = i * 2;
+                t.AddRange(new[] { k, k + 1, k + 2, k + 2, k + 1, k + 3 });
+            }
+            var m = new Mesh { name = "Island03_BeaconBeam" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
 
         private static Mesh AddTopCap(Mesh mesh, int ring, Vector3 centre)
         {

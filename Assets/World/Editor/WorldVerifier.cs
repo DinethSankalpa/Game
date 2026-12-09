@@ -43,6 +43,7 @@ namespace Subject22.World
             CheckCave(r);
             CheckBunkers(r);
             CheckIsland2AndBridge(r);
+            CheckIsland3(r);
             CheckLandmarks(r);
             CheckProps(r);
             CheckDressing(r);
@@ -927,6 +928,54 @@ namespace Subject22.World
             foreach (var h in Physics.RaycastAll(p + Vector3.up * 0.3f, Vector3.down, 1.8f, ~0, QueryTriggerInteraction.Ignore))
                 if (!h.collider.transform.IsChildOf(self)) return true;
             return false;
+        }
+
+        /// <summary>
+        /// Island 3 (scenery only, MAP_LAYOUT): the far lighthouse must read from island 2's gallery, where the
+        /// binoculars beat looks at it, and nothing there may be reached or stood on.
+        /// </summary>
+        private static void CheckIsland3(Report r)
+        {
+            var root = GameObject.Find("World_Root/ISLAND_03_DISTANT");
+            var beaconGo = GameObject.Find("Distant_Lighthouse_Beacon");
+            if (root == null || beaconGo == null) return;   // reported by CheckIsland2AndBridge
+            var blink = beaconGo.GetComponent<BeaconBlink>();
+            r.Check(blink != null && blink.glow != null && blink.beaconLight != null, "island 3: the beacon has no blink, glow or light (run step 3)");
+            if (blink != null) r.Check(!blink.enabledOnStart, "island 3: the beacon blinks from the start (the binoculars beat should switch it on)");
+            if (blink != null && blink.beam != null)
+            {
+                var gal = GameObject.Find("SignalFire_GlassLens_Point");
+                if (gal != null)
+                {
+                    float off = Vector3.Angle(blink.beam.transform.forward, gal.transform.position - beaconGo.transform.position);
+                    r.Check(off < 3f, $"island 3: the beacon's beam points {off:0} degrees away from the island 2 lighthouse (run step 3)");
+                }
+            }
+            else r.Check(false, "island 3: the beacon has no beam turned on island 2 (run step 3)");
+            int solid = 0;
+            foreach (var c in root.GetComponentsInChildren<Collider>(true)) if (c.enabled) solid++;
+            r.Check(solid == 0, $"island 3: {solid} collider(s) on it; it must stay out of reach (run step 3)");
+            r.Warn(root.transform.Find("Island03_Lighthouse") != null, "island 3: no lighthouse model (LightHouse_A missing? run step 0), a grey cylinder stands in");
+            r.Warn(root.transform.Find("Island03_CloudBand") != null, "island 3: no cloud band under it (run step 3)");
+
+            // From the gallery's binoculars spot: in sight, inside the camera's draw distance and not lost in the fog.
+            var scope = GameObject.Find("Point_Binoculars");
+            if (scope == null) { r.Warn(false, "island 3: no Point_Binoculars on the lighthouse gallery to check the view from (run step 6)"); return; }
+            Vector3 eye = scope.transform.position + Vector3.up * 0.45f, to = beaconGo.transform.position;
+            float dist = Vector3.Distance(eye, to);
+            Physics.SyncTransforms();
+            string blocker = null;
+            foreach (var h in Physics.RaycastAll(eye, (to - eye).normalized, dist, ~0, QueryTriggerInteraction.Ignore))
+                if (h.collider.gameObject != scope && h.collider.GetComponentInParent<Subject22.Player.FirstPersonController>() == null) { blocker = h.collider.name; break; }
+            r.Check(blocker == null, $"island 3: the view from the gallery binoculars to the far beacon is blocked by {blocker}");
+            var player = Object.FindAnyObjectByType<Subject22.Player.FirstPersonController>();
+            var cam = player != null ? player.GetComponentInChildren<Camera>() : null;
+            if (cam != null) r.Check(cam.farClipPlane > dist * 1.2f, $"island 3: the beacon is {dist:0} m away but the camera only draws to {cam.farClipPlane:0} m");
+            if (RenderSettings.fog && RenderSettings.fogMode == FogMode.Exponential)
+            {
+                float clear = Mathf.Exp(-RenderSettings.fogDensity * dist);
+                r.Warn(clear > 0.4f, $"island 3: the fog hides {100f * (1f - clear):0}% of it at {dist:0} m");
+            }
         }
 
         private static void CheckIsland2AndBridge(Report r)
