@@ -199,7 +199,8 @@ namespace Subject22.World
                 if (p.name.StartsWith("OrganizerLootBox") || (p.transform.parent != null && p.transform.parent.name.StartsWith("OrganizerLootBox")))
                 { crates++; if (p.HoldDuration > 0f) slowCrates++; }
                 if (p.name == "Loot_Bag_5Scrap_15Wires" || p.name == "Pickup_Crowbar_T1")
-                    r.Check(p.HoldDuration >= 1f, $"{p.name} is story loot: it should be a long press of E");
+                    // Hold times were halved (PR #27: story loot 1.5 s -> 0.75 s); still a held press, not a tap.
+                    r.Check(p.HoldDuration >= 0.5f, $"{p.name} is story loot: it should be a long press of E (held {p.HoldDuration:0.##} s, needs 0.5 s or more)");
             }
             r.Check(slowCrates == 0, $"{slowCrates} of {crates} loot crates still need E held (ordinary loot is a tap)");
             bool squeeze = false;
