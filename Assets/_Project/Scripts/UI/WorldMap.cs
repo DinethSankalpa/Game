@@ -375,10 +375,10 @@ namespace Subject22.UI
             if (_dot == null) _dot = MakeDot();
             if (_big != null && _styleHeight == Screen.height) return;
             _styleHeight = Screen.height;
-            _big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height / 42f), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow };
-            _small = new GUIStyle(_big) { fontSize = Mathf.RoundToInt(Screen.height / 62f), fontStyle = FontStyle.Normal };
+            _big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height / 42f * Subject22.UI.HudStyle.Boost), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow };
+            _small = new GUIStyle(_big) { fontSize = Mathf.RoundToInt(Screen.height / 62f * Subject22.UI.HudStyle.Boost), fontStyle = FontStyle.Normal };
             _label = new GUIStyle(_small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft };
-            _header = new GUIStyle(_big) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(Screen.height / 40f) };
+            _header = new GUIStyle(_big) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(Screen.height / 40f * Subject22.UI.HudStyle.Boost) };
         }
 
         static Texture2D MakeArrow()

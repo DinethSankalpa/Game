@@ -764,9 +764,47 @@ namespace Subject22.World
                         $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
             }
 
+            // Loot in the abandoned buildings (play-test; LootPlacement, step 6): no crate in a wall, nothing on a roof
+            // or floating, and a bandage on a floor.
+            {
+                var crates = GameObject.Find("OrganizerLootBoxes_CrowbarT2");
+                if (crates != null)
+                    foreach (Transform box in crates.transform)
+                        if (box.name.StartsWith("OrganizerLootBox") && LootPlacement.Stuck(box, crates.transform.Find(box.name.Replace("OrganizerLootBox", "LootCrate")), out var inWhat))
+                            r.Check(false, $"{box.name} is stuck in {inWhat} (run step 6)");
+                foreach (var zone in LootPlacement.Zones)
+                {
+                    var z = GameObject.Find(zone);
+                    if (z == null) continue;
+                    foreach (var p in z.GetComponentsInChildren<Subject22.Items.Pickup>())
+                    {
+                        if (p.name.Contains("WallClock") || !LootPlacement.Shown(p.transform, out var lb)) continue;
+                        r.Check(!LootPlacement.OnRoof(p.transform, lb, out _), $"{p.name} is on a roof the player can't reach (run step 6)");
+                        if (GroundProbe.Floor(new Vector3(lb.center.x, lb.min.y, lb.center.z), 0.3f, 4f, p.transform, out var lf))
+                            r.Check(lb.min.y - lf.point.y < LootPlacement.FloatTolerance + 0.04f, $"{p.name} floats {lb.min.y - lf.point.y:0.00} m above {GroundProbe.Describe(lf)} (run step 6)");
+                    }
+                }
+                var bandage = GameObject.Find(PlayableBuilder.FloorBandageName);
+                r.Check(bandage != null && bandage.GetComponent<Subject22.Items.Pickup>() != null, "no bandage lying on a building floor (run step 8)");
+            }
+
+            // Generators (play-test): none at the camp; the church one is the model, gives the prompt itself, has no
+            // black grey-box beside it, and won't start before the player has been in the bunker.
+            r.Check(GameObject.Find("Model_Generator_Generator_Broken") == null, "there's still a generator at the abandoned camp (run step 6)");
+            {
+                var genModel = GameObject.Find("Model_Generator_SolarGenerator_CablePuzzle");
+                var genPoint = GameObject.Find("Interact_CableConnector");
+                r.Check(genModel != null && genPoint != null && genModel.transform.IsChildOf(genPoint.transform) && genPoint.GetComponent<Subject22.Interaction.Interactable>() != null,
+                        "the church generator model doesn't give the 'Start the generator' prompt (run step 6)");
+                var battery = GameObject.Find("SolarGenerator_CablePuzzle")?.transform.Find("Battery_Box");
+                r.Check(battery == null || battery.GetComponentsInChildren<Renderer>().All(x => !x.enabled), "the black grey-box beside the church generator is still showing (run step 6)");
+                var bp = Object.FindAnyObjectByType<BunkerPower>();
+                r.Check(bp != null && bp.Generator != null && genPoint != null && bp.Generator.gameObject == genPoint, "the church generator isn't locked until the bunker is entered (run step 8)");
+            }
+
             // The dead (GDD) and the generator models (BodiesBuilder, step 6): there, textured, lying on the ground.
             foreach (var n in new[] { "Body_ChurchGirl", "Body_CaveSurvivor", "Body_CampSkeleton", "Body_ShoreVictim",
-                                      "Model_Generator_Generator_Broken", "Model_Generator_SolarGenerator_CablePuzzle" })
+                                      "Model_Generator_SolarGenerator_CablePuzzle" })
             {
                 var go = GameObject.Find(n);
                 r.Check(go != null, $"{n} missing (run step 6; needs the models in Assets/Characters and Assets/Environment/Generator)");

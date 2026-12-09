@@ -14,9 +14,11 @@ namespace Subject22.World
     ///   Model: Assets/Characters/Survivor (from Busy+man+fbx.rar).
     /// - Body_CampSkeleton: an old skeleton at the abandoned camp (Act II), and Body_ShoreVictim: the bear's earlier
     ///   victim on the lower shore, with the makeshift bow (Act III). Model: Assets/Characters/Skeleton.
-    /// - The generator model (Assets/Environment/Generator, from Big_Generetor.rar): rusty and silent at the camp
-    ///   (replacing the hidden Generator_Broken box), and beside the church's solar panel, where it runs (sound
-    ///   "World.Generator") once the player has started it (BunkerPower.GeneratorFlag).
+    /// - The generator model (Assets/Environment/Generator, from Big_Generetor.rar) beside the church's solar panel,
+    ///   where it runs (sound "World.Generator") once the player has started it (BunkerPower.GeneratorFlag). The
+    ///   "Start the generator" point (Interact_CableConnector) is moved onto it, and the model is put under that point
+    ///   so looking at the model gives the prompt (play-test: the prompt was on a black grey-box 4 m away). The camp
+    ///   has none (play-test: "the generator belongs on top of the mountain").
     /// The bodies are humanoid models posed lying down (HumanPoseHandler muscles), with no Animator left on them.
     /// Safe to run again: everything it made is replaced.
     /// </summary>
@@ -247,12 +249,35 @@ namespace Subject22.World
         static int Generators()
         {
             int n = 0;
-            // The camp's broken generator (Act II scrap and wires lie by it): rusty red, silent.
+            // No generator at the abandoned camp any more (play-test): its marker stays hidden (the skeleton and the
+            // scrap bag are placed by it), the model from earlier builds goes.
             var camp = GameObject.Find("Generator_Broken");
-            if (camp != null && Generator(camp.transform, "Model_Generator", 2.2f, true, 25f, null)) n++;
+            if (camp != null)
+            {
+                var oldCamp = camp.transform.parent != null ? camp.transform.parent.Find("Model_Generator_Generator_Broken") : null;
+                if (oldCamp != null) Object.DestroyImmediate(oldCamp.gameObject);
+            }
             // The church generator beside the solar panel (Act IV): runs once started.
             var solar = GameObject.Find("SolarGenerator_CablePuzzle");
-            if (solar != null && Generator(solar.transform, "Model_Generator", 2.0f, false, 200f, Subject22.World.BunkerPower.GeneratorFlag, new Vector3(-2.4f, 0f, 1.6f))) n++;
+            if (solar != null && Generator(solar.transform, "Model_Generator", 2.0f, false, 200f, Subject22.World.BunkerPower.GeneratorFlag, new Vector3(-2.4f, 0f, 1.6f)))
+            {
+                n++;
+                var model = solar.transform.parent.Find("Model_Generator_SolarGenerator_CablePuzzle");
+                var point = solar.transform.Find("Interact_CableConnector");
+                if (model != null && point != null)
+                {
+                    var b = RenderBounds(model.gameObject);
+                    point.position = b.center;
+                    model.SetParent(point, true);
+                }
+                // The solar set's grey-box battery box read as "the generator" (a black box): hidden.
+                var box = solar.transform.Find("Battery_Box");
+                if (box != null)
+                {
+                    foreach (var r in box.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                    foreach (var c in box.GetComponentsInChildren<Collider>()) c.enabled = false;
+                }
+            }
             return n;
         }
 
@@ -261,6 +286,8 @@ namespace Subject22.World
             var oldInside = host.Find(name);   // first version put it inside the (unevenly scaled) marker
             if (oldInside != null) Object.DestroyImmediate(oldInside.gameObject);
             name = name + "_" + host.name;
+            foreach (var t in host.GetComponentsInChildren<Transform>(true))   // last run's, under its interact point
+                if (t != null && t.name == name) Object.DestroyImmediate(t.gameObject);
             var root = host.parent != null ? host.parent : host;
             var old = root.Find(name);
             if (old != null) Object.DestroyImmediate(old.gameObject);

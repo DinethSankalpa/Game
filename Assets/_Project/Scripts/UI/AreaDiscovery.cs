@@ -109,14 +109,14 @@ namespace Subject22.UI
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = Mathf.RoundToInt(Screen.height / 13f),
+                fontSize = Mathf.RoundToInt(Screen.height / 13f * Subject22.UI.HudStyle.Boost),
                 fontStyle = FontStyle.Bold,
                 wordWrap = false,
                 clipping = TextClipping.Overflow,
             };
             _subStyle = new GUIStyle(_titleStyle)
             {
-                fontSize = Mathf.RoundToInt(Screen.height / 38f),
+                fontSize = Mathf.RoundToInt(Screen.height / 38f * Subject22.UI.HudStyle.Boost),
                 fontStyle = FontStyle.Italic,
             };
         }

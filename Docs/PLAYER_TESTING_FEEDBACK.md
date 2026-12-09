@@ -58,17 +58,17 @@ Other notes on the opening:
 - [ ] Gold particle effect on **main** (story) loot boxes; a whitish particle effect on normal loot boxes.
 - [ ] Add more lootable boxes with wood, tape and so on, within the maximum loot allowed by the GDD PDF. Otherwise players won't explore the other buildings out of curiosity. Be careful with the last act, since the glass lens was replaced by the fire pit.
 - [ ] Add food cans and soft-drink cans.
-- [ ] A bandage lying on the floor of a building, not in a loot box.
-- [ ] Something is floating in the air just in front of the loot box at the abandoned buildings.
-- [ ] A loot box is stuck between the walls.
-- [ ] At the abandoned buildings, some loot is on a roof the player can't reach.
+- [x] A bandage lying on the floor of a building, not in a loot box. _(Fixed in `fix/story-loot-hold-check`: one on the clock building's ground floor.)_
+- [x] Something is floating in the air just in front of the loot box at the abandoned buildings. _(Fixed in `fix/story-loot-hold-check`: LootPlacement sets floating loot down; the camp's scrap bag was 0.25 m up.)_
+- [x] A loot box is stuck between the walls. _(Fixed in `fix/story-loot-hold-check`: crates in a wall move to free ground; OrganizerLootBox_02 was in a brick house wall.)_
+- [x] At the abandoned buildings, some loot is on a roof the player can't reach. _(Fixed in `fix/story-loot-hold-check`: food cans only on a ground floor under a ceiling; Verify fails for loot on a roof.)_
 - [ ] Tape and scrap-metal 3D models were requested but aren't visible in the game.
 - [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar.
 - [ ] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models.
 
 ### UI
 
-- [ ] Make almost every text and the logo a little bigger; they're hard to read.
+- [x] Make almost every text and the logo a little bigger; they're hard to read. _(Fixed in `fix/story-loot-hold-check`: all on-screen text and panels 15 % bigger, the menu logo 30 %.)_
 
 ### Audio
 
@@ -79,7 +79,7 @@ Other notes on the opening:
 
 Before heading to the cave:
 
-1. He checks the radio and does the **Morse-code decoding** (not built yet).
+1. He checks the radio and does the **Morse-code decoding**. _(Done: built by Muditha in PR #27.)_
 2. The radio's battery dies again.
 3. He packs his bag and takes the **torch**, which is lootable now, along with some food cans that are only lootable inside the bunker at this point.
 
@@ -142,9 +142,9 @@ Cave issues:
 
 ### Generator, church and the bunker by the generator
 
-- [ ] There's a generator at the camp. The generator belongs on top of the mountain, not there.
-- [ ] The real generator shows a black box instead of the generator model.
-- [ ] Don't let the player start the generator before going into the bunker.
+- [x] There's a generator at the camp. The generator belongs on top of the mountain, not there. _(Fixed in `fix/story-loot-hold-check`: removed from the camp.)_
+- [x] The real generator shows a black box instead of the generator model. _(Fixed in `fix/story-loot-hold-check`: the prompt is on the generator model; the grey-box battery box is hidden.)_
+- [x] Don't let the player start the generator before going into the bunker. _(Fixed in `fix/story-loot-hold-check`: it stays locked until the player has been down in the bunker.)_
 
 The intended order:
 

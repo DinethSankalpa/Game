@@ -212,6 +212,7 @@ namespace Subject22.World
             UnityEngine.Debug.Log(BodiesBuilder.Build());       // the dead (GDD) and the generator models
             UnityEngine.Debug.Log(LighthouseBuilder.Build());   // Act VII: fence panels, padlock on the gate, fire pit, wood and scrap, the helicopter
             UnityEngine.Debug.Log(PropsBuilder.Build());        // real models for cans, binoculars, hook, torch, bags; rats; paddles; sleeping bags
+            UnityEngine.Debug.Log(LootPlacement.Build());       // loot in the abandoned buildings: out of walls, off roofs, on the floor
             UnityEngine.Debug.Log(AudioBuilder.Build());       // recorded sounds: bank, ambience, player sounds
         }
 

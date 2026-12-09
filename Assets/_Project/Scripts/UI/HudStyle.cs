@@ -21,8 +21,14 @@ namespace Subject22.UI
         public static readonly Color Shadow = new Color(0f, 0f, 0f, 0.75f);
         public const string GoldHex = "#F9C41A";
 
-        /// <summary>Screen scale: 1 at 1080 lines, never below 0.7.</summary>
-        public static float S => Mathf.Max(0.7f, Screen.height / 1080f);
+        /// <summary>
+        /// Everything on screen a little bigger than first designed (play-test: the text and the logo were hard to
+        /// read). Text sized straight from the screen height multiplies by it too.
+        /// </summary>
+        public const float Boost = 1.15f;
+
+        /// <summary>Screen scale: 1.15 at 1080 lines (see <see cref="Boost"/>), never below 0.8.</summary>
+        public static float S => Mathf.Max(0.8f, Screen.height / 1080f * Boost);
 
         static Font _body, _bodyBold, _title, _label;
         public static Font Body => _body ? _body : (_body = Load("Barlow-Medium"));

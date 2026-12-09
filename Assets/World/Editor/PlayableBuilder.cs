@@ -53,6 +53,7 @@ namespace Subject22.World
             AddCrawlGap(report);
             AddLootCrates(report);
             AddFoodCans(report);
+            AddFloorBandage(report);
             AddStoryInteractions(report);
             AddGrappleRopes(report);
             AddActGates(report);
@@ -1029,6 +1030,7 @@ namespace Subject22.World
                 Transform model = null;
                 foreach (Transform c in b) if (c.name.StartsWith("Model_")) { model = c; break; }
                 if (model == null) continue;
+                var mbb = PrefabDressing.Bounds(model.gameObject);
                 int want = 2 + bi % 2, placed = 0;
                 for (int k = 0; k < offsets.Length && placed < want; k++)
                 {
@@ -1036,7 +1038,11 @@ namespace Subject22.World
                     var xz = b.position + b.right * o.x + b.forward * o.y;
                     var floors = PrefabDressing.FloorsAt(xz, model.gameObject);
                     if (floors.Count == 0) continue;
+                    // The ground floor under a ceiling (play-test: where the building has no floor, the lowest hit was the
+                    // roof, and the tins sat up there out of reach).
+                    if (floors[0] > mbb.min.y + 1.2f) continue;
                     var at = new Vector3(xz.x, floors[0], xz.z);
+                    if (!Physics.Raycast(at + Vector3.up * 0.2f, Vector3.up, 8f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     // Room for it: nothing solid just above the floor there.
                     if (Physics.CheckSphere(at + Vector3.up * 0.35f, 0.25f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     var can = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -1061,6 +1067,51 @@ namespace Subject22.World
                 }
             }
             report.Add($"{n} food cans in buildings");
+        }
+
+        public const string FloorBandageName = "Pickup_Bandage_Floor";
+
+        /// <summary>
+        /// A bandage lying on the ground floor of a town building (play-test: one on a floor, not in a loot box). Under
+        /// Food_Cans, so LootPlacement checks it too. Tried in the Act I buildings first.
+        /// </summary>
+        static void AddFloorBandage(List<string> report)
+        {
+            var group = Find("Food_Cans");
+            if (group == null) return;
+            var cloth = WorldAssets.Get("M_Bandage", new Color(0.9f, 0.88f, 0.82f), 0.1f, 0f);
+            var offsets = new[] { new Vector2(-1.4f, 1.6f), new Vector2(1.9f, -0.6f), new Vector2(-0.6f, -1.8f), new Vector2(0.8f, 2.4f), new Vector2(2.2f, 1.4f) };
+            foreach (var name in new[] { "ClockBuilding_2Storey", "Ruin_A", "Ruin_B", "House_B", "House_C" })
+            {
+                var b = Find(name);
+                if (b == null) continue;
+                Transform model = null;
+                foreach (Transform c in b) if (c.name.StartsWith("Model_")) { model = c; break; }
+                if (model == null) continue;
+                var bb = PrefabDressing.Bounds(model.gameObject);
+                foreach (var o in offsets)
+                {
+                    var xz = b.position + b.right * o.x + b.forward * o.y;
+                    var floors = PrefabDressing.FloorsAt(xz, model.gameObject);
+                    if (floors.Count == 0 || floors[0] > bb.min.y + 1.2f) continue;   // the ground floor, not a roof
+                    var at = new Vector3(xz.x, floors[0], xz.z);
+                    if (!Physics.Raycast(at + Vector3.up * 0.2f, Vector3.up, 8f, ~0, QueryTriggerInteraction.Ignore)) continue;   // under a ceiling
+                    if (Physics.CheckSphere(at + Vector3.up * 0.35f, 0.25f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    var roll = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    roll.name = FloorBandageName;
+                    roll.transform.SetParent(group, false);
+                    roll.transform.SetPositionAndRotation(at + Vector3.up * 0.045f, Quaternion.Euler(0f, 35f, 90f));   // a roll on its side
+                    roll.transform.localScale = new Vector3(0.09f, 0.05f, 0.09f);
+                    roll.GetComponent<Renderer>().sharedMaterial = cloth;
+                    Object.DestroyImmediate(roll.GetComponent<Collider>());
+                    roll.AddComponent<BoxCollider>().size = new Vector3(3f, 3f, 3f);   // easy to aim at
+                    MakePickup(roll, new[] { ("Bandage", 1) }, "", 0f);
+                    AddLootSparkle(roll.transform, new Bounds(roll.transform.position, Vector3.one * 0.2f));
+                    report.Add($"bandage on the floor of {name}");
+                    return;
+                }
+            }
+            report.Add("bandage: no free ground floor found in the town buildings");
         }
 
         static void AddLootSparkle(Transform loot, Bounds crate)
@@ -1178,7 +1229,8 @@ namespace Subject22.World
             box.GetComponent<Renderer>().sharedMaterial = WorldAssets.Get("M_ElectricBox", new Color(0.32f, 0.36f, 0.3f), 0.5f, 0.6f);
             MakeInteractable(box, "Wire up the electric box", StoryHold, new[] { "There. Lights." }, Subject22.World.BunkerPower.PowerFlag);
             var power = GetOrAdd<Subject22.World.BunkerPower>(bunker.gameObject);
-            power.Configure(box.GetComponent<Interactable>(), new[] { corridor.gameObject });
+            var gen = Find("Interact_CableConnector");
+            power.Configure(box.GetComponent<Interactable>(), new[] { corridor.gameObject }, gen != null ? gen.GetComponent<Interactable>() : null);
             EditorUtility.SetDirty(power);
             return true;
         }

@@ -478,7 +478,7 @@ namespace Subject22.Combat
                 bool red = _incoming == Telegraph.Red;
                 var col = red ? new Color(1f, 0.2f, 0.15f, 0.95f) : new Color(1f, 0.85f, 0.15f, 0.95f);
                 _cueStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-                _cueStyle.fontSize = Mathf.RoundToInt(Screen.height / 40f);
+                _cueStyle.fontSize = Mathf.RoundToInt(Screen.height / 40f * Subject22.UI.HudStyle.Boost);
                 var m = GUI.matrix;
                 GUIUtility.RotateAroundPivot(45f, new Vector2(cx, cy - 60f));
                 Box(new Rect(cx - 9f, cy - 69f, 18f, 18f), col);
