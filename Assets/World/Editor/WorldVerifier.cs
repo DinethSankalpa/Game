@@ -33,6 +33,7 @@ namespace Subject22.World
         /// <summary>Runs every check, logs the report, returns it. ok = no failures.</summary>
         public static string Run(out bool ok)
         {
+            TerrainPaintKeeper.RefreshColliders();   // after terrain edits in the editor, a collider can lose its ground
             Physics.SyncTransforms();
             var r = new Report();
 
@@ -657,7 +658,7 @@ namespace Subject22.World
             if (beacon != null)
             {
                 var le = beacon.GetComponent<Subject22.Story.LighthouseEnding>();
-                r.Check(le.gatePoint && le.scopePoint && le.lampPoint && le.bedPoint && le.pitPoint && le.pit && le.fire && le.farBeacon && le.wood && le.scrap && le.lighter,
+                r.Check(le.scopePoint && le.lampPoint && le.bedPoint && le.pitPoint && le.pit && le.fire && le.farBeacon && le.wood && le.scrap && le.lighter,
                         "lighthouse ending: a point, the pit, the fire, the far beacon or an item is not set");
                 foreach (var n in new[] { "Pickup_Binoculars", "Campsite4_Bedroll", "Crate_10_Batteries", "SignalFire_GlassLens_Point" })
                 {
@@ -859,6 +860,75 @@ namespace Subject22.World
             r.Check(Exists("Corridor_Lights_PoweredByCable"), "church bunker corridor lights missing");
         }
 
+        /// <summary>P9: the lighthouse compound opens with the crowbar, has a barricade to vault, and no way round.</summary>
+        private static void CheckLighthouseGate(Report r)
+        {
+            var compound = GameObject.Find("Zone09_LighthouseCompound");
+            if (compound == null) return;
+            var leaves = new List<Subject22.Interaction.Openable>();
+            foreach (var n in new[] { "Gate_Hinge_L", "Gate_Hinge_R" })
+            {
+                var h = compound.transform.Find(n);
+                var o = h != null ? h.GetComponent<Subject22.Interaction.Openable>() : null;
+                r.Check(o != null, $"lighthouse gate: {n} missing or can't open (run step 8)");
+                if (o == null) continue;
+                leaves.Add(o);
+                var so = new SerializedObject(o);
+                r.Check(so.FindProperty("requiresToOpen").FindPropertyRelative("items").arraySize == 1, $"lighthouse gate: {n} doesn't need the crowbar");
+                r.Check(so.FindProperty("storyFlag").stringValue == PlayableBuilder.LighthouseGateFlag, $"lighthouse gate: {n} doesn't remember being opened");
+                r.Check(!o.IsOpen, $"lighthouse gate: {n} starts open");
+            }
+            var bar = compound.transform.Find("Gate_Barricade_Vault");
+            r.Check(bar != null, "lighthouse gate: no barricade to vault inside it (run step 8)");
+            if (bar != null)
+            {
+                float h = bar.GetComponent<Collider>().bounds.size.y;
+                r.Check(h >= 0.6f && h <= 1.3f, $"lighthouse gate: the barricade is {h:0.00} m tall, not vaultable (0.6-1.3 m)");
+            }
+            if (leaves.Count < 2) return;
+
+            // Closed, the gate fills the gap: a walker straight at it hits a leaf all the way across.
+            Physics.SyncTransforms();
+            Vector3 a = leaves[0].transform.position, b = leaves[1].transform.position;
+            Vector3 inward = compound.transform.position - (a + b) * 0.5f; inward.y = 0f; inward.Normalize();
+            int open = 0;
+            for (int k = 1; k < 10; k++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, k / 10f) + Vector3.up * 1.6f - inward * 2f;
+                if (!Physics.Raycast(p, inward, 3f, ~0, QueryTriggerInteraction.Ignore)) open++;
+            }
+            r.Check(open == 0, $"lighthouse gate: {open}/9 spots across the gate have no leaf (the ring has a gap)");
+        }
+
+        /// <summary>Act VII: the steel box, the cardboard, the spare lens and the lighthouse beacon (Act7Builder, step 8).</summary>
+        private static void CheckAct7(Report r)
+        {
+            var box = GameObject.Find("SteelBox_Gasoline_CrowbarT2");
+            var lid = box != null ? box.transform.parent.Find("SteelBox_Lid") : null;
+            var lidPickup = lid != null ? lid.GetComponent<Subject22.Items.Pickup>() : null;
+            r.Check(lidPickup != null && lidPickup.Items.Count == 1 && lidPickup.Items[0].item != null && lidPickup.Items[0].item.name == "GasolineCan",
+                "Act VII: the port steel box doesn't give the gasoline can (run step 8)");
+            if (lidPickup != null)
+                r.Check(new SerializedObject(lidPickup).FindProperty("requiresFlag").stringValue == Act7Builder.Tier2Flag,
+                    "Act VII: the steel box isn't locked to the Tier 2 crowbar");
+
+            // 9 Dec: the lens beacon, spare lens and cardboard were replaced by the fire pit (LighthouseBuilder, checked elsewhere).
+            foreach (var gone in new[] { "Pickup_Cardboard", "Pickup_SpareLens", "Interact_DisassembleGlass" })
+                r.Check(GameObject.Find(gone) == null, $"Act VII: {gone} is still in the scene (the lens version of the beacon; run step 6)");
+            var point = GameObject.Find("SignalFire_GlassLens_Point");
+            r.Check(point == null || point.transform.Cast<Transform>().All(c => !c.name.StartsWith("Beacon_")),
+                "Act VII: pieces of the old lens beacon are still on the signal point (run step 6)");
+        }
+
+        /// <summary>Something solid within 1.5 m below the point that isn't part of `self`.</summary>
+        private static bool FloorUnder(Transform self, Vector3 p)
+        {
+            Physics.SyncTransforms();
+            foreach (var h in Physics.RaycastAll(p + Vector3.up * 0.3f, Vector3.down, 1.8f, ~0, QueryTriggerInteraction.Ignore))
+                if (!h.collider.transform.IsChildOf(self)) return true;
+            return false;
+        }
+
         private static void CheckIsland2AndBridge(Report r)
         {
             var t2 = GameObject.Find("Terrain_Island02");
@@ -870,6 +940,20 @@ namespace Subject22.World
             {
                 bool hit = RayDown(WorldLayout.Island2Center, 300f, out var h);
                 r.Check(hit, "island 2 ground not solid at its centre");
+
+                // Dressed like island 1 (Island2Vegetation, step 6), as long as island 1 has something painted to copy.
+                var g1 = GameObject.Find("Terrain_Island01");
+                var d1 = g1 != null && g1.TryGetComponent<Terrain>(out var t1) ? t1.terrainData : null;
+                var d2 = t2.GetComponent<Terrain>().terrainData;
+                // A tree type with no prefab stops Unity building the terrain's collision (everything falls through).
+                r.Check(TerrainPaintKeeper.MissingTreeCount(d2) == 0, "island 2 has a tree type with no prefab, so its ground isn't solid (click in the editor: it removes them in 2 s)");
+                if (d1 != null)
+                    r.Warn(TerrainPaintKeeper.MissingTreeCount(d1) == 0, $"island 1 has {TerrainPaintKeeper.MissingTreeCount(d1)} tree type(s) whose prefab isn't on this PC (import Assets/Forst/Conifers [BOTD]/Conifers_URP.unitypackage, see REQUIREMENTS.txt [9])");
+                if (Island2Vegetation.Locked) d1 = null;   // hand-painted: whatever the team painted is right
+                if (d1 != null && d1.treeInstanceCount > 0)
+                    r.Check(d2.treeInstanceCount > 0, "island 2 has no trees, bushes or fences (run step 6)");
+                if (d1 != null && d1.detailPrototypes.Length > 0)
+                    r.Check(d2.detailPrototypes.Length == d1.detailPrototypes.Length, "island 2 has no grass or flowers (run step 6)");
             }
 
             // The lighthouse gallery is a flat deck to walk round (it used to be a 5.5 m dome of a collider).
@@ -888,12 +972,23 @@ namespace Subject22.World
                 r.Check(domed == 0, $"lighthouse gallery: {domed}/32 spots on the deck aren't flat floor at its top (run step 3)");
             }
 
+            CheckLighthouseGate(r);
+            CheckAct7(r);
+
             var br = GameObject.Find("Bridge_OrganizerAsset_PLACEHOLDER");
             r.Check(br != null, "bridge missing (run step 3)");
             if (br == null) return;
             var deck = br.transform.Find("Deck");
             float len = deck.localScale.z;
             r.Check(len > 8f && len < 40f, $"bridge deck is {len:F1} m (expected ~15-30 m: island 2 rim to island 1 rim)");
+            // The model's planks are where the player walks (the deck's top), not a metre above or below.
+            var seg0 = br.transform.Find("OrganizerBridge_Model/BridgeSegment_0");
+            if (seg0 != null)
+            {
+                float planks = MustUsePropsPlacer.PlankHeight(seg0.gameObject, br.transform);
+                r.Check(!float.IsNaN(planks) && Mathf.Abs(planks) < 0.15f,
+                    $"bridge model's planks are {planks:+0.00;-0.00} m from the walkable deck (run step 5)");
+            }
             float pitch = Mathf.Abs(Mathf.DeltaAngle(0f, br.transform.eulerAngles.x));
             r.Check(pitch < 12f, $"bridge slope {pitch:F1} deg is too steep");
             // Both ends must land on ground: look for island terrain within 2 m below the deck end.

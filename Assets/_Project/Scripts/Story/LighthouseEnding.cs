@@ -22,7 +22,8 @@ namespace Subject22.Story
     /// </summary>
     public sealed class LighthouseEnding : MonoBehaviour
     {
-        public const string GateOpen = "a7_gate_open", Scoped = "a7_scoped", LampSmashed = "a7_lamp_smashed",
+        public const string GateOpen = "act7_lighthouse_gate_open",   // set by the double gate (step 8, Openable)
+             Scoped = "a7_scoped", LampSmashed = "a7_lamp_smashed",
             Camped = "a7_camped", Materials = "a7_materials", PitBuilt = "a7_pit_built", FireOne = "a7_fire_1",
             NoAnswer = "a7_no_answer", Rested = "a7_rested", MoreWood = "a7_more_wood", FireTwo = "a7_fire_2",
             Answered = "a7_answered";
@@ -64,7 +65,7 @@ namespace Subject22.Story
             Station(pitPoint, 2f, PitPrompt, PitReady, () => StartCoroutine(PitUse()));
 
             // Put a loaded game back.
-            if (StoryState.Has(GateOpen)) OpenGateNow(true);
+            if (StoryState.Has(GateOpen)) { OpenGateNow(true); if (padlock != null) { padlock.gameObject.SetActive(false); padlock = null; } }
             if (StoryState.Has(Scoped) && farBeacon != null) farBeacon.SetActive(true);
             if (StoryState.Has(LampSmashed) && lampGlass != null) lampGlass.SetActive(false);
             if (pit != null) pit.SetActive(StoryState.Has(PitBuilt));
@@ -74,6 +75,16 @@ namespace Subject22.Story
 
         void Update()
         {
+            // The gate pried open (by the step 8 gate): the padlock drops off.
+            if (padlock != null && padlock.GetComponent<Rigidbody>() == null && StoryState.Has(GateOpen))
+            {
+                padlock.SetParent(null, true);
+                var rb = padlock.gameObject.AddComponent<Rigidbody>();
+                padlock.gameObject.AddComponent<BoxCollider>();
+                rb.AddForce(Vector3.up * 0.8f, ForceMode.Impulse);
+                Destroy(padlock.gameObject, 6f);
+                padlock = null;
+            }
             if (Time.time >= _nextCheck)
             {
                 _nextCheck = Time.time + 0.5f;

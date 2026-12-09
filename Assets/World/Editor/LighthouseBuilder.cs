@@ -196,6 +196,21 @@ namespace Subject22.World
         {
             var gate = z.Find("Gate_Locked_CrowbarT1");
             if (gate == null) return;
+            // The double gate step 8 builds (PlayableBuilder.AddLighthouseGate: crowbar, flag act7_lighthouse_gate_open)
+            // is the real gate: only hang the padlock where its two leaves meet, on the right leaf so it swings with it.
+            var right = z.Find("Gate_Hinge_R");
+            if (right != null)
+            {
+                var oldLock = right.Find("Padlock");
+                if (oldLock != null) Object.DestroyImmediate(oldLock.gameObject);
+                var outward2 = gate.position - z.position; outward2.y = 0f; outward2.Normalize();
+                var ground2 = gate.position.y - gate.lossyScale.y * 0.5f;
+                var at2 = new Vector3(gate.position.x, ground2 + 1.05f, gate.position.z) + outward2 * 0.12f
+                        + (right.position - gate.position).normalized * 0.18f;
+                end.padlock = Padlock(right, at2, outward2);
+                end.gateLeaf = null; end.gatePoint = null;
+                return;
+            }
             var mr = gate.GetComponent<MeshRenderer>(); if (mr != null) mr.enabled = false;
             var col = gate.GetComponent<Collider>(); if (col != null) col.enabled = false;   // the leaf blocks instead
             var along = gate.right; along.y = 0f; along.Normalize();
@@ -219,21 +234,23 @@ namespace Subject22.World
             var outward = Vector3.Cross(along, Vector3.up);
             if (Vector3.Dot(outward, gate.position - z.position) < 0f) outward = -outward;
             var lockAt = hinge.position + along * (len - 0.25f) + Vector3.up * 1.05f + outward * 0.12f;
-            var pl = Model(P + "Padlock/Padlock.fbx", hinge, "Padlock");
-            if (pl != null)
-            {
-                var m = WorldAssets.Get("M_Prop_Padlock", Color.white, 0.5f, 0.9f);
-                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(P + "Padlock/Padlock_AlbedoTransparency.png"));
-                Normal(m, P + "Padlock/Padlock_Normal.png");
-                EditorUtility.SetDirty(m);
-                foreach (var r in pl.GetComponentsInChildren<Renderer>()) r.sharedMaterial = m;
-                pl.transform.localScale = Vector3.one * 2.2f;   // a big shackle on a big gate
-                pl.transform.rotation = Quaternion.LookRotation(outward, Vector3.up) * pl.transform.localRotation;
-                pl.transform.position = lockAt;
-                pl.AddComponent<BoxCollider>();
-                end.padlock = pl.transform;
-            }
+            end.padlock = Padlock(hinge, lockAt, outward);
             end.gatePoint = Point(hinge, "Point_Padlock", lockAt + outward * 0.15f, 0.35f);
+        }
+
+        static Transform Padlock(Transform parent, Vector3 at, Vector3 outward)
+        {
+            var pl = Model(P + "Padlock/Padlock.fbx", parent, "Padlock");
+            if (pl == null) return null;
+            var m = WorldAssets.Get("M_Prop_Padlock", Color.white, 0.5f, 0.9f);
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(P + "Padlock/Padlock_AlbedoTransparency.png"));
+            Normal(m, P + "Padlock/Padlock_Normal.png");
+            EditorUtility.SetDirty(m);
+            foreach (var r in pl.GetComponentsInChildren<Renderer>()) r.sharedMaterial = m;
+            pl.transform.localScale = Vector3.one * 2.2f / Mathf.Max(1e-4f, parent.lossyScale.x);   // a big shackle on a big gate
+            pl.transform.rotation = Quaternion.LookRotation(outward, Vector3.up) * pl.transform.localRotation;
+            pl.transform.position = at;
+            return pl.transform;
         }
 
         // ---------------------------------------------------------------- the fire pit

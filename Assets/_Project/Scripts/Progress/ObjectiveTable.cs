@@ -43,8 +43,9 @@ namespace Subject22.Progress
         static ObjectiveStep Zone(string id, int act, string text, string building, float radius, params string[] flags) =>
             new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Flag, target = building, radius = radius, flags = flags, zone = true };
 
-        static ObjectiveStep Item(string id, int act, string text, string target, string item) =>
-            new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Item, target = target, item = item };
+        /// <param name="usedFlags">Any of these set also counts: the item was already used up (the lens fitted).</param>
+        static ObjectiveStep Item(string id, int act, string text, string target, string item, params string[] usedFlags) =>
+            new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Item, target = target, item = item, flags = usedFlags };
 
         static ObjectiveStep Kill(string id, int act, string text, string target, float search, params string[] flags) =>
             new ObjectiveStep { id = id, act = act, text = text, kind = ObjectiveKind.Kill, target = target, radius = search, flags = flags };
@@ -113,7 +114,7 @@ namespace Subject22.Progress
             // Act VII (level 7). Changed 9 Dec: a big signal fire on the gallery instead of the water lens and gasoline.
             // The beats live in Story/LighthouseEnding (flags a7_*); the isle is built by LighthouseBuilder (step 6).
             Flag("a7_island", 7, "Cross the bridge to the lighthouse isle", "ActGate_Bridge_Island2", 0f, "area_island2"),
-            Flag("a7_gate", 7, "Pry the padlock off the lighthouse gate", "Point_Padlock", 0f, "a7_gate_open"),
+            Flag("a7_gate", 7, "Pry open the padlocked lighthouse gate (crowbar)", "Gate_Locked_CrowbarT1", 0f, "act7_lighthouse_gate_open"),
             Reach("a7_climb", 7, "Grapple up to the lighthouse gallery", "Campsite4_Bedroll", 6f),
             Flag("a7_scope", 7, "Look out with the binoculars", "Point_Binoculars", 0f, "a7_scoped"),
             Flag("a7_lamp", 7, "Get the lighthouse lamp working", "Point_Lamp", 0f, "a7_lamp_smashed"),

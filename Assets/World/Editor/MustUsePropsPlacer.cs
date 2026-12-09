@@ -65,12 +65,57 @@ namespace Subject22.World
                     r.sharedMaterial = m.Contains("bucket") ? bucketMat : bridgeMat;
                 }
             }
+            // Line the model's planks up with the walkable deck's top (slot y 0). The fixed 0.9 m lift left them about
+            // a metre above where the player walks, so walking the bridge looked like wading through it.
+            if (chain.transform.childCount > 0)
+            {
+                float planks = PlankHeight(chain.transform.GetChild(0).gameObject, slot.transform);
+                if (!float.IsNaN(planks))
+                    foreach (Transform s in chain.transform) s.localPosition += Vector3.up * -planks;
+            }
+
             // Keep the grey-box deck as the walkable collider, hide its look.
             foreach (var n in new[] { "Deck", "Rail_L", "Rail_R" })
             {
                 var t = slot.transform.Find(n);
                 if (t != null) t.GetComponent<MeshRenderer>().enabled = false;
             }
+        }
+
+        /// <summary>
+        /// Height of a bridge segment's walkable planks in the bridge's own frame (median of rays down its middle,
+        /// against the model's meshes only). NaN if no plank was found.
+        /// </summary>
+        public static float PlankHeight(GameObject segment, Transform frame)
+        {
+            var temp = new System.Collections.Generic.List<MeshCollider>();
+            foreach (var mf in segment.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null || !mf.gameObject.activeInHierarchy) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                temp.Add(mc);
+            }
+            Physics.SyncTransforms();
+            var heights = new System.Collections.Generic.List<float>();
+            try
+            {
+                var local = frame.InverseTransformPoint(segment.transform.position);
+                for (int i = -8; i <= 8; i++)
+                    foreach (float x in new[] { -0.6f, 0f, 0.6f })
+                    {
+                        var origin = frame.TransformPoint(new Vector3(x, local.y + 8f, local.z + i * 0.6f));
+                        var ray = new Ray(origin, -frame.up);
+                        float best = float.MaxValue; Vector3 point = Vector3.zero;
+                        foreach (var c in temp)
+                            if (c.Raycast(ray, out var hit, 30f) && hit.distance < best) { best = hit.distance; point = hit.point; }
+                        if (best < float.MaxValue) heights.Add(frame.InverseTransformPoint(point).y);
+                    }
+            }
+            finally { foreach (var c in temp) Object.DestroyImmediate(c); }
+            if (heights.Count == 0) return float.NaN;
+            heights.Sort();
+            return heights[heights.Count / 2];
         }
 
         // Sizes for the organizer models. They import at file scale 0.01 (B1, B2), so a fixed multiplier

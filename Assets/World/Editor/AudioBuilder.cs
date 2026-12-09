@@ -113,10 +113,11 @@ namespace Subject22.World
                 ("Radio.Morse", new[] { "Radio_Morse.mp3" }),
                 ("Music.Drum", new[] { "Music_Drum.mp3" }),
                 ("World.ClockTick", new[] { "Clock_Ticking.mp3" }),
-                ("World.Generator", new[] { "Generator_Running.mp3" }),
+                ("World.Generator", new[] { "Generator_Running.mp3" }),   // the church generator once started (FlagLoop)
                 ("World.Rat", new[] { "Rat_Squeak.mp3" }),                 // rats bolting in the Act I building (Rat)
-                ("World.GlassBreak", new[] { "Glass_Break.mp3" }),         // the lighthouse lamp smashed (LighthouseEnding)
-                ("World.BigFire", new[] { "Fire_Blazing.mp3" }),           // the signal fire on the lighthouse gallery   // the church generator once started (FlagLoop)
+                ("World.GlassBreak", new[] { "Glass_Break.mp3" }),         // the lighthouse lamp smashed
+                ("World.BigFire", new[] { "Fire_Blazing.mp3" }),           // the signal fire on the lighthouse gallery
+                ("World.FireIgnite", new[] { "Fire_Ignite.mp3" }),         // optional: lighting a fire
                 // Optional: the pause menu's hover tick and click (generated ones play until these files are added).
                 ("UI.Hover", new[] { "UI_Click.mp3" }),   // the same mouse click as select, played quieter on hover
                 ("UI.Click", new[] { "UI_Click.mp3" }),

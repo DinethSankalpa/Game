@@ -136,6 +136,8 @@ InitTestScene*.unity*
 /[Aa]ssets/LowpolyStreetPack.meta
 /[Aa]ssets/Forst/
 /[Aa]ssets/Forst.meta
+/[Aa]ssets/Coconut Palm Tree Pack/
+/[Aa]ssets/Coconut Palm Tree Pack.meta
 
 # Raw model downloads (the parts we use are extracted into Assets/Characters, Assets/Weapons).
 /3dmodels/
