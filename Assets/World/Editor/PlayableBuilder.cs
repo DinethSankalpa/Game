@@ -445,6 +445,13 @@ namespace Subject22.World
                 var b2 = StoneLibrary.RenderBounds(clock.gameObject);
                 clock.position += new Vector3(b.center.x - b2.center.x, b.min.y - b2.min.y, b.center.z - b2.center.z);
             }
+            if (clock != null && clock.name == "PickupModel")
+            {
+                // Play-test: the dial showed as a small ellipse, and there was no battery box on the back.
+                float restY = StoneLibrary.RenderBounds(clock.gameObject).min.y;
+                DressClock(clock);
+                clock.position += Vector3.up * (restY - StoneLibrary.RenderBounds(clock.gameObject).min.y);   // still lying on the boards
+            }
             if (clock == null) { ColliderTarget(m, Placeholder.Box); clock = m.Find("Placeholder"); }   // no clock model at all
             var beat = GetOrAdd<Subject22.Story.ClockBeat>(m.gameObject);
             beat.Configure(Item("Battery"), 2, clock != null ? clock : m);
@@ -453,6 +460,101 @@ namespace Subject22.World
             var floorAt = clock != null ? StoneLibrary.RenderBounds(clock.gameObject).center : m.position;
             AbandonedDressing.Debris(m.parent != null ? m.parent : m, "Clock_Rubble", new Vector3(floorAt.x, m.position.y, floorAt.z), 1.1f, 14, 22);
             return true;
+        }
+
+        /// <summary>Where the white dial is in Clock.jpg (a photo of a clock on a wall), as a texture scale and offset.</summary>
+        static readonly Vector2 DialScale = new Vector2(985f / 2654f, 1019f / 3868f), DialOffset = new Vector2(795f / 2654f, 1f - 2437f / 3868f);
+
+        /// <summary>
+        /// The clock model maps the whole photo onto its face, so the dial was a small ellipse in a white field. A disc
+        /// with just the dial (cropped by texture scale and offset) lies on the face, and a black battery box sits on the
+        /// back, where the close-up (ClockBeat) turns the clock over to show it. The face is the model's thinnest axis,
+        /// on its + side (ClockBeat shows +Z to the camera first).
+        /// </summary>
+        static void DressClock(Transform model)
+        {
+            foreach (var n in new[] { "Clock_Dial", "Clock_BatteryBox" })
+            {
+                var old = model.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
+            bool any = false;
+            var lb = new Bounds();
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, ((i & 4) >> 1) - 1));
+                    var lp = model.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (!any) { lb = new Bounds(lp, Vector3.zero); any = true; } else lb.Encapsulate(lp);
+                }
+            }
+            if (!any) return;
+            int thin = lb.size.z <= lb.size.x && lb.size.z <= lb.size.y ? 2 : lb.size.y <= lb.size.x ? 1 : 0;
+            var normal = thin == 2 ? Vector3.forward : thin == 1 ? Vector3.up : Vector3.right;
+            float dia = thin == 2 ? Mathf.Min(lb.size.x, lb.size.y) : thin == 1 ? Mathf.Min(lb.size.x, lb.size.z) : Mathf.Min(lb.size.y, lb.size.z);
+            var turn = Quaternion.FromToRotation(Vector3.forward, normal);
+            Vector3 Along(float t) { var c = lb.center; c[thin] = t; return c; }
+
+            // The dial.
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Clock/Textures/Clock.jpg");
+            var dialMat = WorldAssets.Get("M_Clock_Dial", Color.white, 0.55f, 0f);
+            if (tex != null) dialMat.SetTexture("_BaseMap", tex);
+            dialMat.SetTextureScale("_BaseMap", DialScale);
+            dialMat.SetTextureOffset("_BaseMap", DialOffset);
+            dialMat.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(dialMat);
+            var dial = new GameObject("Clock_Dial");
+            dial.transform.SetParent(model, false);
+            dial.transform.localPosition = Along(lb.max[thin] + dia * 0.004f);
+            dial.transform.localRotation = turn;
+            dial.transform.localScale = new Vector3(dia * 0.86f, dia * 0.86f, 1f);
+            dial.AddComponent<MeshFilter>().sharedMesh = DialDisc();
+            var dr = dial.AddComponent<MeshRenderer>();
+            dr.sharedMaterial = dialMat;
+            dr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // The battery box on the back, in the lower half, as on a real wall clock.
+            var black = WorldAssets.Get("M_Clock_BatteryBox", new Color(0.03f, 0.03f, 0.035f), 0.35f, 0.1f);
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "Clock_BatteryBox";
+            Object.DestroyImmediate(box.GetComponent<Collider>());
+            box.transform.SetParent(model, false);
+            float depth = dia * 0.07f;
+            box.transform.localRotation = turn;
+            box.transform.localPosition = Along(lb.min[thin] - depth * 0.5f) + turn * Vector3.down * (dia * 0.1f);
+            box.transform.localScale = new Vector3(dia * 0.34f, dia * 0.2f, depth);
+            box.GetComponent<Renderer>().sharedMaterial = black;
+        }
+
+        /// <summary>A flat disc of radius 0.5 facing +Z, UVs 0-1 across it (saved once).</summary>
+        static Mesh DialDisc()
+        {
+            const string path = "Assets/World/Prefabs/Generated/Clock_DialDisc.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh != null) return mesh;
+            WorldAssets.EnsureFolder("Assets/World/Prefabs/Generated");
+            const int n = 48;
+            var v = new List<Vector3> { Vector3.zero };
+            var uv = new List<Vector2> { new Vector2(0.5f, 0.5f) };
+            var tri = new List<int>();
+            for (int i = 0; i <= n; i++)
+            {
+                float a = i / (float)n * Mathf.PI * 2f;
+                var p = new Vector3(Mathf.Cos(a) * 0.5f, Mathf.Sin(a) * 0.5f, 0f);
+                v.Add(p); uv.Add(new Vector2(p.x + 0.5f, p.y + 0.5f));
+                if (i > 0) { tri.Add(0); tri.Add(i + 1); tri.Add(i); }   // clockwise seen from +Z
+            }
+            mesh = new Mesh { name = "Clock_DialDisc" };
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0);
+            var normals = new Vector3[v.Count];
+            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.forward;
+            mesh.normals = normals;
+            mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
         }
 
         // ------------------------------------------------------------------ hand lights (TODO P5, B3)

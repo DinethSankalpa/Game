@@ -213,10 +213,16 @@ namespace Subject22.World
             return n;
         }
 
+        /// <summary>Name of the point beside a bunker bed (+ "_" + the bed's name) where the objective marker shows, not on top of the bed.</summary>
+        public const string SideMarker = "Marker_SleepSide";
+
         static bool Sleep(GameObject bed, string label)
         {
-            var old = bed.transform.Find("SleepSpot");
-            if (old != null) Object.DestroyImmediate(old.gameObject);
+            foreach (var n in new[] { "SleepSpot", SideMarker + "_" + bed.name })
+            {
+                var old = bed.transform.Find(n);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
             // A grey-box bedroll has its own collider: the spot goes straight on it.
             var own = bed.GetComponent<Collider>();
             if (own != null && own.enabled && !own.isTrigger)
@@ -224,18 +230,39 @@ namespace Subject22.World
                 if (bed.GetComponent<Subject22.Story.SleepSpot>() == null) bed.AddComponent<Subject22.Story.SleepSpot>();
                 return true;
             }
+            // Play-test: E didn't sleep. The spot was a small box inside the bed, hidden behind the bed's own colliders,
+            // which belong to no interactable. The whole bed is the sleep spot now: aiming at any part of it works.
+            if (bed.GetComponent<Subject22.Story.SleepSpot>() == null) bed.AddComponent<Subject22.Story.SleepSpot>();
             var b = PrefabDressing.Bounds(bed);
-            var go = new GameObject("SleepSpot");
-            go.transform.SetParent(bed.transform, true);
-            go.transform.position = b.center;
-            go.transform.rotation = Quaternion.identity;
-            var lossy = bed.transform.lossyScale;
-            var box = go.AddComponent<BoxCollider>();
-            // The mattress area only (70% of the footprint, lower half): clear of the player's spawn beside the bed.
-            var size = new Vector3(b.size.x * 0.7f, Mathf.Max(0.3f, b.size.y * 0.5f), b.size.z * 0.7f);
-            go.transform.position = new Vector3(b.center.x, b.min.y + size.y * 0.5f, b.center.z);
-            box.size = new Vector3(size.x / Mathf.Max(0.01f, Mathf.Abs(lossy.x)), size.y / Mathf.Max(0.01f, Mathf.Abs(lossy.y)), size.z / Mathf.Max(0.01f, Mathf.Abs(lossy.z)));
-            go.AddComponent<Subject22.Story.SleepSpot>();
+            bool solid = false;
+            foreach (var c in bed.GetComponentsInChildren<Collider>()) if (c.enabled && !c.isTrigger) solid = true;
+            if (!solid)
+            {
+                // No collider on the model at all: one over the mattress to aim at.
+                var go = new GameObject("SleepSpot");
+                go.transform.SetParent(bed.transform, true);
+                go.transform.rotation = Quaternion.identity;
+                var lossy = bed.transform.lossyScale;
+                var size = new Vector3(b.size.x * 0.9f, Mathf.Max(0.3f, b.size.y * 0.6f), b.size.z * 0.9f);
+                go.transform.position = new Vector3(b.center.x, b.min.y + size.y * 0.5f, b.center.z);
+                go.AddComponent<BoxCollider>().size = new Vector3(size.x / Mathf.Max(0.01f, Mathf.Abs(lossy.x)),
+                    size.y / Mathf.Max(0.01f, Mathf.Abs(lossy.y)), size.z / Mathf.Max(0.01f, Mathf.Abs(lossy.z)));
+            }
+
+            // The objective marker goes beside the bed, on its open long side, at mattress height.
+            Physics.SyncTransforms();
+            var across = b.size.x < b.size.z ? Vector3.right : Vector3.forward;
+            float half = (b.size.x < b.size.z ? b.size.x : b.size.z) * 0.5f;
+            var mid = new Vector3(b.center.x, b.min.y + Mathf.Min(0.6f, b.size.y * 0.8f), b.center.z);
+            float Room(Vector3 dir)
+            {
+                var from = mid + dir * (half + 0.05f);
+                return Physics.Raycast(from, dir, out var h, 3f, ~0, QueryTriggerInteraction.Ignore) ? h.distance : 3f;
+            }
+            var side = Room(across) >= Room(-across) ? across : -across;
+            var marker = new GameObject(SideMarker + "_" + bed.name);   // one per bed: the objectives find it by name
+            marker.transform.SetParent(bed.transform, true);
+            marker.transform.position = mid + side * (half + 0.45f);
             return true;
         }
 

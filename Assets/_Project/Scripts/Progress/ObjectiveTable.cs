@@ -72,7 +72,7 @@ namespace Subject22.Progress
             // Playtest: the marker leads to the two-storey house, not to the clock; follow the ticking inside.
             Zone("a1_clock", 1, "Find the ticking clock in the two-storey house and take its batteries", "ClockBuilding_2Storey", 9f, "act1_clock_batteries"),
             Flag("a1_radio", 1, "Go back to the bunker and try the radio", "Prop_WarRadio", 0f, "act1_radio_tested"),
-            Flag("a1_sleep", 1, "Sleep in the bunker bed (hold E)", "FG_Prop_Bed_A", 0f, "act1_slept"),
+            Flag("a1_sleep", 1, "Sleep in the bunker bed (hold E)", "Marker_SleepSide_FG_Prop_Bed_A", 0f, "act1_slept"),   // beside the bed, not on it (play-test)
 
             // Act II (level 3 to 4)
             Flag("a2_camp", 2, "Find the camp in the woods", "Camp_ActII", 40f, "area_camp"),
@@ -80,7 +80,7 @@ namespace Subject22.Progress
             // GDD: the sword, 5 scrap and 15 wires are in the bag by the camp generator (locked until the wolf is dead).
             Item("a2_sword", 2, "Search the bag by the camp generator", "Loot_Bag_5Scrap_15Wires", "RustySword"),
             Flag("a2_antenna", 2, "Repair the antenna", "Interact_AntennaJunction", 0f, "antennajunction_done"),
-            Flag("a2_sleep", 2, "Sleep in the bunker bed (hold E)", "FG_Prop_Bed_A", 0f, "act2_slept"),
+            Flag("a2_sleep", 2, "Sleep in the bunker bed (hold E)", "Marker_SleepSide_FG_Prop_Bed_A", 0f, "act2_slept"),
 
             // Act III (level 4 to 5)
             Item("a3_torch", 3, "Take the firetorch at the cave entrance", "Pickup_Firetorch", "Firetorch"),

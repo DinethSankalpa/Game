@@ -162,6 +162,11 @@ namespace Subject22.World
                 var beat = clock.GetComponent<Subject22.Story.ClockBeat>();
                 r.Check(beat != null, "the clock has no ClockBeat (pick up, close-up, take the batteries out) - run step 8");
                 if (beat != null) r.Check(beat.Battery != null && beat.Model != null, "ClockBeat has no battery item or no clock model");
+                if (beat != null && beat.Model != null && beat.Model.name == "PickupModel")
+                {
+                    r.Check(beat.Model.Find("Clock_Dial") != null, "the Act I clock has no dial disc on its face (play-test: the dial was a small ellipse, run step 8)");
+                    r.Check(beat.Model.Find("Clock_BatteryBox") != null, "the Act I clock has no battery box on its back (run step 8)");
+                }
                 r.Check(clock.GetComponentInChildren<Subject22.Items.Pickup>(true) == null, "the clock is still a plain battery pickup");
                 r.Check(GameObject.Find("Clock_Rubble") != null, "no rubble round the clock");
             }
@@ -695,6 +700,22 @@ namespace Subject22.World
                     r.Check(Vector2.Distance(bp, CaveBuilder.CampClear) >= CaveBuilder.CampClearRadius,
                             $"{bo.name} lies in the cave-exit camp between the campfire and the bedroll (run step 2)");
                 }
+
+            // The starting bunker's bed: aiming at any part of it offers Sleep, and its marker stands beside it (play-test).
+            var startBed = GameObject.Find("Zone01_StartingBunker/Bunker_RealProps/FG_Prop_Bed_A");
+            if (startBed != null)
+            {
+                r.Check(startBed.GetComponent<Subject22.Story.SleepSpot>() != null, "the starting bunker bed isn't a sleep spot itself (aiming at the bed won't offer Sleep, run step 6)");
+                var side = startBed.transform.Find(BunkerDressing.SideMarker + "_FG_Prop_Bed_A");
+                r.Check(side != null, "the starting bunker bed has no marker point beside it (run step 6)");
+                if (side != null)
+                {
+                    var bedB = PrefabDressing.Bounds(startBed);
+                    var sp = side.position;
+                    bool outside = sp.x < bedB.min.x || sp.x > bedB.max.x || sp.z < bedB.min.z || sp.z > bedB.max.z;
+                    r.Check(outside && !Physics.CheckSphere(sp, 0.15f, ~0, QueryTriggerInteraction.Ignore), "the starting bunker bed's marker isn't in the open beside the bed");
+                }
+            }
 
             // The cave-exit camp's sleeping bag lies on the ground, not on the bedroll it replaced (play-test session 1).
             var campBag = GameObject.Find("Campsite2_RockShelter/SleepingBag");

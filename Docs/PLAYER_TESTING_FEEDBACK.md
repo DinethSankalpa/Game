@@ -43,14 +43,14 @@ Other notes on the opening:
 - [ ] Animate each new objective (a pop or blink at the top of the screen) so players notice it.
 - [ ] Close the hatch automatically when going out, so the player has to open it to get back in.
 - [ ] Climbing down the ladder with S sometimes doesn't work.
-- [ ] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work.
+- [x] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work. _(Fixed in `fix/story-loot-hold-check`: the whole bed is the sleep spot; the objective marker stands beside it.)_
 
 ### The clock and the batteries
 
 - [x] A battery came out of a normal loot box. Batteries are rare; they must never be in normal loot boxes. That's the whole point of finding the clock. _(Fixed in `fix/story-loot-hold-check`: no crate mix has batteries; Verify checks every pickup and creature drop.)_
-- [ ] The clock face shows as a small ellipse that doesn't cover the whole white face. Fix it.
-- [ ] There's no black battery box behind the clock. Attach a small black box behind it.
-- [ ] After taking the batteries, don't just say "take the green lantern" (there is no green lantern in the game). Say something like "Ah, here are the batteries. We can head home now", so players follow the story.
+- [x] The clock face shows as a small ellipse that doesn't cover the whole white face. Fix it. _(Fixed in `fix/story-loot-hold-check`: a disc with just the dial covers the face.)_
+- [x] There's no black battery box behind the clock. Attach a small black box behind it. _(Fixed in `fix/story-loot-hold-check`.)_
+- [x] After taking the batteries, don't just say "take the green lantern" (there is no green lantern in the game). Say something like "Ah, here are the batteries. We can head home now", so players follow the story. _(Fixed in `fix/story-loot-hold-check`: he says "Two batteries. Still good. That's what I came for. Let's go home." (VOICE_LINES A1_23).)_
 - [ ] The tester was offered sleep in the bunker at this point, which is wrong. See the new Act II order below.
 
 ### Loot and props
