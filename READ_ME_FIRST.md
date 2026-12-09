@@ -129,6 +129,11 @@ model files with their textures (`Models/<name>/`, textures cut to 1024 px) that
 `Assets/` were made from. Use them to re-import a model or a sound; see `SourceAssets/README.md` for which game
 asset each one became. The team's raw downloads (`3dmodels/`, `sounds/`, `cutscene/`) stay out of git.
 
+**Hand edits are kept.** Objects moved under `Hand_Placed` (**Subject 22 > Keep Selected As Hand-Placed**) are never
+touched by a builder: the two camp tents are kept there with their hand-set rotations. Hand-sculpted ground on
+island 1 (for example the rise by the bunker) is kept by step 1 while **Subject 22 > Keep Island 1 Hand-Sculpted
+Heights** is ticked (the default); untick it only to regenerate the ground from the code.
+
 **Testing.** **Esc > Developer mode: ON** shows toggles for free roam (no act gates), fly (V, G), one-hit kills,
 quick travel (F2-F12) and developer keys (F1 help, J completes the objective). It is off at every start.
 The save file is `save_2042.json` in `%USERPROFILE%/AppData/LocalLow/<company>/<product>/`; delete it to test
