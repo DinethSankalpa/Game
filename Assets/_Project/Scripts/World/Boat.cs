@@ -1,3 +1,4 @@
+using Subject22.Items;
 using Subject22.Interaction;
 using Subject22.Player;
 using Subject22.Story;
@@ -68,6 +69,12 @@ namespace Subject22.World
         public float HalfLength => halfLength;
         public float HalfWidth => halfWidth;
         public float WaterY => waterY;
+        /// <summary>True while the player sits in a boat (location limits leave them alone then).</summary>
+        public static bool Riding { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRiding() => Riding = false;
+
         public Vector3 SeatWorld => transform.TransformPoint(seatLocal);
 
         /// <summary>Used by the world build (step 8).</summary>
@@ -99,10 +106,21 @@ namespace Subject22.World
         {
             if (_broken) return "Wrecked";
             if (!ActOpen) return "I've no reason to take the boat out yet.";
+            if (!HasPaddle(interactor)) return "No paddles. I could make one at the camp's toolbox.";
             return "Board the boat";
         }
 
-        public bool CanInteract(PlayerInteractor interactor) => !_broken && !_aboard && ActOpen && interactor != null;
+        public bool CanInteract(PlayerInteractor interactor) => !_broken && !_aboard && ActOpen && interactor != null && HasPaddle(interactor);
+
+        /// <summary>Play-test: the boat has no paddles; he crafts one at the cave-exit camp first.</summary>
+        static bool HasPaddle(PlayerInteractor interactor)
+        {
+            if (!LocationRestrictions.Enforced) return true;
+            var bag = interactor != null ? interactor.Inventory : null;
+            if (bag == null) return false;
+            foreach (var kv in bag.Items) if (kv.Key != null && kv.Key.name == "Paddle" && kv.Value > 0) return true;
+            return false;
+        }
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -129,7 +147,7 @@ namespace Subject22.World
             _cc.enabled = false;
             _interactor.enabled = false;
             _player.SetPositionAndRotation(SeatWorld, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
-            _aboard = true;
+            _aboard = true; Riding = true;
             _speed = 0f;
             if (lantern != null) lantern.enabled = true;
             StoryState.Set("act4_boat_boarded");
@@ -138,7 +156,7 @@ namespace Subject22.World
         /// <summary>Hand the player back to walking, wherever they are now.</summary>
         void Release()
         {
-            _aboard = false;
+            _aboard = false; Riding = false;
             _speed = 0f;
             if (_player == null) return;
             if (_cc != null) _cc.enabled = true;
@@ -158,7 +176,18 @@ namespace Subject22.World
 
             // Moved away some other way (a dev teleport, a checkpoint load): just let go.
             if (_player == null || (_player.position - SeatWorld).sqrMagnitude > 16f) { Release(); return; }
-            if (_striking) return;   // the crocodile is coming in: hold still until it hits
+            if (_striking)
+            {
+                // The crocodile is coming in: hold still and turn the view to it (play-test: show the crocodile).
+                var croc = FindAnyObjectByType<CrocodileAmbush>();
+                if (croc != null)
+                {
+                    Vector3 to = croc.Position - _player.position; to.y = 0f;
+                    if (to.sqrMagnitude > 0.01f)
+                        _player.rotation = Quaternion.RotateTowards(_player.rotation, Quaternion.LookRotation(to), 140f * Time.deltaTime);
+                }
+                return;
+            }
 
             var kb = Keyboard.current;
             bool input = kb != null && _fpc.InputEnabled && Cursor.lockState == CursorLockMode.Locked;
@@ -301,8 +330,35 @@ namespace Subject22.World
                 fpc.SetStableGround(landing);
             }
             ScreenUI.Flash(new Color(0.75f, 0.85f, 0.9f), 0.05f, 0.6f);
-            ScreenUI.Say(new[] { "Something hit the hull-!", "It's going down. I have to swim for it." });
+            Losses(player);
+            ScreenUI.Say(new[] { "Shit! The boat!", "Lost the paddle... the food... Swim. Just swim!" });
             _sinkT = 0f;
+        }
+
+        /// <summary>
+        /// Play-test: the attack costs the paddle and all the food but two cans, and leaves him at 18% health.
+        /// </summary>
+        static void Losses(Transform player)
+        {
+            if (player == null) return;
+            var bag = player.GetComponent<Inventory>();
+            if (bag != null)
+            {
+                int keepCans = 2;
+                foreach (var kv in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<ItemDefinition, int>>(bag.Items))
+                {
+                    var item = kv.Key;
+                    if (item == null) continue;
+                    if (item.name == "Paddle") { bag.Remove(item, kv.Value); continue; }
+                    if (item.Category != ItemCategory.Food) continue;
+                    int keep = item.name == "CanOfFood" ? Mathf.Min(keepCans, kv.Value) : 0;
+                    if (item.name == "CanOfFood") keepCans -= keep;
+                    if (kv.Value > keep) bag.Remove(item, kv.Value - keep);
+                }
+            }
+            var survivor = player.GetComponent<Survivor>();
+            if (survivor != null) survivor.SetLevel(survivor.Level, survivor.Max * 0.18f);
+            ScreenUI.Hint("Lost: the paddle and all the food but two cans.", 4f);
         }
 
         void Sink()

@@ -43,6 +43,14 @@ namespace Subject22.Items
         public UnityEvent OnPickedUp => onPickedUp;
         public IReadOnlyList<ItemAmount> Items => items;
 
+        /// <summary>Set up from code (runtime loot spots).</summary>
+        public void Configure(List<ItemAmount> list, string prompt, float hold)
+        {
+            items = list;
+            customPrompt = prompt;
+            holdDuration = hold;
+        }
+
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (Locked && !_taken) return lockedPrompt;

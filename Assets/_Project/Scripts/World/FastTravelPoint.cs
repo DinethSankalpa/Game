@@ -97,6 +97,8 @@ namespace Subject22.World
         public string BlockReason()
         {
             if (!Found) return "You haven't found this camp yet.";
+            var story = StoryBeats.TravelBlock(id);   // Act V: only the camp the story is heading for
+            if (story != null) return story;
             if (!SystemOpen) return "Fast travel opens at the church bunker.";
             if (LocationRestrictions.Enforced && !ActGate.ActReached(opensAtAct)) return "Not yet.";
             if (closedAtAct > 0 && ActGate.ActReached(closedAtAct)) return "There's no way back there now.";
@@ -124,9 +126,11 @@ namespace Subject22.World
                 if (traversal != null) traversal.Cancel();
                 fpc.Teleport(arrival + Vector3.up * 0.05f, arrivalYaw);
                 if (id == "church_bunker" && ActGate.ActReached(5) && !ActGate.ActReached(7) &&
-                    StoryState.Has("obj_a5_flood") && !StoryState.Has(burialSeen))
-                    CutsceneVideo.TryPlay(fpc, "burial_of_the_girl", () => StoryState.Set(burialSeen),
-                        (2f, "Rest in peace."));
+                    StoryState.Has(StoryBeats.BunkerFloodedFlag) && !StoryState.Has(burialSeen))
+                {
+                    if (!CutsceneVideo.TryPlay(fpc, "burial_of_the_girl", () => StoryState.Set(burialSeen), (2f, "Rest in peace.")))
+                    { ScreenUI.Say("Rest in peace."); StoryState.Set(burialSeen); }
+                }
             }, 0.5f, 0.9f);
         }
 

@@ -95,21 +95,34 @@ namespace Subject22.Progress
             Reach("a3_exit", 3, "Find the way out of the cave", "Marker_CaveMouth_Exit_BearAmbush", 4f),
             Kill("a3_bear", 3, "Kill the bear", "Creature_BearBoss", 0f, "act3_bear_defeated"),
 
-            // Act IV (level 5 to 6)
-            Flag("a4_shelter", 4, "Make camp at the rock shelter", "FastTravel_rock_shelter", 0f, "camp_rock_shelter"),
-            Flag("a4_boat", 4, "Take the boat across the lake", "Boat_ActIV", 0f, "act4_boat_boarded"),
+            // Act IV (level 5 to 6). Play-test order: camp at the cave exit, craft a paddle, row (the crocodile wrecks the
+            // boat), swim, the bow on the shore, the mountain, the church (the cables), the bunker: dark, the smell; wire
+            // the fuse box, connect and start the generator up top, switch the fuse on for light; the batteries.
+            Flag("a4_shelter", 4, "Make camp at the cave-exit shelter", "FastTravel_rock_shelter", 0f, "camp_rock_shelter"),
+            Item("a4_paddle", 4, "Craft a paddle at the camp's toolbox (wood and tape)", "Crafting_rock_shelter", "Paddle", "act4_boat_boarded"),
+            Flag("a4_boat", 4, "Row the boat across the lake", "Boat_ActIV", 0f, "act4_boat_boarded"),
+            Flag("a4_swim", 4, "Swim to the far shore", "Pickup_MakeshiftBow_ShoreCorpse", 0f, Subject22.World.CrocodileAmbush.SurvivedFlag),
+            Item("a4_bow", 4, "Search the body on the shore", "Pickup_MakeshiftBow_ShoreCorpse", "MakeshiftBow"),
             Flag("a4_church", 4, "Climb the mountain to the church", "Zone06_Church", 30f, "area_summit_church"),
-            Flag("a4_bunker", 4, "Find the bunker by the church", "FastTravel_church_bunker", 0f, "camp_church_bunker"),
-            // Playtest: the bunker is dark until it's powered (BunkerPower).
-            Flag("a4_generator", 4, "Start the generator next to the bunker hatch", "Interact_CableConnector", 0f, "church_generator_on"),
-            Flag("a4_power", 4, "Wire up the electric box inside the bunker", "Interact_ElectricBox", 0f, "church_bunker_power"),
+            Item("a4_cables", 4, "Search the church", "Pickup_ConnectorCables", "ConnectorCables", Subject22.World.BunkerPower.WiredFlag),
+            Flag("a4_bunker", 4, "Go down into the bunker by the church", "FastTravel_church_bunker", 0f, Subject22.World.BunkerPower.EnteredFlag),
+            Flag("a4_fusebox", 4, "Wire the cables to the fuse box", "Interact_ElectricBox", 0f, Subject22.World.BunkerPower.WiredFlag),
+            Flag("a4_generator", 4, "Connect the cable to the generator up top and start it", "Interact_CableConnector", 0f, Subject22.World.BunkerPower.GeneratorFlag),
+            Flag("a4_power", 4, "Switch on the fuse box", "Interact_ElectricBox", 0f, Subject22.World.BunkerPower.PowerFlag),
+            Flag("a4_batteries", 4, "Search the bunker", "Loot_2Batteries_Tape_Wires", 0f, Story.StoryBeats.BatteriesFlag),
+            Item("a4_crowbar", 4, "Take the crowbar", "Pickup_Crowbar_T1", "Crowbar"),
 
-            // Act V (level 6)
-            Reach("a5_lamp", 5, "Take the green lamp", "Prop_GreenLamp_Base", 2.5f),
-            Reach("a5_flood", 5, "Swim the flooded cave shortcut", "Marker_FloodLine_ActV", 5f),
-            Reach("a5_rest", 5, "Rest at the church bunker", "FastTravel_church_bunker", 4f),
+            // Act V (level 6). Play-test order: fast travel to the cave-exit camp, rain, sleep; the cave is flooded, swim
+            // through; home is flooded too (the radio is gone); fast travel to the church bunker, bury the girl, sleep.
+            Flag("a5_travel", 5, "Fast travel to the cave-exit camp (open the map with M, hold Space)", "FastTravel_rock_shelter", 0f, Story.StoryBeats.ArrivedCampFlag),
+            Flag("a5_sleep", 5, "Sleep till morning", "FastTravel_rock_shelter", 0f, "slept_a5_sleep"),
+            Reach("a5_flood", 5, "Swim through the flooded cave", "Marker_FloodLine_ActV", 5f),
+            Flag("a5_home", 5, "Go home to the bunker", "FastTravel_bunker", 0f, Story.StoryBeats.BunkerFloodedFlag),
+            Flag("a5_church", 5, "Fast travel to the church bunker", "FastTravel_church_bunker", 0f, Story.StoryBeats.BurialFlag),
+            Flag("a5_rest", 5, "Sleep in the church bunker", "FastTravel_church_bunker", 0f, "slept_a5_rest"),
 
             // Act VI (level 6 to 7)
+            Flag("a6_bath", 6, "Wash in the pond by the waterfall", "Water_LedgePond", 0f, Story.StoryBeats.BathFlag),
             Reach("a6_ledge", 6, "Climb down the waterfall to the eagle ledge", "Spawn_Eagle_Descent", 6f),
             Kill("a6_ledge_eagle", 6, "Fight off the eagle on the ledge", "Spawn_Eagle_Descent", 0f, "act6_descent_eagle_defeated"),
             Item("a6_hook", 6, "Take the grappling hook", "Pickup_GrapplingHook_Y65", "GrapplingHook"),

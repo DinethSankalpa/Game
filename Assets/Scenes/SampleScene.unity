@@ -232883,7 +232883,7 @@ MonoBehaviour:
     description: Five arrows from scrap tips and straight branches. Needs a bow to be worth making.
     inputs:
     - item: {fileID: 11400000, guid: 4fb5bae73fe840d2be803487944bd28e, type: 2}
-      amount: 2
+      amount: 1
     - item: {fileID: 11400000, guid: c0c8a5602a9445bc9a64c127e886b6a3, type: 2}
       amount: 1
     output: {fileID: 11400000, guid: bad78818f4c845bf88c793397f9bd754, type: 2}
@@ -232891,32 +232891,27 @@ MonoBehaviour:
     minLevel: 0
     needsAny:
     - {fileID: 11400000, guid: bbbd62d1c32645eab187205f665db9db, type: 2}
-    - {fileID: 11400000, guid: 16e25e3940374e97a35db0504f77c099, type: 2}
   - id: bandage
     label: Bandage
     description: Tape wound into a dressing. Heals with H.
     inputs:
     - item: {fileID: 11400000, guid: e26c274112f44facbd7ff83d98578da5, type: 2}
-      amount: 2
+      amount: 1
     output: {fileID: 11400000, guid: 3fdbd1e97db24ac8a31bd7a431cb9a56, type: 2}
     outputCount: 1
     minLevel: 0
     needsAny: []
-  - id: sword_bow
-    label: Sword-Bow Hybrid
-    description: 'The rusty sword lashed to the bow: a 40 / 60 blade that also shoots (hold RMB, LMB). Uses up the sword and the bow.'
+  - id: paddle
+    label: Paddle
+    description: Boards lashed with tape into a paddle, to row the boat.
     inputs:
-    - item: {fileID: 11400000, guid: 723150fe0d894799aeeadcbc87172756, type: 2}
-      amount: 1
-    - item: {fileID: 11400000, guid: bbbd62d1c32645eab187205f665db9db, type: 2}
-      amount: 1
-    - item: {fileID: 11400000, guid: e26c274112f44facbd7ff83d98578da5, type: 2}
+    - item: {fileID: 11400000, guid: 4fb5bae73fe840d2be803487944bd28e, type: 2}
       amount: 4
-    - item: {fileID: 11400000, guid: c0c8a5602a9445bc9a64c127e886b6a3, type: 2}
-      amount: 2
-    output: {fileID: 11400000, guid: 16e25e3940374e97a35db0504f77c099, type: 2}
+    - item: {fileID: 11400000, guid: e26c274112f44facbd7ff83d98578da5, type: 2}
+      amount: 1
+    output: {fileID: 11400000, guid: d3c64e5cb32209d4aaf395cee0ffdf67, type: 2}
     outputCount: 1
-    minLevel: 7
+    minLevel: 0
     needsAny: []
 --- !u!114 &1045114665
 MonoBehaviour:
@@ -232949,7 +232944,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 30c00562779946eba2e8078618e6e840, type: 2}
   - {fileID: 11400000, guid: e2155ed17c2d4526a8f67487d6212274, type: 2}
   - {fileID: 11400000, guid: 723150fe0d894799aeeadcbc87172756, type: 2}
-  - {fileID: 11400000, guid: 16e25e3940374e97a35db0504f77c099, type: 2}
   - {fileID: 11400000, guid: bbbd62d1c32645eab187205f665db9db, type: 2}
   - {fileID: 11400000, guid: 80e7c8d6be224fa6a1d31568962d2faa, type: 2}
   - {fileID: 11400000, guid: 69cbee451f724bad8a5d33a4dc886376, type: 2}
@@ -481971,7 +481965,7 @@ Transform:
   m_GameObject: {fileID: 2798761536957346390}
   serializedVersion: 2
   m_LocalRotation: {x: 0.6963643, y: -0.12278784, z: -0.12278784, w: -0.6963643}
-  m_LocalPosition: {x: -27.079567, y: -0.2920723, z: -48.170868}
+  m_LocalPosition: {x: -31.36633, y: -0.2920723, z: -48.387604}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -489497,7 +489491,7 @@ Transform:
   m_GameObject: {fileID: 5503724100013413582}
   serializedVersion: 2
   m_LocalRotation: {x: -0.74894845, y: -0.022956716, z: 0.020289114, w: 0.6619196}
-  m_LocalPosition: {x: 1.5876169, y: 0.36868, z: -2.2531433}
+  m_LocalPosition: {x: 1.5876169, y: 0.5086794, z: -2.2531433}
   m_LocalScale: {x: 16.329967, y: 16.32997, z: 16.329967}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -503565,7 +503559,7 @@ Transform:
   m_GameObject: {fileID: 8452669611045877924}
   serializedVersion: 2
   m_LocalRotation: {x: 0.74282676, y: 0.12672052, z: 0.09769267, w: -0.65008193}
-  m_LocalPosition: {x: -0.026306152, y: 0.39749908, z: 0.04069519}
+  m_LocalPosition: {x: -0.026306152, y: 0.38749695, z: 0.04069519}
   m_LocalScale: {x: 16.329948, y: 16.32995, z: 16.329948}
   m_ConstrainProportionsScale: 0
   m_Children: []

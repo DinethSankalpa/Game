@@ -70,23 +70,28 @@ namespace Subject22.Story
             col.center = new Vector3(0f, 0.25f, 0f);
             col.size = new Vector3(0.9f, 0.55f, 0.6f);
 
-            // Gold sparkle: a main (story) loot box.
+            _glow = GoldGlow(transform, new Vector3(0.8f, 0.1f, 0.5f));
+        }
+
+        /// <summary>A gold sparkle over a story loot spot (a box of the given size), shared with other story props.</summary>
+        public static ParticleSystem GoldGlow(Transform parent, Vector3 area, bool white = false)
+        {
             var g = new GameObject("Box_Glow");
-            g.transform.SetParent(transform, false);
+            g.transform.SetParent(parent, false);
             g.transform.localPosition = new Vector3(0f, 0.5f, 0f);
-            _glow = g.AddComponent<ParticleSystem>();
-            var main = _glow.main;
-            main.startColor = new Color(1f, 0.8f, 0.25f, 0.9f);
+            var glow = g.AddComponent<ParticleSystem>();
+            var main = glow.main;
+            main.startColor = white ? new Color(0.95f, 0.95f, 1f, 0.7f) : new Color(1f, 0.8f, 0.25f, 0.9f);
             main.startSize = 0.05f;
             main.startLifetime = 1.4f;
             main.startSpeed = 0.25f;
             main.maxParticles = 60;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var em = _glow.emission; em.rateOverTime = 18f;
-            var sh = _glow.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.8f, 0.1f, 0.5f);
+            var em = glow.emission; em.rateOverTime = 18f;
+            var sh = glow.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = area;
             var r = g.GetComponent<ParticleSystemRenderer>();
             var pm = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
-            pm.SetColor("_BaseColor", new Color(1f, 0.85f, 0.35f, 1f));
+            pm.SetColor("_BaseColor", white ? new Color(0.9f, 0.92f, 1f, 1f) : new Color(1f, 0.85f, 0.35f, 1f));
             pm.SetTexture("_BaseMap", SoftDot());
             pm.SetFloat("_Surface", 1f);
             pm.SetFloat("_Blend", 2f);   // additive
@@ -96,6 +101,7 @@ namespace Subject22.Story
             pm.SetInt("_ZWrite", 0);
             pm.renderQueue = 3000;
             r.sharedMaterial = pm;
+            return glow;
         }
 
         static Texture2D _dot;
@@ -171,11 +177,6 @@ namespace Subject22.Story
             return def != null && interactor != null && interactor.Inventory != null && interactor.Inventory.Has(def);
         }
 
-        static ItemDefinition Find(string id)
-        {
-            foreach (var d in Resources.FindObjectsOfTypeAll<ItemDefinition>())
-                if (d != null && (d.Id == id || d.name == id)) return d;
-            return null;
-        }
+        static ItemDefinition Find(string id) => ItemCatalog.Find(id);
     }
 }

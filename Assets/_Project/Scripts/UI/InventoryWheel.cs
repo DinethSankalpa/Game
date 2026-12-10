@@ -15,7 +15,7 @@ namespace Subject22.UI
     /// - a weapon becomes the one in hand (PlayerCombat.Preferred)
     /// - food is eaten, a bandage is used (through Inventory, so Survivor heals and stamina refills)
     /// - a light (electric torch, lantern, firetorch) switches to the next light, like F
-    /// Materials (scrap, wire, tape …) are listed under the wheel. Releasing with nothing selected just closes it.
+    /// Stackable loot without a slot is listed beside the wheel. Releasing with nothing selected just closes it.
     /// </summary>
     public sealed class InventoryWheel : MonoBehaviour
     {
@@ -37,8 +37,10 @@ namespace Subject22.UI
         Vector2 _aim;
         int _selected = -1;
         readonly List<ItemDefinition> _slots = new List<ItemDefinition>();
+        readonly List<KeyValuePair<ItemDefinition, int>> _loot = new List<KeyValuePair<ItemDefinition, int>>();
+        Vector2 _lootScroll;
         Texture2D _ring, _disc;
-        GUIStyle _name, _body, _small, _slotText;
+        GUIStyle _name, _body, _small, _slotText, _equippedTag, _lootTitle, _lootLabel, _lootCount;
 
         public bool IsOpen => _open;
         /// <summary>True while any wheel is open (other HUD pieces hide).</summary>
@@ -71,6 +73,8 @@ namespace Subject22.UI
 
             // Selection follows the mouse direction (the cursor stays locked).
             _aim += mouse.delta.ReadValue() * new Vector2(1f, -1f);
+            // The cursor is locked at the centre, so scrolling must work away from the panel itself.
+            _lootScroll.y = Mathf.Max(0f, _lootScroll.y - mouse.scroll.ReadValue().y * 0.4f);
             if (_aim.magnitude > 120f) _aim = _aim.normalized * 120f;
             _selected = -1;
             if (_slots.Count > 0 && _aim.magnitude > 30f)
@@ -86,6 +90,7 @@ namespace Subject22.UI
         void Open()
         {
             Refresh();
+            _lootScroll = Vector2.zero;
             _open = true;
             AnyOpen = true;
             _aim = Vector2.zero;
@@ -162,6 +167,11 @@ namespace Subject22.UI
             _body.normal.textColor = new Color(0.82f, 0.8f, 0.74f);
             _small = new GUIStyle(_body) { fontSize = 11 };
             _slotText = new GUIStyle(_name) { fontSize = 11 };
+            _equippedTag = new GUIStyle(_small) { fontSize = 9, wordWrap = false };
+            _lootTitle = new GUIStyle(_small) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
+            _lootTitle.normal.textColor = new Color(0.96f, 0.8f, 0.42f);
+            _lootLabel = new GUIStyle(_body) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
+            _lootCount = new GUIStyle(_lootLabel) { alignment = TextAnchor.MiddleRight };
         }
 
         Texture2D _wedge;
@@ -196,10 +206,28 @@ namespace Subject22.UI
         {
             if (!_open) return;
             Styles();
-            var c = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            _loot.Clear();
+            foreach (var entry in _bag.Items)
+                if (entry.Value > 0 && !entry.Key.IsUnique && !_slots.Contains(entry.Key)) _loot.Add(entry);
+            _loot.Sort((a, b) => string.Compare(a.Key.DisplayName, b.Key.DisplayName, System.StringComparison.OrdinalIgnoreCase));
+            float panelWidth = Mathf.Clamp(Screen.width * 0.24f, 138f, 210f);
+            float panelX = Screen.width - panelWidth - 20f;
+            float wheelRight = _loot.Count > 0 ? panelX - 12f : Screen.width;
             float outer = radius + 80f;
-
+            float scale = Mathf.Min(1f, wheelRight / (outer * 2f + 30f), Screen.height / (outer * 2f + 82f));
+            var c = new Vector2(Mathf.Min(Screen.width * 0.5f, wheelRight - (outer + 12f) * scale), Screen.height * 0.5f);
             Tint(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.3f), Texture2D.whiteTexture);
+
+            var matrix = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(Vector2.one * scale, c);
+            DrawWheel(c, outer);
+            GUI.matrix = matrix;
+
+            if (_loot.Count > 0) DrawLoot(panelX, Mathf.Max(54f, c.y - 110f), panelWidth);
+        }
+
+        void DrawWheel(Vector2 c, float outer)
+        {
             GUI.Label(new Rect(c.x - 200, c.y - outer - 34, 400, 24), "FIELD PACK" + (_survivor != null ? $"   ·   LEVEL {_survivor.Level}" : ""), _name);
 
             int n = Mathf.Max(1, _slots.Count);
@@ -247,11 +275,14 @@ namespace Subject22.UI
                     st.normal.textColor = sel ? new Color(0.12f, 0.09f, 0.05f) : new Color(0.95f, 0.92f, 0.85f);
                     GUI.Label(r, Short(item.DisplayName), st);
                 }
-                var cnt = new GUIStyle(_small) { fontStyle = FontStyle.Bold, fontSize = 9 };   // play-test: "EQUIPPED" was too big
+                var cnt = new GUIStyle(_small) { fontStyle = FontStyle.Bold };
                 cnt.normal.textColor = sel ? new Color(0.15f, 0.1f, 0.05f) : new Color(0.85f, 0.82f, 0.75f);
                 bool isWeapon = _combat != null && _combat.IsWeapon(item);
-                string tag = Equipped(item) ? (isWeapon ? "EQUIPPED" : "ON") : isWeapon ? "equip" : "×" + _bag.Count(item);
-                GUI.Label(new Rect(p.x - 46, p.y + 14, 92, 16), tag, cnt);
+                bool equipped = Equipped(item);
+                bool equippedWeapon = equipped && isWeapon;
+                string tag = equipped ? (isWeapon ? "Equipped" : "ON") : isWeapon ? "equip" : "×" + _bag.Count(item);
+                if (equippedWeapon) _equippedTag.normal.textColor = cnt.normal.textColor;
+                GUI.Label(new Rect(p.x - 46, p.y + 14, 92, 16), tag, equippedWeapon ? _equippedTag : cnt);
             }
 
             // Centre: what's selected.
@@ -263,28 +294,33 @@ namespace Subject22.UI
                 var it = _slots[_selected];
                 InCircle(c, R, -66f, 40f, it.DisplayName.ToUpperInvariant(), _name, 10);
                 Tint(new Rect(c.x - 50, c.y - 20, 100, 1), new Color(1f, 1f, 1f, 0.4f), Texture2D.whiteTexture);
-                InCircle(c, R, -14f, 48f, string.IsNullOrEmpty(it.Description) ? CategoryText(it) : it.Description, _body, 8);
-                InCircle(c, R, 40f, 16f, "release TAB to " + Verb(it), _small, 8);
+                InCircle(c, R, -14f, 52f, string.IsNullOrEmpty(it.Description) ? CategoryText(it) : it.Description, _body, 8);
+                InCircle(c, R, 42f, 22f, $"Release {GameSettings.KeyName(key)} to {Verb(it)}", _small, 8);
             }
             else InCircle(c, R, -26f, 52f, "Move the mouse\nto choose", _body, 9);
+        }
 
-            // Materials down the right side.
-            float y = c.y - 110f, x = Screen.width - 230f;
-            var head = new GUIStyle(_small) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
-            head.normal.textColor = new Color(0.96f, 0.8f, 0.42f);
-            var line = new GUIStyle(_body) { alignment = TextAnchor.MiddleLeft };
-            bool any = false;
-            foreach (var kv in _bag.Items)
+        void DrawLoot(float x, float y, float width)
+        {
+            GUI.Label(new Rect(x, y, width, 18f), "LOOT", _lootTitle);
+            const float rowHeight = 25f;
+            float contentHeight = _loot.Count * rowHeight;
+            float viewHeight = Mathf.Min(contentHeight, Screen.height - y - 42f);
+            bool overflow = contentHeight > viewHeight;
+            float rowWidth = overflow ? width - 18f : width;
+            _lootScroll = GUI.BeginScrollView(new Rect(x, y + 22f, width, viewHeight), _lootScroll,
+                new Rect(0f, 0f, rowWidth, contentHeight), false, overflow);
+            for (int i = 0; i < _loot.Count; i++)
             {
-                if (kv.Key.Category != ItemCategory.Material || kv.Value <= 0) continue;
-                if (!any) { GUI.Label(new Rect(x, y, 200, 18), "MATERIALS", head); y += 22f; any = true; }
-                Tint(new Rect(x - 8, y, 210, 22), new Color(0f, 0f, 0f, 0.45f), Texture2D.whiteTexture);
-                bool hasIcon = HudStyle.DrawItemIcon(new Rect(x, y + 3f, 16f, 16f), kv.Key);
-                float iconWidth = hasIcon ? 21f : 0f;
-                GUI.Label(new Rect(x + iconWidth, y, 140f - iconWidth, 22), kv.Key.DisplayName, line);
-                GUI.Label(new Rect(x + 140, y, 56, 22), "×" + kv.Value, line);
-                y += 25f;
+                var entry = _loot[i];
+                float rowY = i * rowHeight;
+                Tint(new Rect(0f, rowY, rowWidth, 22f), new Color(0f, 0f, 0f, 0.45f), Texture2D.whiteTexture);
+                bool hasIcon = HudStyle.DrawItemIcon(new Rect(6f, rowY + 3f, 16f, 16f), entry.Key);
+                float nameX = hasIcon ? 27f : 6f;
+                GUI.Label(new Rect(nameX, rowY, rowWidth - nameX - 42f, 22f), entry.Key.DisplayName, _lootLabel);
+                GUI.Label(new Rect(rowWidth - 42f, rowY, 36f, 22f), "×" + entry.Value, _lootCount);
             }
+            GUI.EndScrollView();
         }
 
         string Verb(ItemDefinition it) =>

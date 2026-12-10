@@ -137,6 +137,17 @@ namespace Subject22.Player
             _locations = gameObject.AddComponent<LocationRestrictions>();
         }
 
+        /// <summary>Sideways tilt of the view in degrees (the swim stroke sway). Eased back to 0 when nobody sets it.</summary>
+        public float Roll { get; set; }
+        float _shownRoll;
+
+        void LateUpdate()
+        {
+            _shownRoll = Mathf.Lerp(_shownRoll, Roll, Mathf.Min(1f, 8f * Time.deltaTime));
+            if (cameraRoot != null && (Mathf.Abs(_shownRoll) > 0.01f || Mathf.Abs(Roll) > 0.01f))
+                cameraRoot.localRotation = Quaternion.Euler(_pitch, 0f, _shownRoll);
+        }
+
         void OnEnable() => LockCursor(true);
         void OnDisable() => LockCursor(false);
 
