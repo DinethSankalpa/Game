@@ -26,11 +26,11 @@ _The 4 blockers above are fixed (PR `fix/playtest-blockers`); see "Fixed so far"
 
 ### Story order: the opening (Act I)
 
-The opening should play in this order:
+The opening should play in this order. _(Done in `feature/story-cutscene-videos`: the objective chain below, with the radio, hatch and cliff-edge videos. See the table at the end.)_
 
 1. **Don't** start by picking up the torch. The torch isn't lootable at first.
 2. The first task is the **radio**. He adjusts it, trying to reach someone. Then he talks to himself: the radio's battery may have worn off; it's been almost 10 years inside this bunker; let's see what's happening outside.
-3. Objective: **go outside**. As soon as he opens the hatch, a cutscene plays (not built yet).
+3. Objective: **go outside**. As soon as he opens the hatch, a cutscene plays.
 4. Go to the edge. He says in disbelief: "Are we floating? What has happened? Am I on top of a mountain?"
 5. Objective: **find new batteries**.
 6. At the abandoned place, the objective changes to **kill the mutated dog**.
@@ -65,8 +65,8 @@ Other notes on the opening:
 - [x] A loot box is stuck between the walls. _(Fixed in `fix/story-loot-hold-check`: crates in a wall move to free ground; OrganizerLootBox_02 was in a brick house wall.)_
 - [x] At the abandoned buildings, some loot is on a roof the player can't reach. _(Fixed in `fix/story-loot-hold-check`: food cans only on a ground floor under a ceiling; Verify fails for loot on a roof.)_
 - [ ] Tape and scrap-metal 3D models were requested but aren't visible in the game.
-- [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar.
-- [ ] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models.
+- [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar. _(Machete done in `feature/story-cutscene-videos`; the crowbar and the bow still have none.)_
+- [x] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models. _(Done in `feature/story-cutscene-videos`: the held knife, machete and katana use the imported meshes.)_
 
 ### UI
 
@@ -81,14 +81,14 @@ Other notes on the opening:
 
 Before heading to the cave:
 
-1. He checks the radio and does the **Morse-code decoding**. _(Done: built by Muditha in PR #27.)_
-2. The radio's battery dies again.
+1. He checks the radio and does the **Morse-code decoding**. _(Done: built by Muditha in PR #27; moved to the Act III "Answer the radio" objective and written letter by letter in `feature/story-cutscene-videos`.)_
+2. The radio's battery dies again. _(Done in `feature/story-cutscene-videos`: "Dead again" after the Morse.)_
 3. He packs his bag and takes the **torch**, which is lootable now, along with some food cans that are only lootable inside the bunker at this point.
 
 Cave issues:
 
 - [x] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor. _(Fixed in `fix/story-loot-hold-check`: placing skips the terrain hole over the cave mouth and dead bodies; the torch lies beside the body.)_
-- [ ] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see?
+- [x] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see? _(Done in `feature/story-cutscene-videos`: choosing a light shows it in the hand and stows the blade; the electric torch uses `SM_Flashlight_01`.)_
 - [ ] The fire torch's light is too weak to see with.
 - [x] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it. _(Fixed in `fix/story-loot-hold-check`: the prompt says to light the torch (F) then hold E; the wall stays solid with the act gates off; flames burn across it.)_
 - [x] No "press Z to crawl" message just before the narrow path. _(Fixed in `fix/story-loot-hold-check`: a hint at each end of the gap.)_
