@@ -97,6 +97,8 @@ namespace Subject22.World
             SwapBoxes("Church_Graveyard", "Grave_", i => PrefabDressing.FgProp(graves[i % graves.Length]));
             SwapBoxes("Zone02_Town_Buildings", "RustedCar_", i => PrefabDressing.FgProp(i % 2 == 0 ? "Prop_Car1_DM" : "Prop_Car_A"));
             SwapBoxes("Zone02_Town_Buildings", "StreetLight_", i => PrefabDressing.FgProp(i % 2 == 0 ? "Prop_Lamp_A" : "Prop_Lamp_B"), keepTilt: true);
+            var townGroup = GameObject.Find("Zone02_Town_Buildings");
+            if (townGroup != null) HandMoved.Apply(townGroup.transform, HandMoved.LightsKey, HandMoved.IsStreetLight);   // lights moved by hand
 
             // Wall clock lying in the rubble on the clock building's upper floor (Act I).
             var clockMarker = GameObject.Find("Prop_WallClock_2Batteries");
@@ -255,17 +257,14 @@ namespace Subject22.World
             float upper = above.Min();
             Set(clock.transform, "Trigger_Rats_GroundFloor", new Vector3(c.x, ground + 1f, c.z));
             var clockSpot = FloorSpot(c + new Vector3(-2f, 0f, 1.5f), upper, 0.25f);
-            var boxSpot = FloorSpot(c + new Vector3(2f, 0f, -1.5f), upper, 0.45f);
-            // The markers themselves are ignored while looking for room (the clock's own model, the box's grey box).
             Set(clock.transform, "Prop_WallClock_2Batteries", clockSpot + Vector3.up * 0.05f);
-            Set(clock.transform, "Prop_MetalBox_RustyKnifePry", boxSpot + Vector3.up * 0.4f);
             return $"clock building: ground {ground:0.0}, upper floor {upper:0.0}, clock at {clockSpot}";
         }
 
         /// <summary>A clear patch of floor at height y near `near` (rings outward), with `radius` of room.</summary>
         private static Vector3 FloorSpot(Vector3 near, float y, float radius)
         {
-            var skip = new[] { "Prop_WallClock_2Batteries", "Prop_MetalBox_RustyKnifePry", "Pickup_CanOfFood" };
+            var skip = new[] { "Prop_WallClock_2Batteries", "Pickup_CanOfFood" };
             bool Ours(Collider col) => skip.Any(n => col.transform.name.StartsWith(n) || (col.transform.parent != null && col.transform.parent.name.StartsWith(n)));
             for (float r = 0f; r <= 4f; r += 0.5f)
             {
@@ -331,6 +330,7 @@ namespace Subject22.World
             {
                 var b = Box(slots, $"OrganizerLootBox_{i:00}", new Vector3(p.x, G(p.x, p.y) + 0.3f, p.y), new Vector3(0.9f, 0.6f, 0.6f), mat);
                 b.transform.rotation = Quaternion.Euler(0f, Random(i) * 360f, 0f);
+                FollowHandPlacedCrate(b.transform, i);
                 i++;
             }
             // Island 2 (port, lighthouse road) - heights from that island's terrain.
@@ -341,8 +341,26 @@ namespace Subject22.World
                 float y = t2 != null ? t2.SampleHeight(new Vector3(p.x, 0f, p.y)) + t2.transform.position.y : WorldLayout.Island2BaseY;
                 var b = Box(slots, $"OrganizerLootBox_{i:00}", new Vector3(p.x, y + 0.3f, p.y), new Vector3(0.9f, 0.6f, 0.6f), mat);
                 b.transform.rotation = Quaternion.Euler(0f, Random(i) * 360f, 0f);
+                FollowHandPlacedCrate(b.transform, i);
                 i++;
             }
+        }
+
+        /// <summary>
+        /// A crate model moved by hand (Hand_Placed/LootCrate_XX): its loot box (the loot and the sparkle) goes under it,
+        /// facing the same way, instead of at the generated spot.
+        /// </summary>
+        private static void FollowHandPlacedCrate(Transform box, int i)
+        {
+            var root = HandPlaced.Root(false);
+            var crate = root != null ? root.Find($"LootCrate_{i:00}") : null;
+            if (crate == null) return;
+            var rs = crate.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return;
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            box.SetPositionAndRotation(new Vector3(b.center.x, b.min.y + box.lossyScale.y * 0.5f, b.center.z),
+                Quaternion.Euler(0f, crate.eulerAngles.y, 0f));
         }
 
         // ------------------------------------------------------------------
@@ -356,12 +374,11 @@ namespace Subject22.World
             // Street running east-west through the block.
             Slab(town, "Street_Asphalt", new Vector3(c.x, G(c.x, c.z) + 0.02f, c.z), new Vector3(100f, 0.06f, 9f), _concreteDark, 0f);
 
-            // Clock building: 2 storeys, ground-floor rats, upper floor clock + metal box.
+            // Clock building: 2 storeys, ground-floor rats, upper floor clock.
             var clock = Building(town, "ClockBuilding_2Storey", new Vector3(c.x + 4f, 0f, c.z + 14f), new Vector2(10f, 8f), 2, _brick, 180f, 0.25f);
             var up = clock.position.y + 3.5f;
             Marker(clock, "Trigger_Rats_GroundFloor", new Vector3(0f, 1f, 0f), "Act I: rat squeak trigger.");
             Marker(clock, "Prop_WallClock_2Batteries", new Vector3(-3f, 3.5f + 1.6f, 3.6f), "Act I: ticking clock (2 batteries).");
-            Marker(clock, "Prop_MetalBox_RustyKnifePry", new Vector3(3f, 3.5f + 0.4f, 2.5f), "Act I: pry -> knife breaks -> machete.");
             _ = up;
 
             // Other ruins along both sides of the street.
@@ -394,7 +411,10 @@ namespace Subject22.World
             Box(pg, "Swing_Bar", new Vector3(pg.position.x, py + 2.8f, pg.position.z), new Vector3(4.2f, 0.15f, 0.15f), _rust);
             var slide = Box(pg, "Slide", new Vector3(pg.position.x + 6f, py + 1f, pg.position.z + 4f), new Vector3(0.8f, 0.1f, 4.5f), _metal);
             slide.transform.rotation = Quaternion.Euler(28f, 0f, 0f);
-            Marker(town, "Spawn_MutatedDog_ActI", new Vector3(-10f, 1f, -4f), "Act I: mutated dog (120 HP).");
+            var dogSpot = new Vector3(-10f, 1f, -4f);
+            Marker(town, "Spawn_MutatedDog_ActI", dogSpot, "Act I: mutated dog (120 HP).");
+            Marker(town, "Prop_MetalBox_RustyKnifePry", dogSpot + Subject22.Story.MacheteBox.SpawnOffset - Vector3.up,
+                "Act I: pry the metal box for the machete after killing the dog.");
         }
 
         // ------------------------------------------------------------------

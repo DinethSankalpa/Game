@@ -18,6 +18,7 @@ namespace Subject22.UI
     {
         FirstPersonController _fpc;
         bool _open;
+        bool _previousInput;
         float _oldScale = 1f;
         GUIStyle _title, _button, _small;
         AudioSource _ui;
@@ -52,7 +53,7 @@ namespace Subject22.UI
         {
             DevAct();
             var kb = Keyboard.current;
-            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame || StartMenu.Active || DeathScreen.Showing) return;
+            if (kb == null || !kb[Key.Escape].wasPressedThisFrame || TutorialCards.IsOpen || TutorialCards.ClosedThisFrame || StartMenu.Active || DeathScreen.Showing || CutsceneVideo.BlocksPause) return;
             if (_optionsOpen) return;   // the options panel handles Esc itself (back to this menu)
             if (Subject22.Items.Crafting.IsOpen || Subject22.Items.Crafting.ClosedThisFrame) return;   // Esc closes the crafting window first
             if (_open) Close(); else if (!InventoryWheel.AnyOpen && !WorldMap.IsOpen) Open();
@@ -65,7 +66,11 @@ namespace Subject22.UI
             Time.timeScale = 0f;
             AudioListener.pause = true;   // wind, water, animals, music: all wait for the player
             _hovered = -1;
-            if (_fpc != null) _fpc.InputEnabled = false;
+            if (_fpc != null)
+            {
+                _previousInput = _fpc.InputEnabled;
+                _fpc.InputEnabled = false;
+            }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -76,7 +81,7 @@ namespace Subject22.UI
             _optionsOpen = false;
             Time.timeScale = _oldScale <= 0f ? 1f : _oldScale;
             AudioListener.pause = false;
-            if (_fpc != null) _fpc.InputEnabled = true;
+            if (_fpc != null) _fpc.InputEnabled = _previousInput;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
@@ -157,7 +162,8 @@ namespace Subject22.UI
                 return;
             }
 
-            float w = 340f, x = (Screen.width - w) * 0.5f, y = Screen.height * 0.18f;
+            float w = 340f, x = (Screen.width - w) * 0.5f;
+            float y = Mathf.Max(8f, (Screen.height - (Subject22.Settings.DevMode.On ? 585f : 420f)) * 0.5f);
             GUI.Label(new Rect(x, y, w, 50), "PAUSED", _title);
             y += 70f;
             if (Button(new Rect(x, y, w, 40), "Resume", 0)) Close();

@@ -208,6 +208,7 @@ namespace Subject22.World
                 SeatOnFloor(inst, gy);
                 Physics.SyncTransforms();
             }
+            HandMoved.Apply(group, HandMoved.StreetKey);   // props moved by hand (Subject 22 > Remember Moved Town Props)
         }
 
         // ------------------------------------------------------------------

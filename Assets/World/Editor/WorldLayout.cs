@@ -82,7 +82,7 @@ namespace Subject22.World
             BunkerSurfaceY,
             BunkerCenter.z + BunkerShaftOffsetZ);
 
-        public static readonly Vector3 CliffEdge = new Vector3(-252f, 12f, -186f);
+        public static readonly Vector3 CliffEdge = Subject22.UI.AreaDiscovery.CliffLookout;
         public static readonly Vector3 TownCenter = new Vector3(-140f, 12f, -80f);
         public static readonly Vector3 WoodsCenter = new Vector3(-70f, 17f, 40f);
         public static readonly Vector3 CampCenter = new Vector3(-105f, 17f, 25f);

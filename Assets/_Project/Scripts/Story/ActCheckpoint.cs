@@ -87,8 +87,10 @@ namespace Subject22.Story
 
             // Setting the saved flags and items again mustn't give XP for them a second time.
             Progress.Experience.Muted = true;
+            bool wasMuted = PickupFeedUI.Muted;
+            PickupFeedUI.Muted = true;
             try { RestoreState(data); }
-            finally { Progress.Experience.Muted = false; }
+            finally { Progress.Experience.Muted = false; PickupFeedUI.Muted = wasMuted; }
             if (Progress.Experience.Instance != null) Progress.Experience.Instance.Restore(data.xp);
             survivor.SetLevel(data.level, data.health);
             var bed = survivor.Respawn;
@@ -105,7 +107,7 @@ namespace Subject22.Story
             for (int i = 0; i < data.items.Length; i++) bag.Add(catalog[data.items[i]], data.counts[i]);
             foreach (var entry in pickups) entry.Value.RestoreTaken(data.taken.Contains(entry.Key));
             foreach (var trigger in FindObjectsByType<StoryTrigger>(FindObjectsSortMode.None)) trigger.RestoreFlag();
-            radio.enabled = !StoryState.Has(Act1Bunker.FlagRadioTested);
+            radio.enabled = true;   // the war radio stays usable through the acts (Story/WarRadio)
             hound.SetActive(!StoryState.Has("act1_hound_safe"));
             GetComponent<PlayerDebugHUD>().ShowVitals = StoryState.Has(Act1Bunker.FlagAteFood);
         }

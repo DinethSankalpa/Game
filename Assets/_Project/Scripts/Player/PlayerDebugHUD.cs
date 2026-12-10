@@ -77,10 +77,10 @@ namespace Subject22.Player
             // The objective is drawn by Progress/Objectives (top left).
 
             // ---- Top right: health, stamina and (under water) breath: an icon, a thin bar and the value.
-            float w = 210f * S, h = Mathf.Max(4f, 6f * S), icon = 18f * S, gap = 30f * S;
-            float x = Screen.width - w - 28f * S, y = 28f * S;
-            var num = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 15f, TextAnchor.MiddleRight, false);
-            var tag = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 13f, TextAnchor.MiddleLeft, false);
+            float w = 280f * S, h = Mathf.Max(6f, 9f * S), icon = 26f * S, gap = 42f * S;   // play-test: bigger
+            float x = Screen.width - w - 32f * S, y = 36f * S;
+            var num = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 20f, TextAnchor.MiddleRight, false);
+            var tag = Subject22.UI.HudStyle.Style(Subject22.UI.HudStyle.Label, 17f, TextAnchor.MiddleLeft, false);
             if (survivor)
             {
                 float hp = survivor.Health / Mathf.Max(1f, survivor.Max);
@@ -88,7 +88,7 @@ namespace Subject22.Player
                 float pulse = low ? 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 8f) : 1f;
                 var col = low ? Subject22.UI.HudStyle.Danger : new Color(0.93f, 0.9f, 0.84f);
                 Row(x, y, w, h, icon, Subject22.UI.HudStyle.Heart, new Color(col.r, col.g, col.b, pulse), hp, col, $"{survivor.Health:0}", num, _ghost);
-                Subject22.UI.HudStyle.Text(new Rect(x, y - 20f * S, w, 16f * S), $"LV {survivor.Level}", tag, Subject22.UI.HudStyle.Gold);
+                Subject22.UI.HudStyle.Text(new Rect(x, y - 26f * S, w, 21f * S), $"LV {survivor.Level}", tag, Subject22.UI.HudStyle.Gold);
                 y += gap;
             }
             var stCol = stamina.IsExhausted ? Subject22.UI.HudStyle.Danger : Subject22.UI.HudStyle.Gold;
@@ -110,7 +110,7 @@ namespace Subject22.Player
             float S = Subject22.UI.HudStyle.S;
             Subject22.UI.HudStyle.Draw(new Rect(x - icon - 10f * S, y + h * 0.5f - icon * 0.5f, icon, icon), tex, iconCol);
             Subject22.UI.HudStyle.Bar(new Rect(x, y, w, h), t, fill, 1f, ghost);
-            Subject22.UI.HudStyle.Text(new Rect(x - 120f * S, y + h + 2f * S, w + 120f * S, 16f * S), value, num, Subject22.UI.HudStyle.Cream, 0.85f);
+            Subject22.UI.HudStyle.Text(new Rect(x - 120f * S, y + h + 2f * S, w + 120f * S, 21f * S), value, num, Subject22.UI.HudStyle.Cream, 0.85f);
         }
 
         void Bar(float x, float y, float w, float h, float t, Color c)

@@ -1264,7 +1264,7 @@ namespace Subject22.World
                 if (n.StartsWith("Ruin_") || n.StartsWith("Clock"))
                     r.Check(bb.min.z > tcz + 4.5f || bb.max.z < tcz - 4.5f, $"{n} sits on the town street");
 
-            // Act I clock + metal box ended up on an upper floor inside the clock building.
+            // The Act I clock sits on the upper floor inside the clock building.
             var clock = GameObject.Find("ClockBuilding_2Storey");
             var clockMarker = GameObject.Find("Prop_WallClock_2Batteries");
             if (clock != null && clockMarker != null)
@@ -1844,6 +1844,9 @@ namespace Subject22.World
                     float big = Biggest(c.gameObject, false);
                     if (big < 0.4f) { tiny++; tinyEg = $"{c.name} {big:0.00} m"; }
                 }
+                // Crates moved by hand live under Hand_Placed (their boxes follow them).
+                var hp = HandPlaced.Root(false);
+                if (hp != null) foreach (Transform c in hp) if (c.name.StartsWith("LootCrate")) crates++;
                 r.Check(crates == boxes && boxes >= 12, $"loot crates {crates} for {boxes} slots (expected one each, 12-15 slots)");
                 r.Check(tiny == 0, $"B1: {tiny} loot crates are too small to see (e.g. {tinyEg}; should be about {MustUsePropsPlacer.CrateLength} m)");
             }

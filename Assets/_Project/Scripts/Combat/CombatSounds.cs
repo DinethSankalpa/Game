@@ -17,6 +17,9 @@ namespace Subject22.Combat
         const float TwoPi = 2f * Mathf.PI;
 
         /// <summary>A whoosh: noise whose brightness rises and falls with the blade's speed.</summary>
+        static AudioClip _silentClip;
+        static AudioClip Silent => _silentClip ??= AudioClip.Create("Silent", 64, 1, 22050, false);
+
         public static AudioClip Swing => Subject22.Audio.SoundBank.Pick("Combat.Swing") ?? (_swing ??= MakeFiltered("Swing", 0.26f,
             t => Mathf.Lerp(0.93f, 0.55f, Mathf.Sin(Mathf.Clamp01(t / 0.26f) * Mathf.PI)),
             (t, n) => n * Env(t, 0.26f, 0.07f) * 0.6f));
@@ -42,7 +45,7 @@ namespace Subject22.Combat
 
         public static AudioClip Growl => Subject22.Audio.SoundBank.Pick("Combat.Growl") ?? (_growl ??= Make("Growl", 1.1f, (t, n) =>
             (Sine(t, 70f + 18f * Mathf.Sin(t * 23f)) * 0.7f + n * 0.5f) * (0.6f + 0.4f * Mathf.Sin(t * 41f)) * Env(t, 1.1f, 0.15f), 0.6f));
-        public static AudioClip Bite => Subject22.Audio.SoundBank.Pick("Combat.Bite") ?? (_bite ??= Make("Bite", 0.2f, (t, n) => (n * 0.8f + Sine(t, 180f) * 0.4f) * Env(t, 0.2f, 0.003f), 0.3f));
+        public static AudioClip Bite => Subject22.Audio.SoundBank.Pick("Combat.Bite") ?? Silent;   // play-test: the generated bite sounded wrong
         public static AudioClip Roar => Subject22.Audio.SoundBank.Pick("Combat.Roar") ?? (_roar ??= Make("Roar", 1.8f, (t, n) =>
             (Sine(t, 55f + 25f * Mathf.Sin(t * 9f)) * 0.6f + n * 0.7f) * Env(t, 1.8f, 0.25f), 0.7f));
 
@@ -73,9 +76,7 @@ namespace Subject22.Combat
         // ------------------------------------------------------------------ the player (F5)
 
         /// <summary>The player taking a hit: a dull thump and a short breath.</summary>
-        public static AudioClip Hurt => Subject22.Audio.SoundBank.Pick("Combat.Hurt") ?? (_hurt ??= Make("Hurt", 0.4f, (t, n) =>
-            (Sine(t, 85f - 30f * t) * 0.8f + Sine(t, 170f - 60f * t) * 0.35f) * Env(t, 0.3f, 0.003f)
-            + n * Mathf.Clamp01((t - 0.06f) / 0.05f) * Env(t, 0.4f, 0.01f) * 0.25f, 0.85f));
+        public static AudioClip Hurt => Subject22.Audio.SoundBank.Pick("Combat.Hurt") ?? Silent;   // play-test: the generated thump sounded wrong
 
         /// <summary>Lub-dub: one beat, played on a loop while health is low.</summary>
         public static AudioClip Heartbeat => Subject22.Audio.SoundBank.Pick("Combat.Heartbeat") ?? (_heartbeat ??= Make("Heartbeat", 0.85f, (t, n) =>

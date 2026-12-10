@@ -65,13 +65,17 @@ namespace Subject22.Progress
         public static readonly ObjectiveStep[] Steps =
         {
             // Act I (level 1 to 3)
-            Reach("a1_out", 1, "Climb out of the bunker", "Marker_Hatch_Exit", 3f),
-            Flag("a1_cliff", 1, "Look out from the cliff edge", "Zone_CliffEdge_ActI_Reveal", 0f, "area_cliff_rim"),
-            Flag("a1_town", 1, "Search the abandoned town", "Zone02_AbandonedTown", 35f, "area_town"),
+            // Play-test 9 Dec order: the radio first, then out, the edge, then batteries (the town, the dog, the machete,
+            // the clock), then home to the radio. Each objective shows after the line before it ends (Objectives).
+            Flag("a1_radio_first", 1, "Try the war radio", "Prop_WarRadio", 0f, Story.Act1Bunker.FlagRadioTested),
+            Reach("a1_out", 1, "Climb the ladder and open the hatch", "Marker_Hatch_Exit", 3f),
+            Flag("a1_cliff", 1, "Go to the cliff edge", "Zone_CliffEdge_ActI_Reveal", 0f, "area_cliff_rim"),
+            Flag("a1_town", 1, "Find new batteries: search the abandoned town", "Zone02_AbandonedTown", 35f, "area_town"),
             Kill("a1_dog", 1, "Kill the mutated dog", "Creature_MutatedDog", 0f, "act1_dog_defeated"),
+            Item("a1_machete", 1, "Pry open the metal box for a better blade", "Prop_MetalBox_RustyKnifePry", "MacheteKnife", Subject22.Story.MacheteBox.Flag),
             // Playtest: the marker leads to the two-storey house, not to the clock; follow the ticking inside.
             Zone("a1_clock", 1, "Find the ticking clock in the two-storey house and take its batteries", "ClockBuilding_2Storey", 9f, "act1_clock_batteries"),
-            Flag("a1_radio", 1, "Go back to the bunker and try the radio", "Prop_WarRadio", 0f, "act1_radio_tested"),
+            Flag("a1_radio", 1, "Go home and fit the batteries in the radio", "Prop_WarRadio", 0f, Story.WarRadio.FlagPowered),
             Flag("a1_sleep", 1, "Sleep in the bunker bed (hold E)", "Marker_SleepSide_FG_Prop_Bed_A", 0f, "act1_slept"),   // beside the bed, not on it (play-test)
 
             // Act II (level 3 to 4)
@@ -82,7 +86,8 @@ namespace Subject22.Progress
             Flag("a2_antenna", 2, "Repair the antenna", "Interact_AntennaJunction", 0f, "antennajunction_done"),
             Flag("a2_sleep", 2, "Sleep in the bunker bed (hold E)", "Marker_SleepSide_FG_Prop_Bed_A", 0f, "act2_slept"),
 
-            // Act III (level 4 to 5)
+            // Act III (level 4 to 5): the radio wakes him (video after the Act II sleep), then the Morse SOS.
+            Flag("a3_radio", 3, "Answer the radio", "Prop_WarRadio", 0f, Story.WarRadio.FlagMorse),
             Item("a3_torch", 3, "Take the firetorch at the cave entrance", "Pickup_Firetorch", "Firetorch"),
             Item("a3_lighter", 3, "Take the dead camper's lighter", "Marker_SurvivorCorpse_Lighter", "Lighter"),
             Flag("a3_cave", 3, "Follow the blood trail into the cave", "Marker_CaveMouth_Entrance", 0f, "area_cave"),

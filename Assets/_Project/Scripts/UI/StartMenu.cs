@@ -472,7 +472,6 @@ namespace Subject22.UI
         void DrawItems(float panelW, float H, float S)
         {
             var st = HudStyle.Style(HudStyle.Label, 34f, TextAnchor.MiddleCenter, false);
-            var small = HudStyle.Style(HudStyle.Body, 17f, TextAnchor.MiddleCenter, false);
             float y = H * 0.44f, row = 62f * S;
             bool interactive = _phase == Phase.Menu;
             for (int i = 0; i < Items.Length; i++)
@@ -497,13 +496,7 @@ namespace Subject22.UI
                 }
                 HudStyle.Text(r, Items[i], st, c);
                 y += row;
-                if (i == 0 && sel && _summary.HasValue)
-                {
-                    var s = _summary.Value;
-                    string line = $"Act {s.act}" + (string.IsNullOrEmpty(s.objective) ? "" : "  ·  " + s.objective) + "  ·  " + s.savedAt;
-                    HudStyle.Text(new Rect(r.x - panelW * 0.05f, y - 12f * S, r.width + panelW * 0.1f, 24f * S), line, small, HudStyle.Cream, 0.8f);
-                    y += 18f * S;
-                }
+                // Play-test: no save details under Continue, just the menu items.
             }
         }
 

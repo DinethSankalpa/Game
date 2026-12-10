@@ -28,29 +28,30 @@ from the GDD" in [READ_ME_FIRST.md](../READ_ME_FIRST.md)). TODO items C1–C5 co
 |---|---|---|---|---|
 | 1 | Prologue: the war, the nuke, 10 years later | Start | Video | ✅ Made (`cutscene_intro.mp4`); check it has all 6 beats |
 | 2 | "2042" title | Start | Video | ✅ Made (`title_intro.mp4`) |
-| 3 | First sunlight (hatch opens) | I | In-engine or video | ❌ Missing |
-| 4 | The cliff edge: "Am I floating?" | I | In-engine | ❌ Missing (line only) |
+| 3 | First sunlight (hatch opens) | I | Video | Attached to the first opening of the starting bunker hatch |
+| 4 | The cliff edge: "Am I floating?" | I | Video | Full `at_the_edge.mp4` plays at the marked Cloud Rim lookout at the far end of the road |
 | 5 | The ticking clock: first sight | I | In-engine | ✅ Made (`ClockBeat`) |
 | 6 | Clock and batteries | I | In-engine | 🟡 Close-up exists; needs the toss and walk-back |
-| 7 | The radio voice and Morse | II/III | In-engine | ❌ Missing (Morse not built) |
-| 8 | The bear ambush at the cave mouth | III | In-engine | 🟡 Stand-in leap (`BearAmbush`) |
+| 7 | The radio voice and Morse | II/III | Video and in-engine | Knob footage precedes the current radio/Morse interaction; wake-up footage plays at the end of Act II |
+| 8 | The bear ambush at the cave mouth | III | Video | Attached to `BearAmbush`; the fight begins after playback |
 | 9 | The crocodile ambush | IV | In-engine | 🟡 Animation works; no glimpse, no losses |
 | 10 | The church bunker: the smell and the girl | IV | In-engine | ❌ Missing |
 | 11 | The church bunker lights come on | IV | In-engine | ❌ Missing |
 | 12 | Rain at the cave-exit camp | V | In-engine | ❌ Missing (no rain) |
 | 13 | The flooded bunker | V | In-engine or video | ❌ Missing |
-| 14 | Burying the girl | V | Video | ❌ Missing |
+| 14 | Burying the girl | V | Video | Gravestone footage plays on fast travel to the church bunker after the flooded cave objective |
 | 15 | The pond: seeing the lighthouse | VI | In-engine | ❌ Missing |
 | 16 | Binoculars: the 3rd island and its light | VI/VII | In-engine | 🟡 Scope view works; no cutscene |
 | 17 | Smashing the lighthouse lamp | VII | In-engine | 🟡 Glass break and lines only |
-| 18 | The helicopter rescue | VII | In-engine | 🟡 Works (`LighthouseEnding.Rescue`); needs polish |
+| 18 | The helicopter rescue | VII | Video and in-engine | Helicopter footage follows the in-engine rescue and leads into the end card |
 | 19 | End credits | End | In-engine (scroll) | ❌ Missing (end card only) |
 | 20 | Post-credits: the lab | End | Video | ❌ Missing |
 
 **Removed:** the GDD's *Glass Carry* (carrying glass panes up the lighthouse). The glass lens was replaced by the
 fire pit, so this cutscene is no longer needed.
 
-20 cutscenes: 3 done, 6 started, 11 to make.
+Gameplay clips are under `Assets/_Project/Resources/Cutscenes/`. Hold Space or press Esc to skip.
+The detailed shot lists below describe the intended sequences.
 
 ---
 
@@ -86,7 +87,7 @@ Zoom in, the name fades in, light rays turn clockwise. Then the start menu.
 
 ### 4. The cliff edge ❌
 
-- **Trigger:** reaching the cliff edge at 0° from the bunker.
+- **Trigger:** reach the objective marker at the Cloud Rim lookout at the far end of the road.
 - **Shots:** control locks; the camera creeps to the edge and tilts down into the clouds below; a slow look left and
   right at the floating island's rim.
 - **Line:** "What the hell happened? Am I floating? I can't see anything beyond the clouds... am I on top of a mountain?"
@@ -103,7 +104,7 @@ Still running, after ten years?". Then the hint to pick it up and take the batte
 - **Now:** a close-up when the clock is picked up; the batteries are taken.
 - **Needs (GDD + play-test):** he picks up the dusty clock, smirks, tosses it aside, takes two steps, stops dead, walks
   back and prises out the batteries from the **black battery box behind the clock** (to be added).
-- **Lines:** "Damn, it's four in the evening. I should get back to the bunker." (pause) "Wait... how is that thing even
+- **Lines:** "One in the afternoon. I've got time to get back before dark." (pause) "Wait... how is that thing even
   running? There's a battery in it." Then: "Ah, here are the batteries. We can head home now."
 - **After:** objective to go home. (Then the fast-travel tutorial to the cave-exit camp; see the feedback file.)
 - **Length:** 8–10 s.

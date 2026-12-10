@@ -39,11 +39,13 @@ The opening should play in this order:
 
 Other notes on the opening:
 
-- [ ] **Show new objectives after the voice line or cutscene, not before. Don't rush.**
+- [x] **Show new objectives after the voice line or cutscene, not before. Don't rush.** _(feature/story-cutscene-videos)_
 - [ ] Animate each new objective (a pop or blink at the top of the screen) so players notice it.
-- [ ] Close the hatch automatically when going out, so the player has to open it to get back in.
+- [x] Close the hatch automatically when going out, so the player has to open it to get back in. _(feature/story-cutscene-videos)_
 - [x] Climbing down the ladder with S sometimes doesn't work. _(Fixed in `fix/story-loot-hold-check`: S at the top grabs the ladder, and the body gets over the shaft before going down.)_
-- [x] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work. _(Fixed in `fix/story-loot-hold-check`: the whole bed is the sleep spot; the objective marker stands beside it.)_
+- [x] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work. _(Fixed in `fix/story-loot-hold-check`: the whole bed is the sleep spot; the objective marker stands beside it.)
+- [ ] when continue from where we left sometimes i get a matchete equipped but i was still in act 1 how was that possible?  _
+- [ ] when opening the hatch from the above we need to press space before s to start decending on the ladder fix that only s is needed to go down the ladder. at the bottom of the ladder some times the player keep trying to go on the ladder even i want to go back to the bed. 
 
 ### The clock and the batteries
 
@@ -91,7 +93,9 @@ Cave issues:
 - [x] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it. _(Fixed in `fix/story-loot-hold-check`: the prompt says to light the torch (F) then hold E; the wall stays solid with the act gates off; flames burn across it.)_
 - [x] No "press Z to crawl" message just before the narrow path. _(Fixed in `fix/story-loot-hold-check`: a hint at each end of the gap.)_
 - [x] The player can **crouch** through the small gap; only crawling should work there. _(Fixed in `fix/story-loot-hold-check`: an invisible ceiling 0.8 m over the gap floor.)_
-- [x] The water layer in the cave is far above the ground, above the player, instead of at the floor. _(Fixed in `fix/story-loot-hold-check`: the Act V flood is lowered under the dry floors and its surface follows the shortcut tunnel.)_
+- [ ] The water layer in the cave is far above the ground, above the player, instead of at the floor. _(Fixed in `fix/story-loot-hold-check`: the Act V flood is lowered under the dry floors and its surface follows the shortcut tunnel.)_
+- [ ] the man in the cave front is floating on air with his leg inside the sidewall fix that. 
+- [ ] there is no fire when we equipped the firetorch on top of it and the light source seems to come from our body not the top of the firetorch, use the dead tree branches to replace the place holder boxes inside the cave which we are firing up
 
 ### Cave-exit campsite and the lake
 
@@ -105,7 +109,9 @@ Cave issues:
 - [x] The boat is on the wrong side at the dock: turn it 180°. _(Fixed in `fix/story-loot-hold-check`: the model faces the way it rows.)_
 - [ ] In one run the boat didn't move with the player across the lake, and the only sign of the attack was a splash sound. (In a later run the boat and the crocodile animation worked; why did the first run fail?)
 - [ ] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health.
-- [ ] Then he swims. Fake a swim animation by tilting the head a little from side to side.
+- [ ] Then he swims. Fake a swim animation by tilting the head a little from side to side.  
+- [ ] wait till i'm passing the rock beside the sleeping bag to start the cut scene it too early. and the sleeping bag is floating on air. 
+- [ ] the croccadiles poison cloud doesn't move with the crocadiel it's better if we add more fog when he is moving like a trail of poison cloud
 
 ### Crafting
 
@@ -145,6 +151,11 @@ Cave issues:
 - [x] There's a generator at the camp. The generator belongs on top of the mountain, not there. _(Fixed in `fix/story-loot-hold-check`: removed from the camp.)_
 - [x] The real generator shows a black box instead of the generator model. _(Fixed in `fix/story-loot-hold-check`: the prompt is on the generator model; the grey-box battery box is hidden.)_
 - [x] Don't let the player start the generator before going into the bunker. _(Fixed in `fix/story-loot-hold-check`: it stays locked until the player has been down in the bunker.)_
+- [ ] seems like we lost the must use connector cables please check it should be inside the church and loot it and then go to the bunker smell bad lights gone then come up start the generator and wire up the both ends.  
+- [ ] even without firing up the generator and fixing light i can pass the level when i go along the bunker to the dead girl, i don't see any subtitles from a long time add those subtitles check the md file. but remember there is no fog in the lake if the voice line says about the lake fog add fog or change the voice line . be responsible about level clearance if you want add a blocking veil we are using to block the player from going futher the bunker before fixing light
+- [ ] there is no attention grabbing method to the crafting point in the bunker players can miss it. without the subtitles the player atually don't understand the story  
+- [ ] before moving into the bunker after burying the girl i shouldn't be able to sleep in this bunker.  
+- [ ] 
 
 The intended order:
 
@@ -190,4 +201,24 @@ Write anything odd in a new session at the top of this file.
 | Fly mode: landing past the hook respawns you there | Same fix: fly mode pauses movement, and every paused frame resets where a fall starts. | Play mode: flew 50 m down to the pool shore and stayed there. |
 | Rope descent too slow | 6 m/s holding S (was 2.6), 14 m/s with Shift (was 6). The fields were renamed (`ropeDownMps`, `ropeSlideMps`) so the new values replace the old ones saved in the scene. (`PlayerTraversal`) | Compiled only; not timed in Play mode. |
 | Death screen | "YOU DIED", the reason ("Because the crocodile dragged you under."), and two buttons: **Restart from the last checkpoint** (the last campsite found, or the bunker, with full health and your inventory) and **Go to main menu** (the same, then the start menu, which saves so Continue works). Space or Enter also restarts. Hover and click sounds; the pause menu can't open over it. Every damage source now passes a reason (`Survivor.Damage(amount, cause)`): creatures, radiation aura, eagle swoop and bleeding, the crocodile, the hound, radioactive water. (`DeathScreen`, `Survivor`, callers) | Play mode: screenshot of the screen. The two buttons weren't clicked in the test. |
+
+### Fixed in `feature/story-cutscene-videos` (10 December 2026)
+
+| Feedback item | What changed | Checked |
+|---|---|---|
+| Act I order | New objective chain: **try the war radio** → climb the ladder and open the hatch → go to the cliff edge → find new batteries in the town → kill the dog → **pry the metal box for the machete** (new objective) → the clock → go home and fit the batteries → sleep. The hatch stays locked ("Check the radio first") until the radio is tried. (`ObjectiveTable`, `Story/Act1Flow`) | Play mode: start, radio, hatch, cliff edge. |
+| Cutscene videos in Act I | The radio video on first use, then "...Probably the batteries died. Almost ten years down here. Time to see what's left outside."; the hatch video on first opening, then "What the hell happened out here?"; the cliff-edge video, then "Okay. Think. The radio needs power...". (Codex's `CutsceneVideo` player, `Story/WarRadio`, `Story/Act1Flow`) | Play mode: all three played with subtitles. Videos only play while the Unity window has focus (an editor limit; a build is always focused). |
+| Objectives after lines | The next objective waits until the current voice line or subtitle has ended. (`Objectives`) | Play mode. |
+| Hatch closes behind him | Once he's 3.5 m from the open hatch for 1.5 s it closes ("...Guess I'm knocking next time."); he opens it again to go in. | Play mode. |
+| The radio through the acts | One radio, three stages: dead at first (Act I); fit the clock's batteries, still static (Act I end); after the Act II sleep and the wake-up video, **Answer the radio** (new Act III objective) opens the Morse decoder; solved: "S... O... S...", "Dead again", then the reason to go into the woods. The Morse no longer opens on the very first radio use. (`Story/WarRadio`) | Play mode, stages set by flags. |
+| Morse: can't tell where letters end | The decoder writes the code out as it is heard: one box per letter, dots and dashes filling in as they beep, the playing letter lit, then "END OF MESSAGE". It says how many letters there are. The gap between letters is 3× longer. The chart uses the same • and — symbols. Replay stays. (`UI/MorseDecoder`) | Play mode: screenshot with letter 1 done and letter 2 playing; "SOS" accepted. |
+| The clock at 4 pm | When the clock is first seen the sky jumps to 16:00 to match "Four in the evening" (TODO C8, sky part). The clock lines follow `VOICE_LINES.md`. | Compiled only. |
+| No text under Continue | The start menu no longer shows the save's act, objective and time under Continue. (`StartMenu`) | Code only. |
+| Cliff video in the middle of the road | It now waits until the player is within about 3 m of the real drop (the reveal marker is 20 m inland). (`AreaDiscovery`) | Play mode: no video on the road marker, video at the edge. |
+| Lines over the videos | A video's lines are said as subtitles after it ends, not over it. (`CutsceneVideo`) | Play mode. |
+| XP text cut off | XP pop-ups show only the amount ("+50 XP", bigger); gains close together add up. (`Experience`) | Play mode screenshot. |
+| Bigger vitals and XP bar | Health and stamina rows (icons, bars, numbers) and the XP bar, badge and labels are about a third bigger. (`PlayerDebugHUD`, `Experience`) | Play mode screenshot. |
+| Strange sound in animal fights | The generated (not recorded) sounds are gone: the dog's hurt and death yelps (now its recorded snarl), the eagle's generated calls, the generic bite and the player's hit thump (now silent until real clips are added). (`AnimalVoices`, `CombatSounds`) | Code only. The low-health heartbeat is still generated. |
+| Mirrored clock face | The dial texture is flipped, so 1, 2, 3 are right of the 12 (`M_Clock_Dial`, `PlayableBuilder`). The hands are painted in the texture and show about 1:00, not 4:00 (TODO C8). | Render of the face. |
+| Machete pointer to the clock building | The metal box was only an empty marker in the clock building, and nothing gave the machete. New `Story/MacheteBox`: a rusted box beside the dog with a gold sparkle; after the dog is dead, hold E: the rusty knife snaps and the machete is inside ("Piece of junk—", "A machete. Now that's a blade."). The objective pointer goes to it. | Play mode: prompt, machete given, knife taken. |
 

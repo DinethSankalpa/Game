@@ -47,26 +47,23 @@ namespace Subject22.Interaction
             if (reason != null) blockedPrompt = reason;
         }
 
+        bool IsWarRadio => setsFlag == Story.Act1Bunker.FlagRadioTested;
+
         public virtual string GetPrompt(PlayerInteractor interactor)
         {
+            if (IsWarRadio) return Story.WarRadio.Prompt();
             if (blocked && !string.IsNullOrEmpty(blockedPrompt)) return blockedPrompt;
             if (!requires.IsMet(interactor?.Inventory)) return requires.MissingText(interactor?.Inventory);
             return prompt;
         }
 
-        public virtual bool CanInteract(PlayerInteractor interactor) => !blocked && requires.IsMet(interactor?.Inventory);
+        public virtual bool CanInteract(PlayerInteractor interactor) =>
+            IsWarRadio ? Story.WarRadio.CanUse() && !UI.CutsceneVideo.Active : !blocked && requires.IsMet(interactor?.Inventory);
 
         public virtual void Interact(PlayerInteractor interactor)
         {
-            if (setsFlag == Story.Act1Bunker.FlagRadioTested && !Story.StoryState.Has("radio_morse_decoded"))
-            {
-                UI.MorseDecoder.Open(interactor, () =>
-                {
-                    Story.StoryState.Set("radio_morse_decoded");
-                    CompleteInteraction(interactor);
-                });
-                return;
-            }
+            // The war radio runs its own story stages (Story/WarRadio) and stays usable across the acts.
+            if (IsWarRadio) { Story.WarRadio.Use(interactor, () => Used = true); return; }
             CompleteInteraction(interactor);
         }
 

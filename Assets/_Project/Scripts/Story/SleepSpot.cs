@@ -32,9 +32,17 @@ namespace Subject22.Story
                 if (clock != null) clock.SkipTo(clock.Hour < 12f && clock.Hour > 5f ? 19f : 7f);
                 if (stamina != null) stamina.Restore(9999f);
                 var cur = Subject22.Progress.Objectives.Current;
-                StoryState.Set($"act{(cur.HasValue ? cur.Value.act : 1)}_slept");
-                Slept?.Invoke(this);
-                _sleeping = false;
+                int act = cur.HasValue ? cur.Value.act : 1;
+                string flag = $"act{act}_slept";
+                void FinishSleep()
+                {
+                    StoryState.Set(flag);
+                    Slept?.Invoke(this);
+                    _sleeping = false;
+                }
+                if (act == 2 && cur.Value.id == "a2_sleep" && !StoryState.Has(flag) && interactor != null &&
+                    CutsceneVideo.TryPlay(interactor.GetComponent<Player.FirstPersonController>(), "radio_wakeup", FinishSleep)) return;
+                FinishSleep();
             }, 1.2f, 1f);
         }
     }

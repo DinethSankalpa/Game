@@ -231,7 +231,7 @@ namespace Subject22.UI
             float S = HudStyle.S;
             float a = Mathf.Clamp01((Time.unscaledTime - _shownAt) / 0.35f);
             var full = new Rect(0, 0, Screen.width, Screen.height);
-            HudStyle.Fill(full, new Color(0f, 0f, 0f, 0.62f * a));
+            HudStyle.Fill(full, new Color(0f, 0f, 0f, 0.72f * a));
             HudStyle.Draw(full, HudStyle.Vignette, new Color(0f, 0f, 0f, 0.6f * a));
 
             var title = HudStyle.Style(HudStyle.Title, 46f, TextAnchor.MiddleCenter, false);

@@ -191,6 +191,42 @@ namespace Subject22.UI
 
         // ------------------------------------------------------------------ item icons (the Tab wheel)
 
+        static readonly Dictionary<string, Texture2D> _lootIcons = new Dictionary<string, Texture2D>();
+
+        /// <summary>Draw the same item artwork in the discovery feed and the inventory wheel.</summary>
+        public static bool DrawItemIcon(Rect rect, Items.ItemDefinition item, bool selected = false, float alpha = 1f, bool available = true)
+        {
+            if (!_lootIcons.TryGetValue(item.name, out var supplied))
+            {
+                supplied = Resources.Load<Texture2D>("Icons/Loot/" + item.name);
+                _lootIcons[item.name] = supplied;
+            }
+            var sprite = supplied == null ? item.Icon : null;
+            var texture = supplied;
+            if (texture == null && sprite == null) texture = ItemIcon(item.name);
+            if (texture == null && sprite == null) return false;
+
+            if (selected && available) Fill(rect, new Color(0.09f, 0.08f, 0.07f, 0.84f * alpha));
+            var tint = available ? new Color(1f, 1f, 1f, alpha) : new Color(0.44f, 0.44f, 0.44f, alpha);
+            if (sprite == null)
+            {
+                Draw(rect, texture, tint);
+            }
+            else
+            {
+                var tr = sprite.textureRect;
+                var tex = sprite.texture;
+                var old = GUI.color;
+                GUI.color = tint;
+                GUI.DrawTextureWithTexCoords(rect, tex, new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+                GUI.color = old;
+            }
+            return true;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetLootIcons() => _lootIcons.Clear();
+
         /// <summary>
         /// An item's icon for the wheel: its own Sprite if it has one, else a picture in Resources/Icons named like the
         /// item asset (e.g. Assets/_Project/Resources/Icons/RustyKnife.png), else a generated silhouette for the weapons
@@ -212,6 +248,34 @@ namespace Subject22.UI
 
         static Texture2D GeneratedIcon(string n)
         {
+            if (n == "CanOfFood") return Make("icon_food_can", 128, 128, (u, v) =>
+            {
+                float x = u - 0.5f;
+                float body = Smooth(Mathf.Max(Mathf.Abs(x) - 0.24f, Mathf.Abs(v - 0.48f) - 0.24f), 0.015f);
+                float rim = new Vector2(x / 0.24f, (v - 0.72f) / 0.10f).magnitude;
+                float baseRim = new Vector2(x / 0.24f, (v - 0.24f) / 0.07f).magnitude;
+                return Mathf.Max(body, Smooth(baseRim - 1f, 0.04f)) * (1f - 0.58f * Smooth(rim - 0.85f, 0.06f))
+                    + 0.75f * Smooth(Mathf.Abs(rim - 0.95f) - 0.1f, 0.04f);
+            });
+            if (n == "Lantern") return Make("icon_lantern", 128, 128, (u, v) =>
+            {
+                var p = new Vector2(u, v);
+                float x = Mathf.Abs(u - 0.5f);
+                float cage = Smooth(Mathf.Max(Mathf.Abs(x - 0.18f) - 0.025f, Mathf.Abs(v - 0.44f) - 0.22f), 0.012f);
+                float cap = Smooth(Mathf.Max(x - 0.24f, Mathf.Abs(Mathf.Abs(v - 0.44f) - 0.22f) - 0.038f), 0.012f);
+                float handle = v > 0.68f ? Smooth(Mathf.Abs((p - new Vector2(0.5f, 0.68f)).magnitude - 0.13f) - 0.022f, 0.012f) : 0f;
+                float flame = Smooth(new Vector2((u - 0.5f) * 1.5f, v - 0.42f).magnitude - 0.11f, 0.012f);
+                return Mathf.Max(Mathf.Max(cage, cap), Mathf.Max(handle, flame));
+            });
+            if (n == "Binoculars") return Make("icon_binoculars", 128, 128, (u, v) =>
+            {
+                float x = Mathf.Abs(u - 0.5f);
+                var p = new Vector2(x, v);
+                float barrel = Smooth(Seg(p, new Vector2(0.14f, 0.67f), new Vector2(0.23f, 0.36f)) - 0.14f, 0.015f);
+                float lens = Smooth((p - new Vector2(0.23f, 0.36f)).magnitude - 0.082f, 0.015f);
+                float bridge = Smooth(Mathf.Max(x - 0.19f, Mathf.Abs(v - 0.56f) - 0.075f), 0.015f);
+                return Mathf.Max(bridge, barrel * (1f - lens));
+            });
             if (n.Contains("SwordBow")) return Make("icon_swordbow", 128, 128, (u, v) => Mathf.Max(BowShape(u, v), SwordShape(u, v, 0.8f)));
             if (n.Contains("Bow")) return Make("icon_bow", 128, 128, BowShape);
             if (n.Contains("Sword")) return Make("icon_sword", 128, 128, (u, v) => SwordShape(u, v, 1f));

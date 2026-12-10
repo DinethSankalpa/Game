@@ -258,7 +258,7 @@ namespace Subject22.World
 
         private static void BuildZoneMarkers(Transform zonesRoot)
         {
-            AddZone(zonesRoot, "Zone_CliffEdge_ActI_Reveal", WorldLayout.CliffEdge, 30f, "Act I",
+            AddZone(zonesRoot, "Zone_CliffEdge_ActI_Reveal", WorldLayout.CliffEdge, Subject22.UI.AreaDiscovery.CliffLookoutRadius, "Act I",
                 "West rim. First look into the cloud sea.");
             AddZone(zonesRoot, "Zone02_AbandonedTown", WorldLayout.TownCenter, 55f, "Act I",
                 "Ruined street block, playground, clock building.");

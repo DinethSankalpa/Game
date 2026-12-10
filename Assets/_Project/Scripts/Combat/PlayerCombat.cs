@@ -66,6 +66,7 @@ namespace Subject22.Combat
         FirstPersonController _fpc;
         CharacterController _cc;
         PlayerStamina _stamina;
+        HandLight _handLight;
         Survivor _survivor;
         Inventory _inventory;
         AudioSource _audio;
@@ -92,6 +93,7 @@ namespace Subject22.Combat
         /// <summary>True during a swing, a parry or a dodge (the bow waits).</summary>
         public bool Busy => _action != Action.None;
         bool BowUp => PlayerBow.Instance != null && PlayerBow.Instance.Aiming;
+        public bool WeaponInHand => _current.HasValue && (_handLight == null || !_handLight.IsOn) && !BowUp;
         public IReadOnlyList<Weapon> Weapons => weapons;
 
         public void Configure(List<Weapon> list) => weapons = list;
@@ -105,6 +107,7 @@ namespace Subject22.Combat
             _fpc = GetComponent<FirstPersonController>();
             _cc = GetComponent<CharacterController>();
             _stamina = GetComponent<PlayerStamina>();
+            _handLight = GetComponent<HandLight>();
             _survivor = GetComponent<Survivor>();
             _inventory = GetComponent<Inventory>();
             _audio = gameObject.AddComponent<AudioSource>();
@@ -129,9 +132,8 @@ namespace Subject22.Combat
             {
                 bool shift = GameSettings.Held(GameAction.Sprint) || kb[Key.RightShift].isPressed;
                 if (GameSettings.Pressed(GameAction.Dodge) && Time.time >= _nextDodge) StartDodge(kb);
-                else if (BowUp) { }   // LMB looses an arrow while the bow is up (PlayerBow)
-                else if (GameSettings.Pressed(GameAction.Parry) && _current.HasValue) Start(Action.Parry, parryStamina);
-                else if (mouse.leftButton.wasPressedThisFrame && _current.HasValue)
+                else if (WeaponInHand && GameSettings.Pressed(GameAction.Parry)) Start(Action.Parry, parryStamina);
+                else if (WeaponInHand && mouse.leftButton.wasPressedThisFrame)
                     Start(shift ? Action.Heavy : Action.Light, shift ? heavyStamina : lightStamina);
             }
 
@@ -212,7 +214,7 @@ namespace Subject22.Combat
         /// <summary>The weapon's hit: a short sphere cast from the eyes; walls in the way stop it.</summary>
         void Strike(bool heavy)
         {
-            if (!_current.HasValue) return;
+            if (!WeaponInHand) return;
             var w = _current.Value;
             var cam = Camera.main != null ? Camera.main.transform : transform;
             var hits = Physics.SphereCastAll(cam.position, 0.35f, cam.forward, w.reach, ~0, QueryTriggerInteraction.Ignore);
@@ -346,6 +348,12 @@ namespace Subject22.Combat
         {
             var m = Instantiate(w.model, _blade);
             m.name = "Model";
+            // The imported katana has a separate sheath assembly beside the blade.
+            if (w.item.Id == "rusty_sword" && w.model.name == "Katana")
+            {
+                var sheath = m.transform.Find("Plane.007");
+                if (sheath != null) sheath.gameObject.SetActive(false);
+            }
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
             foreach (var r in m.GetComponentsInChildren<Renderer>())
             {
@@ -356,6 +364,8 @@ namespace Subject22.Combat
             Vector3 tip = w.modelTip.sqrMagnitude > 0f ? w.modelTip.normalized : Vector3.forward;
             Vector3 up = w.modelUp.sqrMagnitude > 0f ? w.modelUp.normalized : Vector3.up;
             m.transform.localRotation = Quaternion.Inverse(Quaternion.LookRotation(tip, up));
+            // The kitchen knife mesh runs along its local X axis. Roll it without changing the grip angle.
+            if (w.item.name == "RustyKnife") m.transform.localRotation *= Quaternion.AngleAxis(180f, Vector3.right);
             m.transform.localPosition = Vector3.zero;
             m.transform.localScale = Vector3.one;
             // Measure along the blade (in the blade pivot's space), then scale and slide the handle into the hand.
@@ -363,8 +373,13 @@ namespace Subject22.Combat
             foreach (var mf in m.GetComponentsInChildren<MeshFilter>())
             {
                 if (mf.sharedMesh == null) continue;
-                foreach (var v in mf.sharedMesh.vertices)
+                // Bounds are available on imported meshes with Read/Write disabled.
+                var bounds = mf.sharedMesh.bounds;
+                for (int corner = 0; corner < 8; corner++)
                 {
+                    var v = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                        (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                        (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
                     float z = _blade.InverseTransformPoint(mf.transform.TransformPoint(v)).z;
                     lo = Mathf.Min(lo, z); hi = Mathf.Max(hi, z);
                 }
@@ -403,8 +418,7 @@ namespace Subject22.Combat
         void AnimateView()
         {
             if (_view == null) return;
-            // The blade is put away while the bow is up.
-            bool show = !BowUp && (PlayerBow.Instance == null || PlayerBow.Instance.Draw <= 0f);
+            bool show = WeaponInHand && (PlayerBow.Instance == null || PlayerBow.Instance.Draw <= 0f);
             if (_view.gameObject.activeSelf != show) _view.gameObject.SetActive(show);
             if (!show) return;
             // Rest: held low on the right, tip forward and up a little.

@@ -504,8 +504,9 @@ namespace Subject22.World
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Clock/Textures/Clock.jpg");
             var dialMat = WorldAssets.Get("M_Clock_Dial", Color.white, 0.55f, 0f);
             if (tex != null) dialMat.SetTexture("_BaseMap", tex);
-            dialMat.SetTextureScale("_BaseMap", DialScale);
-            dialMat.SetTextureOffset("_BaseMap", DialOffset);
+            // Mirrored left-right (play-test: 1, 2, 3 were on the left of the 12), seen from the front.
+            dialMat.SetTextureScale("_BaseMap", new Vector2(-DialScale.x, DialScale.y));
+            dialMat.SetTextureOffset("_BaseMap", new Vector2(DialOffset.x + DialScale.x, DialOffset.y));
             dialMat.SetFloat("_Cull", 0f);
             EditorUtility.SetDirty(dialMat);
             var dial = new GameObject("Clock_Dial");
@@ -2348,7 +2349,7 @@ namespace Subject22.World
 
             // Island 1
             Area("bunker", "Bunker 22", "Where you woke up", null, WorldLayout.BunkerCenter, 14f, underground: true);
-            Area("cliff_rim", "The Cloud Rim", "Nothing below but white", "Zone_CliffEdge_ActI_Reveal", WorldLayout.CliffEdge, 30f);
+            Area("cliff_rim", "The Cloud Rim", "Nothing below but white", "Zone_CliffEdge_ActI_Reveal", WorldLayout.CliffEdge, Subject22.UI.AreaDiscovery.CliffLookoutRadius);
             Area("town", "The Abandoned Town", "Its clocks stopped long ago", "Zone02_AbandonedTown", WorldLayout.TownCenter, 55f);
             Area("woods", "The Hollow Woods", "Something still hunts here", "Zone03_Woods_Camp_RadPond", WorldLayout.WoodsCenter, 70f);
             Area("camp", "The Survivors' Camp", "Someone tried to last here", "Camp_ActII", WorldLayout.CampCenter, 14f);

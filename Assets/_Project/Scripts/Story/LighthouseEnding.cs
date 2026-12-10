@@ -95,6 +95,7 @@ namespace Subject22.Story
             if (_endAt > 0f && Time.unscaledTime > _endAt + 16f && !StartMenu.Active)
             {
                 _endAt = -1f;
+                if (_fpc != null) _fpc.InputEnabled = true;
                 StartMenu.ShowFromGame();
             }
         }
@@ -267,6 +268,8 @@ namespace Subject22.Story
                 ScreenUI.Say(new[] { "There! It's blinking back!", "I can't read it... I can't read Morse." });
                 yield return new WaitForSeconds(7f);
                 yield return Rescue();
+                if (CutsceneVideo.TryPlay(_fpc, "helicopter_rescue", null, (1f, "Here! I'm here!")))
+                    yield return new WaitWhile(() => CutsceneVideo.Active);
                 _endAt = Time.unscaledTime;   // the end card, then the start menu
             }
             _busy = false;
