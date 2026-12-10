@@ -1,4 +1,5 @@
 using Subject22.Items;
+using Subject22.Combat;
 using Subject22.Story;
 using Subject22.UI;
 using UnityEngine;
@@ -30,6 +31,8 @@ namespace Subject22.Player
         FirstPersonController _fpc;
         PlayerTraversal _traversal;
         Light _beam, _glow;
+        Transform _heldRoot;
+        readonly GameObject[] _heldModels = new GameObject[(int)Kind.Fire + 1];
         Kind _on;
 
         public Kind Current => _on;
@@ -53,6 +56,8 @@ namespace Subject22.Player
             _traversal = GetComponent<PlayerTraversal>();
             var cam = GetComponentInChildren<Camera>();
             Transform eye = cam != null ? cam.transform : transform;
+            _heldRoot = new GameObject("Held light").transform;
+            _heldRoot.SetParent(eye, false);
 
             _beam = MakeLight(eye, "HandLight_Beam", LightType.Spot, new Vector3(0.2f, -0.15f, 0.2f));
             _beam.range = 28f;
@@ -100,22 +105,40 @@ namespace Subject22.Player
         /// <summary>Same as pressing F: the next light the player has, then off (used by the inventory wheel).</summary>
         public void CycleLight() => Next();
 
+        public bool IsLight(ItemDefinition item) =>
+            item != null && (item == electricTorch || item == lantern || item == firetorch);
+
+        public void Equip(ItemDefinition item)
+        {
+            if (!IsLight(item)) return;
+            var kind = item == electricTorch ? Kind.Electric : item == lantern ? Kind.Lantern : Kind.Fire;
+            if (_on == kind) Stow();
+            else TryEquip(kind);
+        }
+
+        public void Stow() => Set(Kind.None, null);
+
         /// <summary>Switch to the next light the player has (in order: electric torch, lantern, firetorch), then off.</summary>
         void Next()
         {
             for (var k = _on + 1; k <= Kind.Fire; k++)
             {
-                if (!Has(k)) continue;
-                if (k == Kind.Fire && (lighter == null || _inventory == null || !_inventory.Has(lighter)))
-                {
-                    ScreenUI.Hint("I need something to light the torch with.", 2.5f);
-                    continue;
-                }
-                Set(k, k == Kind.Electric ? "Electric torch on (F)" : k == Kind.Lantern ? "Lantern lit (F)" : "Torch lit (F)");
-                return;
+                if (TryEquip(k)) return;
             }
             if (_on != Kind.None) Set(Kind.None, "Light off");
             else ScreenUI.Hint("I've nothing to light the way with.", 2.5f);
+        }
+
+        bool TryEquip(Kind kind)
+        {
+            if (!Has(kind)) return false;
+            if (kind == Kind.Fire && (lighter == null || !_inventory.Has(lighter)))
+            {
+                ScreenUI.Hint("I need something to light the torch with.", 2.5f);
+                return false;
+            }
+            Set(kind, kind == Kind.Electric ? "Electric torch on" : kind == Kind.Lantern ? "Lantern lit" : "Torch lit");
+            return true;
         }
 
         bool Has(Kind k)
@@ -137,8 +160,77 @@ namespace Subject22.Player
             if (_beam == null) return;
             _beam.enabled = _on == Kind.Electric;
             _glow.enabled = _on == Kind.Lantern || _on == Kind.Fire;
+            if (_on != Kind.None && _heldModels[(int)_on] == null) _heldModels[(int)_on] = BuildHeldModel(_on);
+            for (int i = 1; i < _heldModels.Length; i++)
+                if (_heldModels[i] != null) _heldModels[i].SetActive(i == (int)_on);
             if (_on == Kind.Lantern) { _glow.color = new Color(1f, 0.8f, 0.5f); _glow.range = 12f; _glow.intensity = 3f; }
             if (_on == Kind.Fire) _glow.color = new Color(1f, 0.6f, 0.28f);
+        }
+
+        void LateUpdate()
+        {
+            var bow = PlayerBow.Instance;
+            bool show = _on != Kind.None && (bow == null || (!bow.Aiming && bow.Draw <= 0f));
+            if (_heldRoot.gameObject.activeSelf != show) _heldRoot.gameObject.SetActive(show);
+        }
+
+        GameObject BuildHeldModel(Kind kind)
+        {
+            string pickupName = kind == Kind.Electric ? "Pickup_ElectricTorch_Bunker"
+                : kind == Kind.Lantern ? "Pickup_Lantern" : "Pickup_Firetorch";
+            var pickup = GameObject.Find(pickupName);
+            if (pickup == null)
+            {
+                // Pickups hide once taken. Use the same visuals on both sides of the interaction.
+                foreach (var candidate in FindObjectsByType<Pickup>(FindObjectsInactive.Include))
+                    if (candidate.name == pickupName) { pickup = candidate.gameObject; break; }
+            }
+
+            var view = new GameObject(kind + "_View").transform;
+            view.SetParent(_heldRoot, false);
+            view.localPosition = new Vector3(0.24f, -0.30f, 0.47f);
+            if (kind == Kind.Electric)
+            {
+                var model = Resources.Load<GameObject>("HeldItems/ElectricTorch");
+                if (model != null)
+                {
+                    var mesh = model.GetComponentInChildren<MeshFilter>();
+                    if (mesh != null && mesh.sharedMesh != null)
+                    {
+                        var body = pickup != null ? pickup.GetComponentInChildren<MeshRenderer>(true) : null;
+                        AddMesh(view, mesh, body != null ? body.sharedMaterials : null,
+                            new Vector3(0f, 0f, 0.09f), Quaternion.Euler(-8f, -90f, 0f), Vector3.one);
+                        return view.gameObject;
+                    }
+                }
+            }
+            if (kind == Kind.Fire && pickup != null && pickup.transform.Find("PropModel") is Transform torch &&
+                torch.TryGetComponent<MeshFilter>(out var fireMesh))
+            {
+                view.localPosition = new Vector3(0.25f, -0.47f, 0.56f);
+                AddMesh(view, fireMesh, null, Vector3.zero, Quaternion.Euler(8f, 20f, -14f), Vector3.one * 0.72f);
+                return view.gameObject;
+            }
+            if (pickup != null)
+            {
+                foreach (var mesh in pickup.GetComponentsInChildren<MeshFilter>(true))
+                    if (mesh.sharedMesh != null)
+                        AddMesh(view, mesh, null, mesh.transform.localPosition, mesh.transform.localRotation, mesh.transform.localScale);
+            }
+            return view.gameObject;
+        }
+
+        static void AddMesh(Transform root, MeshFilter source, Material[] materials, Vector3 position, Quaternion rotation, Vector3 scale)
+        {
+            var visual = new GameObject(source.sharedMesh.name);
+            visual.transform.SetParent(root, false);
+            visual.transform.SetLocalPositionAndRotation(position, rotation);
+            visual.transform.localScale = scale;
+            visual.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+            var renderer = visual.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = materials ?? source.GetComponent<MeshRenderer>().sharedMaterials;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         void OnFlag(string flag)

@@ -14,7 +14,7 @@ namespace Subject22.Settings
     /// </summary>
     public static class DevMode
     {
-        static bool _on, _freeRoam, _fly = true, _oneHitKill, _quickTravel = true, _keys = true;
+        static bool _on, _freeRoam, _fly = true, _oneHitKill, _quickTravel = true, _keys = true, _bypassLocations;
 
         public static bool On
         {
@@ -27,9 +27,10 @@ namespace Subject22.Settings
         public static bool OneHitKill { get => _on && _oneHitKill; set => _oneHitKill = value; }
         public static bool QuickTravel { get => _on && _quickTravel; set => _quickTravel = value; }
         public static bool Keys { get => _on && _keys; set => _keys = value; }
+        public static bool BypassLocations => _on && _bypassLocations;
 
         /// <summary>The toggle's own setting, whether or not the master switch is on (for the menu).</summary>
-        public static bool Raw(int i) => i switch { 0 => _freeRoam, 1 => _fly, 2 => _oneHitKill, 3 => _quickTravel, _ => _keys };
+        public static bool Raw(int i) => i switch { 0 => _freeRoam, 1 => _fly, 2 => _oneHitKill, 3 => _quickTravel, 4 => _keys, _ => _bypassLocations };
 
         public static readonly string[] Labels =
         {
@@ -38,6 +39,7 @@ namespace Subject22.Settings
             "One-hit kills",
             "Quick travel (F2-F12, Shift for more)",
             "Developer keys (F1 help, K flood, J objective)",
+            "Bypass location restrictions",
         };
 
         public static void Set(int i, bool v)
@@ -48,7 +50,8 @@ namespace Subject22.Settings
                 case 1: Fly = v; break;
                 case 2: OneHitKill = v; break;
                 case 3: QuickTravel = v; break;
-                default: Keys = v; break;
+                case 4: Keys = v; break;
+                case 5: _bypassLocations = v; break;
             }
         }
 
@@ -58,6 +61,7 @@ namespace Subject22.Settings
         static void ResetForPlayMode()
         {
             _on = false; _freeRoam = false; _fly = true; _oneHitKill = false; _quickTravel = true; _keys = true;
+            _bypassLocations = false;
         }
     }
 }

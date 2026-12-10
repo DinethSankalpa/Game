@@ -1,5 +1,7 @@
 using Subject22.Audio;
+using Subject22.Player;
 using Subject22.Story;
+using Subject22.UI;
 using UnityEngine;
 
 namespace Subject22.Combat
@@ -60,6 +62,8 @@ namespace Subject22.Combat
             bool itsTime = ActGate.ActReached(3) || !ActGate.Enforced;
             var d = _player.position - _land; d.y = 0f;
             if (!itsTime || d.magnitude > triggerRange) return;
+            if (!_player.TryGetComponent<FirstPersonController>(out var controller) || !controller.InputEnabled) return;
+            if (CutsceneVideo.TryPlay(controller, "bear", Land, (0.3f, "Oh shit."))) return;
             // Start on the rocks above, on the far side from the player.
             var away = -d.normalized;
             _from = _land + away * 5f + Vector3.up * leapHeight;
@@ -84,6 +88,11 @@ namespace Subject22.Combat
             p.y += Mathf.Sin(k * Mathf.PI) * 2f;
             transform.position = p;
             if (k < 1f) return;
+            Land();
+        }
+
+        void Land()
+        {
             transform.position = _land;
             transform.rotation = _landRot;
             _leaping = false;

@@ -3,7 +3,6 @@ using Subject22.Items;
 using Subject22.Player;
 using Subject22.UI;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Subject22.Story
 {
@@ -51,11 +50,6 @@ namespace Subject22.Story
             model = clockModel;
         }
 
-        void Start()
-        {
-            if (StoryState.Has(Flag)) Finish(false);   // a loaded save: already taken
-        }
-
         // ------------------------------------------------------------------ IInteractable (picking it up)
 
         public float HoldDuration => 0.75f;   // story loot: a long press
@@ -76,13 +70,16 @@ namespace Subject22.Story
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
             _stage = Stage.Cutscene;
             _t = 0f;
-            ScreenUI.Say("Still ticking... There's a battery cover on the back.", cutsceneSeconds);
+            ScreenUI.SayVoice("A1_21", "One in the afternoon. I've got time to get back before dark.");
+            ScreenUI.Say("Wait... how is that thing even running? ...There's a battery in it.");
         }
 
         // ------------------------------------------------------------------ the close-up and the battery prompt
 
         void Update()
         {
+            if (PauseMenu.IsOpen) return;
+            if (_stage == Stage.Lying && StoryState.Has(Flag)) { Finish(false); return; }
             if (_stage == Stage.Lying && !StoryState.Has(SeenFlag) && Time.time >= _nextLook) { _nextLook = Time.time + 0.2f; TryNotice(); }
             if (_stage == Stage.Notice) { NoticeUpdate(); return; }
             if (_stage == Stage.Cutscene)
@@ -95,7 +92,7 @@ namespace Subject22.Story
                 var face = Quaternion.LookRotation(-_cam.forward, _cam.up) * Quaternion.Euler(0f, turn, 0f);
                 model.position = Vector3.Lerp(_fromPos, hold, u);
                 model.rotation = Quaternion.Slerp(_fromRot, face, u);
-                if (_t >= cutsceneSeconds) { _stage = Stage.Holding; _t = 0f; }
+                if (_t >= cutsceneSeconds && !ScreenUI.IsSpeaking) { _stage = Stage.Holding; _t = 0f; }
                 return;
             }
             if (_stage == Stage.Holding)
@@ -103,7 +100,6 @@ namespace Subject22.Story
                 _t += Time.deltaTime;
                 model.position = _cam.position + _cam.forward * 0.55f - _cam.up * 0.08f;
                 model.rotation = Quaternion.LookRotation(-_cam.forward, _cam.up) * Quaternion.Euler(0f, 180f, 0f);
-                var kb = Keyboard.current;
                 if (_t > 0.25f && Subject22.Settings.GameSettings.Pressed(Subject22.Settings.GameAction.Interact)) TakeBatteries();
             }
         }
@@ -127,7 +123,9 @@ namespace Subject22.Story
             _noticeFrom = _eyes.transform.rotation;
             _fpc.InputEnabled = false;
             StoryState.Set(SeenFlag);
-            ScreenUI.Say(new[] { "Tick... tick...", "A clock? Still running, after ten years?" });
+            // The clock reads one in the afternoon.
+            if (Subject22.World.DayNightCycle.Instance != null) Subject22.World.DayNightCycle.Instance.SkipTo(13f);
+            ScreenUI.Say(new[] { "Tick... tick... Is that a clock?", "A clock. Still running, after ten years?" });
         }
 
         void NoticeUpdate()
@@ -136,7 +134,7 @@ namespace Subject22.Story
             var target = (model != null ? model : transform).position + Vector3.up * 0.05f;
             var look = Quaternion.LookRotation(target - _eyes.transform.position);
             _eyes.transform.rotation = Quaternion.Slerp(_noticeFrom, look, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_t / 0.9f)));
-            if (_t < NoticeSeconds) return;
+            if (_t < NoticeSeconds || ScreenUI.IsSpeaking) return;
             // Hand control back facing the clock.
             var flat = target - _fpc.transform.position; flat.y = 0f;
             if (flat.sqrMagnitude > 0.01f) _fpc.Teleport(_fpc.transform.position, Quaternion.LookRotation(flat).eulerAngles.y);
@@ -182,7 +180,6 @@ namespace Subject22.Story
             float S = HudStyle.S;
             // Letterbox bars slide in for the close-up (and for the first sight, sliding out at its end).
             float bar = Screen.height * 0.11f * (_stage == Stage.Holding ? 1f
-                      : _stage == Stage.Notice ? Mathf.Clamp01(_t / 0.5f) * Mathf.Clamp01((NoticeSeconds - _t) / 0.4f)
                       : Mathf.Clamp01(_t / 0.5f));
             HudStyle.Fill(new Rect(0, 0, Screen.width, bar), Color.black);
             HudStyle.Fill(new Rect(0, Screen.height - bar, Screen.width, bar), Color.black);

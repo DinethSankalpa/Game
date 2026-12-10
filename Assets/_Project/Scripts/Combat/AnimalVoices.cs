@@ -39,11 +39,23 @@ namespace Subject22.Combat
             return AnimalKind.Dog;
         }
 
+        static AudioClip _silent;
+        static AudioClip Silent => _silent ??= AudioClip.Create("Silent", 64, 1, 22050, false);
+
         public static AudioClip Get(AnimalKind kind, AnimalCall call)
         {
             // A recorded sound wins over the generated one (Audio/SoundBank, keys like "Wolf.Alert").
             var real = Subject22.Audio.SoundBank.Pick(kind + "." + call);
             if (real != null) return real;
+            // Play-test: the generated yelps and screeches sounded wrong in fights. Use the animal's own recorded
+            // growl or call instead, or stay quiet.
+            foreach (var alt in new[] { AnimalCall.Snarl, AnimalCall.Alert, AnimalCall.Chase })
+            {
+                if (call != AnimalCall.Hurt && call != AnimalCall.Death) break;
+                var other = Subject22.Audio.SoundBank.Pick(kind + "." + alt);
+                if (other != null) return other;
+            }
+            if (kind != AnimalKind.Crocodile) return Silent;
             if (Cache.TryGetValue((kind, call), out var clip) && clip != null) return clip;
             clip = Build(kind, call);
             Cache[(kind, call)] = clip;

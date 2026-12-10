@@ -12,13 +12,14 @@ namespace Subject22.UI
     /// </summary>
     public class ScreenUI : MonoBehaviour
     {
-        struct Subtitle { public string Text; public float Seconds; }
+        struct Subtitle { public string Text; public float Seconds; public AudioClip Voice; public Action Complete; }
 
         static ScreenUI _instance;
 
         readonly Queue<Subtitle> _queue = new Queue<Subtitle>();
         string _subtitle;
         float _subtitleUntil;
+        AudioSource _voice;
 
         string _hint;
         float _hintUntil, _hintShownAt;
@@ -58,6 +59,19 @@ namespace Subject22.UI
         {
             if (lines == null) return;
             foreach (var line in lines) Say(line);
+        }
+
+        public static void SayVoice(string id, string text)
+        {
+            var clip = Resources.Load<AudioClip>("Voice/" + id);
+            if (clip == null) { Say(text); return; }
+            Instance._queue.Enqueue(new Subtitle { Text = text, Seconds = clip.length, Voice = clip });
+        }
+
+        public static void SayThen(IEnumerable<string> lines, Action complete)
+        {
+            Say(lines);
+            Instance._queue.Enqueue(new Subtitle { Complete = complete });
         }
 
         /// <summary>Show a hint or tutorial popup at the top-centre, replacing any current hint.</summary>
@@ -110,11 +124,24 @@ namespace Subject22.UI
             if (Time.time >= _subtitleUntil)
             {
                 _subtitle = null;
-                if (_queue.Count > 0)
+                while (_queue.Count > 0)
                 {
                     var next = _queue.Dequeue();
+                    if (next.Complete != null) { next.Complete(); continue; }
                     _subtitle = next.Text;
                     _subtitleUntil = Time.time + next.Seconds;
+                    if (next.Voice != null)
+                    {
+                        if (_voice == null)
+                        {
+                            _voice = gameObject.AddComponent<AudioSource>();
+                            _voice.playOnAwake = false;
+                            Subject22.Settings.SoundMixer.Scripted(_voice);
+                        }
+                        _voice.volume = Subject22.Settings.GameSettings.Effects;
+                        _voice.PlayOneShot(next.Voice);
+                    }
+                    break;
                 }
             }
             if (_hint != null && Time.time >= _hintUntil) _hint = null;

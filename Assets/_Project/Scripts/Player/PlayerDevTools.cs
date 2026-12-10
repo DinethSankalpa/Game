@@ -96,9 +96,11 @@ namespace Subject22.Player
 
         public void GoTo(Destination d)
         {
+            Vector3 destination = d.position + Vector3.up * 0.1f;
+            if (TryGetComponent<Story.LocationRestrictions>(out var restrictions) && !restrictions.CanTeleport(destination)) return;
             if (_flying) SetFlying(false, false);
             if (_traversal != null) _traversal.Cancel();
-            _fpc.Teleport(d.position + Vector3.up * 0.1f, d.yaw);
+            _fpc.Teleport(destination, d.yaw);
             UI.ScreenUI.Hint(d.label, 2.5f);
         }
 

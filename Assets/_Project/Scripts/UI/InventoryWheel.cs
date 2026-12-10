@@ -110,7 +110,7 @@ namespace Subject22.UI
         bool Equipped(ItemDefinition item)
         {
             if (item == null) return false;
-            if (_combat != null && _combat.CurrentWeapon.HasValue && _combat.CurrentWeapon.Value.item == item) return true;
+            if (_combat != null && _combat.WeaponInHand && _combat.CurrentWeapon.Value.item == item) return true;
             return _light != null && _light.CurrentItem == item && _light.IsOn;
         }
 
@@ -134,6 +134,7 @@ namespace Subject22.UI
             if (item == null) return;
             if (_combat != null && _combat.IsWeapon(item))
             {
+                if (_light != null) _light.Stow();
                 _combat.Preferred = item;
                 ScreenUI.Hint(item.DisplayName + " in hand", 1.5f);
                 return;
@@ -143,15 +144,10 @@ namespace Subject22.UI
                 if (_bag.TryConsume(item)) ScreenUI.Hint((item.Category == ItemCategory.Food ? "Ate " : "Used ") + item.DisplayName, 1.5f);
                 return;
             }
-            if (_light != null && IsLight(item)) { _light.CycleLight(); return; }
+            if (_light != null && _light.IsLight(item)) { _light.Equip(item); return; }
             ScreenUI.Hint(item.DisplayName + (string.IsNullOrEmpty(item.Description) ? "" : ": " + item.Description), 3f);
         }
 
-        static bool IsLight(ItemDefinition item)
-        {
-            string n = item.name.ToLowerInvariant();
-            return n.Contains("torch") || n.Contains("lantern") || n.Contains("lamp");
-        }
 
         // ------------------------------------------------------------------ drawing
 
@@ -233,38 +229,25 @@ namespace Subject22.UI
                 bool sel = i == _selected;
                 var item = _slots[i];
                 var r = new Rect(p.x - 46, p.y - 26, 92, 40);
-                if (!Owned(item))
+                bool owned = Owned(item);
+                bool hasArtwork = HudStyle.DrawItemIcon(new Rect(p.x - 20, p.y - 27, 40, 40), item, sel, available: owned);
+                if (!owned)
                 {
-                    // Not found yet: an empty, unusable slot.
-                    var lk = new GUIStyle(_slotText) { fontSize = 20 };
-                    lk.normal.textColor = new Color(1f, 1f, 1f, 0.22f);
-                    GUI.Label(r, "—", lk);
-                    var ls = new GUIStyle(_small);
-                    ls.normal.textColor = new Color(1f, 1f, 1f, 0.28f);
-                    GUI.Label(new Rect(p.x - 46, p.y + 14, 92, 16), "empty", ls);
-                    continue;
+                    if (!hasArtwork)
+                    {
+                        var lk = new GUIStyle(_slotText) { fontSize = 20 };
+                        lk.normal.textColor = new Color(1f, 1f, 1f, 0.22f);
+                        GUI.Label(r, "—", lk);
+                    }
+                    continue;   // play-test: no "empty" label, the dimmed slot says it
                 }
-                // Weapons and bandages show an icon, not their name (playtest). Real pictures go in
-                // Assets/_Project/Resources/Icons/<item asset name>.png; until then generated silhouettes stand in.
-                var gen = item.Icon == null ? HudStyle.ItemIcon(item.name) : null;
-                if (item.Icon != null)
-                {
-                    var tr = item.Icon.textureRect; var tex = item.Icon.texture;
-                    GUI.DrawTextureWithTexCoords(new Rect(p.x - 20, p.y - 26, 40, 40), tex,
-                        new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
-                }
-                else if (gen != null)
-                {
-                    var ic = sel ? new Color(0.12f, 0.09f, 0.05f) : new Color(0.95f, 0.92f, 0.85f);
-                    HudStyle.Draw(new Rect(p.x - 21, p.y - 29, 42, 42), gen, ic);
-                }
-                else
+                if (!hasArtwork)
                 {
                     var st = new GUIStyle(_slotText) { fontSize = 12 };
                     st.normal.textColor = sel ? new Color(0.12f, 0.09f, 0.05f) : new Color(0.95f, 0.92f, 0.85f);
                     GUI.Label(r, Short(item.DisplayName), st);
                 }
-                var cnt = new GUIStyle(_small) { fontStyle = FontStyle.Bold };
+                var cnt = new GUIStyle(_small) { fontStyle = FontStyle.Bold, fontSize = 9 };   // play-test: "EQUIPPED" was too big
                 cnt.normal.textColor = sel ? new Color(0.15f, 0.1f, 0.05f) : new Color(0.85f, 0.82f, 0.75f);
                 bool isWeapon = _combat != null && _combat.IsWeapon(item);
                 string tag = Equipped(item) ? (isWeapon ? "EQUIPPED" : "ON") : isWeapon ? "equip" : "×" + _bag.Count(item);
@@ -272,18 +255,18 @@ namespace Subject22.UI
             }
 
             // Centre: what's selected.
-            Tint(new Rect(c.x - 92, c.y - 92, 184, 184), new Color(0.03f, 0.03f, 0.04f, 0.82f), _disc);
-            if (_selected >= 0 && _selected < _slots.Count && !Owned(_slots[_selected]))
-                GUI.Label(new Rect(c.x - 80, c.y - 30, 160, 60), "Empty slot\nnot found yet", _body);
+            const float R = 95f;   // the centre disc; every line is kept inside it (play-test: text ran past the circle)
+            Tint(new Rect(c.x - R, c.y - R, R * 2f, R * 2f), new Color(0.03f, 0.03f, 0.04f, 0.82f), _disc);
+            if (_selected >= 0 && _selected < _slots.Count && !Owned(_slots[_selected])) { }   // not found yet: no text (play-test)
             else if (_selected >= 0 && _selected < _slots.Count)
             {
                 var it = _slots[_selected];
-                GUI.Label(new Rect(c.x - 84, c.y - 64, 168, 44), it.DisplayName.ToUpperInvariant(), _name);
-                Tint(new Rect(c.x - 60, c.y - 18, 120, 1), new Color(1f, 1f, 1f, 0.4f), Texture2D.whiteTexture);
-                GUI.Label(new Rect(c.x - 82, c.y - 12, 164, 58), string.IsNullOrEmpty(it.Description) ? CategoryText(it) : it.Description, _body);
-                GUI.Label(new Rect(c.x - 84, c.y + 52, 168, 18), "release TAB to " + Verb(it), _small);
+                InCircle(c, R, -66f, 40f, it.DisplayName.ToUpperInvariant(), _name, 10);
+                Tint(new Rect(c.x - 50, c.y - 20, 100, 1), new Color(1f, 1f, 1f, 0.4f), Texture2D.whiteTexture);
+                InCircle(c, R, -14f, 48f, string.IsNullOrEmpty(it.Description) ? CategoryText(it) : it.Description, _body, 8);
+                InCircle(c, R, 40f, 16f, "release TAB to " + Verb(it), _small, 8);
             }
-            else GUI.Label(new Rect(c.x - 80, c.y - 30, 160, 60), "Move the mouse\nto choose", _body);
+            else InCircle(c, R, -26f, 52f, "Move the mouse\nto choose", _body, 9);
 
             // Materials down the right side.
             float y = c.y - 110f, x = Screen.width - 230f;
@@ -296,7 +279,9 @@ namespace Subject22.UI
                 if (kv.Key.Category != ItemCategory.Material || kv.Value <= 0) continue;
                 if (!any) { GUI.Label(new Rect(x, y, 200, 18), "MATERIALS", head); y += 22f; any = true; }
                 Tint(new Rect(x - 8, y, 210, 22), new Color(0f, 0f, 0f, 0.45f), Texture2D.whiteTexture);
-                GUI.Label(new Rect(x, y, 140, 22), kv.Key.DisplayName, line);
+                bool hasIcon = HudStyle.DrawItemIcon(new Rect(x, y + 3f, 16f, 16f), kv.Key);
+                float iconWidth = hasIcon ? 21f : 0f;
+                GUI.Label(new Rect(x + iconWidth, y, 140f - iconWidth, 22), kv.Key.DisplayName, line);
                 GUI.Label(new Rect(x + 140, y, 56, 22), "×" + kv.Value, line);
                 y += 25f;
             }
@@ -306,7 +291,7 @@ namespace Subject22.UI
             _combat != null && _combat.IsWeapon(it) ? "hold it" :
             it.Category == ItemCategory.Food ? "eat" :
             it.Category == ItemCategory.Medical ? "use" :
-            IsLight(it) ? "switch the light" : "look at it";
+            _light != null && _light.IsLight(it) ? "switch the light" : "look at it";
 
         static string CategoryText(ItemDefinition it) => it.Category switch
         {
@@ -317,6 +302,25 @@ namespace Subject22.UI
             ItemCategory.Trinket => "Trinket",
             _ => it.Category.ToString()
         };
+
+        /// <summary>
+        /// A label centred in the disc of radius <paramref name="r"/> round <paramref name="c"/>, from
+        /// <paramref name="top"/> (relative to the centre) down <paramref name="height"/>: as wide as the circle is at
+        /// its narrowest there, with the font shrunk (down to <paramref name="minSize"/>) until the text fits.
+        /// </summary>
+        static void InCircle(Vector2 c, float r, float top, float height, string text, GUIStyle style, int minSize)
+        {
+            float edge = Mathf.Max(Mathf.Abs(top), Mathf.Abs(top + height));
+            float w = 2f * Mathf.Sqrt(Mathf.Max(0f, r * r - edge * edge)) - 12f;
+            var st = new GUIStyle(style) { wordWrap = true, clipping = TextClipping.Clip };
+            var content = new GUIContent(text);
+            for (int size = style.fontSize; size >= minSize; size--)
+            {
+                st.fontSize = size;
+                if (st.CalcHeight(content, w) <= height + 1f) break;
+            }
+            GUI.Label(new Rect(c.x - w * 0.5f, c.y + top, w, height), content, st);
+        }
 
         static string Short(string s)
         {

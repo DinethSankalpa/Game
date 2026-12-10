@@ -218,11 +218,12 @@ namespace Subject22.Progress
 
         void ShowPopup(int amount, string text)
         {
-            // The same reason within a second (several materials from one crate) adds up into one line.
+            // Play-test: only the amount ("+50 XP"); the reason text got cut off by the area titles. Gains close
+            // together add up into one line.
             for (int i = _popups.Count - 1; i >= 0; i--)
             {
                 var p = _popups[i];
-                if (p.text == text && Time.time - p.time < 1f) { p.amount += amount; p.time = Time.time; _popups[i] = p; return; }
+                if (Time.time - p.time < 1.5f) { p.amount += amount; p.time = Time.time; _popups[i] = p; return; }
             }
             _popups.Add(new Popup { amount = amount, text = text, time = Time.time });
             if (_popups.Count > 5) _popups.RemoveAt(0);
@@ -234,7 +235,7 @@ namespace Subject22.Progress
 
         void OnGUI()
         {
-            if (WorldMap.IsOpen) return;
+            if (WorldMap.IsOpen || InventoryWheel.AnyOpen || TutorialCards.IsOpen) return;
             if (_small == null)
             {
                 _small = new GUIStyle(GUI.skin.label) { fontSize = 12 };
@@ -247,7 +248,7 @@ namespace Subject22.Progress
             // XP bar (playtest: make it modern): bottom centre, a level badge, a slim gold bar that glides up to the new
             // value with the just-earned part bright ahead of it, quarter ticks, and the numbers. Hidden with the vitals.
             if (_hud == null) _hud = GetComponent<PlayerDebugHUD>();
-            bool vitals = (_hud == null || _hud.ShowVitals) && !InventoryWheel.AnyOpen;
+            bool vitals = _hud == null || _hud.ShowVitals;
             if (vitals) DrawXpBar();
 
             // Pop-ups on the right, newest at the bottom, fading out.
@@ -257,10 +258,10 @@ namespace Subject22.Progress
                 float age = Time.time - _popups[i].time;
                 if (age > PopupSeconds) continue;
                 float a = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((PopupSeconds - age) / 0.8f);
-                var r = new Rect(Screen.width - 520f, py, 500f, 24f);
-                var c = gold; c.a = a;
-                Shadow(r, $"+{_popups[i].amount} XP   {_popups[i].text}", _popupStyle, c, a);
-                py += 26f;
+                var pop = HudStyle.Style(HudStyle.Title, 30f, TextAnchor.MiddleRight, false);
+                var r = new Rect(Screen.width - 260f * HudStyle.S, py, 230f * HudStyle.S, 40f * HudStyle.S);
+                HudStyle.Text(r, $"+{_popups[i].amount} XP", pop, gold, a);
+                py += 42f * HudStyle.S;
             }
             _popups.RemoveAll(p => Time.time - p.time > PopupSeconds);
 
@@ -291,18 +292,18 @@ namespace Subject22.Progress
             _shownProgress = Mathf.MoveTowards(_shownProgress, target, Time.unscaledDeltaTime * 0.6f);
             bool rising = target - _shownProgress > 0.002f;
 
-            float w = 360f * S, h = Mathf.Max(4f, 5f * S), badge = 30f * S;
-            float x = Screen.width * 0.5f - w * 0.5f + badge * 0.5f, y = Screen.height - 22f * S;
+            float w = 470f * S, h = Mathf.Max(6f, 8f * S), badge = 40f * S;   // play-test: bigger
+            float x = Screen.width * 0.5f - w * 0.5f + badge * 0.5f, y = Screen.height - 30f * S;
             var gold = HudStyle.Gold;
 
             // Soft dark band behind it all, so it reads over snow and sky.
-            HudStyle.Draw(new Rect(x - badge - 40f * S, y - 22f * S, w + badge + 80f * S, 44f * S), HudStyle.Band, new Color(0f, 0f, 0f, 0.35f));
+            HudStyle.Draw(new Rect(x - badge - 50f * S, y - 30f * S, w + badge + 100f * S, 58f * S), HudStyle.Band, new Color(0f, 0f, 0f, 0.35f));
 
             // Level badge: a gold diamond with the level in it.
             var b = new Rect(x - badge - 10f * S, y + h * 0.5f - badge * 0.5f, badge, badge);
             HudStyle.Draw(new Rect(b.x - 2f, b.y - 2f, b.width + 4f, b.height + 4f), HudStyle.Diamond, new Color(0f, 0f, 0f, 0.6f));
             HudStyle.Draw(b, HudStyle.Diamond, new Color(gold.r, gold.g, gold.b, 0.95f));
-            var num = HudStyle.Style(HudStyle.Title, 15f, TextAnchor.MiddleCenter, false);
+            var num = HudStyle.Style(HudStyle.Title, 20f, TextAnchor.MiddleCenter, false);
             HudStyle.Text(new Rect(b.x, b.y + 1f, b.width, b.height), lvl.ToString(), num, new Color(0.1f, 0.08f, 0.05f));
 
             // The bar: dark track, the earned part (gold), the just-gained part (bright, ahead of the glide), ticks.
@@ -315,11 +316,11 @@ namespace Subject22.Progress
             }
 
             // Labels: "LEVEL 3" over the left end, "120 / 300 XP" over the right end.
-            var tag = HudStyle.Style(HudStyle.Label, 12f, TextAnchor.LowerLeft, false);
-            var val = HudStyle.Style(HudStyle.Label, 12f, TextAnchor.LowerRight, false);
-            HudStyle.Text(new Rect(x, y - 18f * S, w, 16f * S), lvl >= MaxLevel ? "MAX LEVEL" : "LEVEL " + lvl, tag, gold, 0.95f);
+            var tag = HudStyle.Style(HudStyle.Label, 16f, TextAnchor.LowerLeft, false);
+            var val = HudStyle.Style(HudStyle.Label, 16f, TextAnchor.LowerRight, false);
+            HudStyle.Text(new Rect(x, y - 24f * S, w, 21f * S), lvl >= MaxLevel ? "MAX LEVEL" : "LEVEL " + lvl, tag, gold, 0.95f);
             string xp = lvl >= MaxLevel ? $"{Total} XP" : $"{Total} / {LevelXp[lvl]} XP";
-            HudStyle.Text(new Rect(x, y - 18f * S, w, 16f * S), xp, val, HudStyle.Cream, 0.85f);
+            HudStyle.Text(new Rect(x, y - 24f * S, w, 21f * S), xp, val, HudStyle.Cream, 0.85f);
         }
 
         static void Fill(Rect r, Color c)

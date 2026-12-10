@@ -22,6 +22,7 @@ namespace Subject22.Interaction
 
         FirstPersonController _controller;
         IInteractable _current;
+        readonly RaycastHit[] _castHits = new RaycastHit[16];
         float _holdTime;
         bool _holdConsumed; // the hold completed; wait for E to be released before starting another
 
@@ -88,7 +89,22 @@ namespace Subject22.Interaction
         {
             if (!Physics.SphereCast(viewPoint.position, radius, viewPoint.forward, out var hit, reach, mask, QueryTriggerInteraction.Ignore))
                 return null;
-            if (hit.collider.transform.IsChildOf(transform)) return null;
+            if (hit.collider.transform.IsChildOf(transform))
+            {
+                // Looking down at floor loot can cross the player's capsule before reaching the item.
+                int count = Physics.SphereCastNonAlloc(viewPoint.position, radius, viewPoint.forward, _castHits,
+                    reach, mask, QueryTriggerInteraction.Ignore);
+                Collider nearest = null;
+                float distance = float.PositiveInfinity;
+                for (int i = 0; i < count; i++)
+                {
+                    var candidate = _castHits[i];
+                    if (candidate.distance >= distance || candidate.collider.transform.IsChildOf(transform)) continue;
+                    nearest = candidate.collider;
+                    distance = candidate.distance;
+                }
+                return nearest != null ? Owner(nearest, out _) : null;
+            }
             return Owner(hit.collider, out _);
         }
 

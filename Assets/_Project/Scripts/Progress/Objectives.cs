@@ -55,12 +55,14 @@ namespace Subject22.Progress
 
         void Update()
         {
+            if (CutsceneVideo.Active) return;
             if (_dev && Subject22.Settings.DevMode.Keys && Keyboard.current != null && Keyboard.current[Key.J].wasPressedThisFrame && Current.HasValue)
             {
                 Complete(Current.Value, true);
                 _nextCheck = 0f;
             }
-            if (Time.time >= _nextCheck)
+            // Play-test: the next objective shows after the voice line or cutscene, not over it.
+            if (Time.time >= _nextCheck && !ScreenUI.IsSpeaking)
             {
                 _nextCheck = Time.time + 0.25f;
                 Advance();

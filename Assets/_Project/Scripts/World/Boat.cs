@@ -110,7 +110,8 @@ namespace Subject22.World
             Board(interactor);
         }
 
-        bool ActOpen => !ActGate.Enforced || ActGate.ActReached(actNeeded);
+        bool ActOpen => LocationRestrictions.CanBoardBoat &&
+            (!LocationRestrictions.Enforced || ActGate.ActReached(actNeeded));
 
         void Board(PlayerInteractor interactor)
         {

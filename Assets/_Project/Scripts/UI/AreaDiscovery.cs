@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Subject22.Player;
 using Subject22.Story;
 using Subject22.World;
 using UnityEngine;
@@ -14,6 +15,8 @@ namespace Subject22.UI
     /// </summary>
     public class AreaDiscovery : MonoBehaviour
     {
+        public static readonly Vector3 CliffLookout = new Vector3(-270f, 9.15f, -186f);
+        public const float CliffLookoutRadius = 2.5f;
         [SerializeField] float checkEvery = 0.3f;
         [Tooltip("No titles in the first seconds of play (the intro).")]
         [SerializeField] float quietAtStart = 2.5f;
@@ -43,21 +46,52 @@ namespace Subject22.UI
             Current = null;
         }
 
-        void Start() => _startedAt = Time.time;
+        void Start()
+        {
+            _startedAt = Time.time;
+            // Move the target and its discovery zone together in scenes built before this lookout moved.
+            var marker = GameObject.Find("Zone_CliffEdge_ActI_Reveal");
+            if (marker == null) return;
+            var point = CliffLookout;
+            if (Physics.Raycast(point + Vector3.up * 3f, Vector3.down, out var ground, 6f, ~0, QueryTriggerInteraction.Ignore))
+                point = ground.point;
+            marker.transform.position = point;
+            foreach (var area in WorldArea.All)
+            {
+                if (area.Id != "cliff_rim") continue;
+                area.transform.position = point;
+                area.Configure(area.Id, area.Title, area.Subtitle, CliffLookoutRadius, false, point.y - 1f, point.y + 2f);
+                break;
+            }
+        }
 
         void Update()
         {
+            if (StartMenu.Active || CutsceneVideo.Active) return;
             if (Time.time >= _nextCheck && Time.time - _startedAt >= quietAtStart)
             {
                 _nextCheck = Time.time + checkEvery;
-                WorldArea.AllAt(transform.position, _here);
+                var point = transform.position;
+                TryGetComponent<LocationRestrictions>(out var restrictions);
+                if (restrictions != null && restrictions.DestinationBlock(point) != null) return;
+                WorldArea.AllAt(point, _here);
+                if (restrictions != null)
+                    for (int i = _here.Count - 1; i >= 0; i--)
+                        if (!restrictions.CanDiscover(_here[i], point)) _here.RemoveAt(i);
                 Current = _here.Count > 0 ? _here[_here.Count - 1] : null;
                 foreach (var area in _here)
                 {
                     if (area.Discovered) continue;
-                    StoryState.Set(area.Flag);
-                    _queue.Enqueue(area);
-                    Discovered?.Invoke(area);
+                    if (area.Id == "cliff_rim" && TryGetComponent<FirstPersonController>(out var player))
+                    {
+                        if (!player.InputEnabled || ScreenUI.IsSpeaking) continue;
+                        if (!StoryState.Has("obj_a1_cliff") &&
+                            CutsceneVideo.TryPlay(player, "at_the_edge", () => Discover(area),
+                                (0f, "What the hell happened? Am I floating?"),
+                                (3f, "I can't see anything beyond the clouds... am I on top of a mountain?"),
+                                (8f, null))) return;
+                    }
+                    Discover(area);
                 }
             }
 
@@ -69,9 +103,16 @@ namespace Subject22.UI
             }
         }
 
+        void Discover(WorldArea area)
+        {
+            StoryState.Set(area.Flag);
+            _queue.Enqueue(area);
+            Discovered?.Invoke(area);
+        }
+
         void OnGUI()
         {
-            if (_showing == null) return;
+            if (_showing == null || InventoryWheel.AnyOpen || TutorialCards.IsOpen) return;
             GUI.depth = -90;
             EnsureStyles();
 

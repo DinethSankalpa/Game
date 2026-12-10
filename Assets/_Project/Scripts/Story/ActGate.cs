@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Subject22.Story
 {
     /// <summary>
-    /// An invisible wall that keeps the player out of a place until its act (TODO S3). Walking up to it from
+    /// A visible barrier that keeps the player out of a place until its story requirement. Walking up to it from
     /// outside says why ("I should check the camp first."). Placed by Subject 22 > Build Steps > 8.
     ///
     /// The gate's forward axis points into the gated place. Its own collider is a trigger zone round the wall
@@ -35,6 +35,7 @@ namespace Subject22.Story
         float _nextSay;
         bool _playerInside;
         static FirstPersonController _player;
+        Renderer _veil;
 
         public int OpensAtAct => opensAtAct;
         public int ClosesAfterAct => closesAfterAct;
@@ -44,7 +45,21 @@ namespace Subject22.Story
         public static bool ActReached(int act) =>
             act <= 1 || StoryState.Has($"act{act}_started") || StoryState.Has($"act{act - 1}_complete");
 
-        public bool IsOpen => !Enforced || (ActReached(opensAtAct) && (closesAfterAct <= 0 || !ActReached(closesAfterAct + 1)));
+        public bool IsOpen => !LocationRestrictions.Enforced ||
+            (ActReached(opensAtAct) && LocationRestrictions.PassageUnlocked(gameObject.name) &&
+                (closesAfterAct <= 0 || !ActReached(closesAfterAct + 1)));
+
+        public bool BlocksCrossing(Vector3 from, Vector3 to, out float fraction)
+        {
+            fraction = 0f;
+            if (wall == null || IsOpen) return false;
+            Vector3 a = wall.transform.InverseTransformPoint(from) - wall.center;
+            Vector3 b = wall.transform.InverseTransformPoint(to) - wall.center;
+            if (a.z >= 0f || b.z < 0f) return false;
+            fraction = -a.z / (b.z - a.z);
+            Vector3 crossing = Vector3.LerpUnclamped(a, b, fraction);
+            return Mathf.Abs(crossing.x) <= wall.size.x * 0.5f && Mathf.Abs(crossing.y) <= wall.size.y * 0.5f;
+        }
 
         public void Configure(int opens, int closesAfter, string text, BoxCollider wallCollider)
         {
@@ -55,6 +70,13 @@ namespace Subject22.Story
         }
 
         void Awake() => GetComponent<BoxCollider>().isTrigger = true;
+
+        void Start()
+        {
+            if (wall == null) return;
+            _veil = LocationVeil.Create(wall.transform, wall.center, Quaternion.identity,
+                Vector2.Scale(new Vector2(wall.size.x, wall.size.y), new Vector2(wall.transform.lossyScale.x, wall.transform.lossyScale.y)));
+        }
 
         void Update()
         {
@@ -73,6 +95,8 @@ namespace Subject22.Story
                 }
             }
             wall.enabled = !open && !_playerInside;
+            if (_veil != null) _veil.enabled = wall.enabled && _player != null &&
+                wall.bounds.SqrDistance(_player.transform.position) < 18f * 18f;
         }
 
         void OnTriggerEnter(Collider other) => TrySay(other);
@@ -86,7 +110,7 @@ namespace Subject22.Story
             // Only from outside: someone teleported in (testing) doesn't need telling.
             if (Vector3.Dot(player.transform.position - transform.position, transform.forward) > 0f) return;
             _nextSay = Time.time + repeatSeconds;
-            ScreenUI.Say(message);
+            ScreenUI.Hint(LocationRestrictions.PassageHint(gameObject.name, message), 3f);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

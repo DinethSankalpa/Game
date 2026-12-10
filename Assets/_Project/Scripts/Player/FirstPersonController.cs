@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Subject22.Settings;
+using Subject22.Story;
 
 namespace Subject22.Player
 {
@@ -117,6 +118,8 @@ namespace Subject22.Player
             _verticalVelocity = 0f;
         }
 
+        LocationRestrictions _locations;
+
         void Awake()
         {
             _cc = GetComponent<CharacterController>();
@@ -131,6 +134,7 @@ namespace Subject22.Player
             _cc.center = new Vector3(0f, standingHeight * 0.5f, 0f);
             _lastStablePosition = transform.position;
             _fallStartY = transform.position.y;
+            _locations = gameObject.AddComponent<LocationRestrictions>();
         }
 
         void OnEnable() => LockCursor(true);
@@ -196,6 +200,7 @@ namespace Subject22.Player
         /// <summary>Move the player instantly, e.g. for fast travel or cutscene hand-off.</summary>
         public void Teleport(Vector3 position, float? yaw = null)
         {
+            if (_locations != null && !_locations.CanTeleport(position)) return;
             _cc.enabled = false;
             transform.position = position;
             if (yaw.HasValue) {
@@ -208,6 +213,7 @@ namespace Subject22.Player
             _verticalVelocity = 0f;
             _lastStablePosition = position;
             _fallStartY = position.y;
+            if (_locations != null) _locations.Arrived(position);
         }
 
         static Vector2 ReadMoveInput(Keyboard k)

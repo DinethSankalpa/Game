@@ -60,6 +60,12 @@ namespace Subject22.Interaction
 
         public bool IsOpen => _target > 0.5f;
         public bool IsLocked => locked;
+        /// <summary>Lock or unlock from code (story gates), with the text shown while locked.</summary>
+        public void SetLocked(bool isLocked, string prompt = null)
+        {
+            locked = isLocked;
+            if (prompt != null) lockedPrompt = prompt;
+        }
         public float HoldDuration => holdDuration;
         public UnityEvent OnOpened => onOpened;
         public UnityEvent OnClosed => onClosed;
@@ -109,9 +115,19 @@ namespace Subject22.Interaction
 
         public void Interact(PlayerInteractor interactor)
         {
+            if (!CanInteract(interactor)) return;
             if (IsOpen) { Close(); return; }
             requiresToOpen.ConsumeFrom(interactor?.Inventory);
             Open();
+            // This hatch is already present in the generated scene. Other doors keep their normal behaviour.
+            const string sunlight = Story.Act1Bunker.FlagHatchOpened;
+            if (openPrompt != "Open hatch" || interactor == null) return;
+            var bunker = GameObject.Find("Zone01_StartingBunker");
+            if (bunker == null || !transform.IsChildOf(bunker.transform)) return;
+            if (Story.StoryState.Has(sunlight) || Story.StoryState.Has("obj_a1_out")) return;
+            void Complete() => Story.StoryState.Set(sunlight);
+            if (!UI.CutsceneVideo.TryPlay(interactor.GetComponent<Player.FirstPersonController>(), "opening_the_hatch", Complete,
+                (2f, "Agh— damn, that's bright."))) Complete();
         }
 
         /// <summary>Open from a script (story events) regardless of side.</summary>

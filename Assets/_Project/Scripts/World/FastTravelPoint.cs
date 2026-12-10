@@ -77,6 +77,8 @@ namespace Subject22.World
             }
             var d = _player.position - arrival;
             if (Mathf.Abs(d.y) > 5f || d.x * d.x + d.z * d.z > unlockRadius * unlockRadius) return;
+            if (_player.TryGetComponent<LocationRestrictions>(out var restrictions) &&
+                (restrictions.DestinationBlock(_player.position) != null || restrictions.DestinationBlock(arrival) != null)) return;
             StoryState.Set(Flag);
             // Dying wakes you at the last camp you found (until checkpoints, S6, take over).
             var survivor = _player.GetComponent<Survivor>();
@@ -96,9 +98,10 @@ namespace Subject22.World
         {
             if (!Found) return "You haven't found this camp yet.";
             if (!SystemOpen) return "Fast travel opens at the church bunker.";
-            if (ActGate.Enforced && !ActGate.ActReached(opensAtAct)) return "Not yet.";
+            if (LocationRestrictions.Enforced && !ActGate.ActReached(opensAtAct)) return "Not yet.";
             if (closedAtAct > 0 && ActGate.ActReached(closedAtAct)) return "There's no way back there now.";
-            return null;
+            var player = FindAnyObjectByType<LocationRestrictions>();
+            return player != null ? player.DestinationBlock(arrival) : null;
         }
 
         /// <summary>Why the player can't fast travel from where they are, or null if they can.</summary>
@@ -114,10 +117,16 @@ namespace Subject22.World
         public void TravelHere(FirstPersonController fpc)
         {
             var traversal = fpc.GetComponent<PlayerTraversal>();
+            const string burialSeen = "cutscene_burial_seen";
             ScreenUI.FadeThrough(Color.black, 0.6f, () =>
             {
+                if (BlockReason() != null) return;
                 if (traversal != null) traversal.Cancel();
                 fpc.Teleport(arrival + Vector3.up * 0.05f, arrivalYaw);
+                if (id == "church_bunker" && ActGate.ActReached(5) && !ActGate.ActReached(7) &&
+                    StoryState.Has("obj_a5_flood") && !StoryState.Has(burialSeen))
+                    CutsceneVideo.TryPlay(fpc, "burial_of_the_girl", () => StoryState.Set(burialSeen),
+                        (2f, "Rest in peace."));
             }, 0.5f, 0.9f);
         }
 

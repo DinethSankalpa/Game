@@ -62,6 +62,7 @@ namespace Subject22.World
             foreach (Transform box in group.transform)
             {
                 if (!box.name.StartsWith("OrganizerLootBox")) continue;
+                if (HandPlaced.Has(box.name.Replace("OrganizerLootBox", "LootCrate"))) continue;   // placed by hand: leave it
                 var model = group.transform.Find(box.name.Replace("OrganizerLootBox", "LootCrate"));
                 if (!Stuck(box, model, out var hit)) continue;
                 var start = box.position;

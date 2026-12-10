@@ -158,6 +158,12 @@ namespace Subject22.World
             foreach (Transform child in slots.transform) boxes.Add(child);
             foreach (var box in boxes)
             {
+                // A crate moved by hand (Hand_Placed/LootCrate_XX) stays; its box already sits under it.
+                if (HandPlaced.Has(box.name.Replace("OrganizerLootBox", "LootCrate")))
+                {
+                    box.GetComponent<MeshRenderer>().enabled = false;
+                    continue;
+                }
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, box.parent);
                 inst.name = box.name.Replace("OrganizerLootBox", "LootCrate");
                 inst.transform.position = box.position;

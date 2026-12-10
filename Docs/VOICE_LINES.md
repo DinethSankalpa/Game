@@ -59,13 +59,13 @@ line with its tags into a v3 voice. On an older model, leave the tags out and us
 | A1_12 | First sight of the mutated dog | "That's no dog. Not anymore." | `[whispering]` tense |
 | A1_13 | The dog's green smoke hurts him (first time) | "Its breath... it's burning me. Keep your distance." | pained, quick |
 | A1_14 | The dog is dead (objective: loot the box) | "Rest easy, boy. You didn't ask for this." | `[panting]` then soft |
-| A1_15 | Prying the metal box: the rusty knife snaps | "Piece of junk—" | `[grunts]` effort, then annoyed |
+| A1_15 | Prying the metal box: the rusty knife snaps | "Aah, shit. The knife broke trying to open the box." | `[grunts]` effort, then annoyed |
 | A1_16 | Taking the machete from the box | "A machete. Now that's a blade." | quietly pleased |
 | A1_17 | Looking at the buildings (objective: search them) | "If there's power anywhere in this town, it's inside one of these." | practical |
 | A1_18 | Rat jump-scare | "Shit! ...Just rats. Just rats." | `[gasps]` then `[nervous laugh]` |
 | A1_19 | Hears the ticking (CS 5) | "Tick... tick... Is that a clock?" | `[whispering]` curious |
 | A1_20 | CS 5: sees it | "A clock. Still running, after ten years?" | slow realisation |
-| A1_21 | CS 6: picks it up, reads it | "Four in the evening. I should get back before dark." | casual, tossing it aside |
+| A1_21 | CS 6: picks it up, reads it | "One in the afternoon. I've got time to get back before dark." | casual, tossing it aside |
 | A1_22 | CS 6: stops dead, walks back | "Wait... how is that thing even running? ...There's a battery in it." | `[pause]` then sharp |
 | A1_23 | Takes the 2 batteries from the black box | "Two batteries. Still good. That's what I came for. Let's go home." | relieved |
 | A1_24 | Fits the batteries; the radio only hisses | "Come on, come on... ...Still nothing. Signal must be dead." | hopeful, then flat |

@@ -1,5 +1,31 @@
 # Subject 22: what we've built so far
 
+First-time discoveries of unique items show a small icon-and-name card. Repeat pickups and stackable loot
+such as food, bandages and arrows stay in the side feed. The discovery cards and Tab wheel use the supplied
+white loot icons. Wheel icons turn grey when their slot has no item. Tutorial overlays have a darker backdrop,
+and the held katana shows the blade without its sheath.
+
+## Mission location boundaries
+
+Locked routes show a translucent veil as the player approaches. Both cave mouths open after the Act III
+radio objective, and the flooded shortcut opens in Act V. The town, woods camp, rock shelter, dock, mountain,
+church bunker, waterfall descent, housing and Island 2 unlock with their related story steps. The lighthouse
+compound still requires opening its gate. The boundary checks also cover movement around the route barriers
+and travel destinations. In the pause menu, Developer mode exposes **Bypass location restrictions** for testing.
+
+The Cloud Rim cutscene and its objective share the same grounded lookout. The Act I radio finishes its
+dialogue before the hatch unlocks. The clock's subtitle and the sky match the 1 pm dial, and the batteries
+become available after the clock dialogue. The machete box sits at street level beside the dog's spawn.
+The held knife, machete and katana use their imported meshes. The knife's cutting edge faces left. The electric torch uses the supplied
+`3dmodels/SM_Flashlight_01.FBX`, and the firetorch uses the existing torch prop. Selecting a light stows the blade.
+
+## Gameplay cutscene videos
+
+Seven supplied clips are wired into the current story triggers. The full cliff reveal plays at the Cloud Rim.
+The other clips cover the starting hatch, the radio controls, the Act II wake-up, the bear ambush, the church
+gravestone and the helicopter rescue. Gameplay pauses during playback. Hold Space or press Esc to skip.
+The supplied prologue matches the video already in the opening sequence. See [Cutscenes](CUTSCENES.md).
+
 This document records everything done on the project so far: the fixes, the decisions, the
 systems, the tools, and how to use and test each one. Update it whenever something important
 is added.
@@ -98,6 +124,7 @@ All commits are on `feature/player-and-blockout`, oldest first.
 | 12-10 | `fix/story-loot-hold-check` (2) | Play-test: **ladders** - S at the top grabs the ladder and climbs down, and just after grabbing the body moves over the shaft before descending (the hatch rim stopped it). **Crawl gap** - an invisible ceiling 0.8 m over the cave's tight gap (`CrawlGap_Ceiling`, step 8) makes it crawl-only (a crouch is 1.0 m, the gap 1.07 m), and new `World/CrawlHint` triggers at both ends say "Press Z to crawl". **Brambles** - the wall stays solid with the act gates off, the unlit prompt says to light the firetorch (F) then hold E, and hidden campfire flames (`Bramble_Flames`) burn across them. **Lighthouse gallery** - the markers' own colliders are off while they're placed, so the battery crate no longer climbs onto itself each rebuild. **Cave-exit campfire** - the sleeping-bag step hid every renderer in the camp (the campfire's logs, the overhang); it now hides only the bedroll. Verify checks each. |
 | 12-10 | `fix/story-loot-hold-check` (3) | Play-test: **cave flood** - `CaveFloodY` 13.5 -> 11.2 (under chamber A, chamber B and the B tunnel, so it no longer hangs over dry floor), and the flat 22x26 m box is replaced by `FloodWater_Cave_Shortcut`, a two-sided surface along the shortcut tunnel only where its floor is under water; the swim area uses the same cells (~9 m dive). **Ambience** - under a roof the day/night/wind beds keep playing at 35 %, low-passed; they fade out only underground (head well under the terrain). **Splashes** - the lake-shore sounds within 42 m of the cave-exit camp are left out, and the swim splash plays only the clip's first 1.3 s, at most every 4 s. Verify checks each. |
 | 12-10 | `fix/story-loot-hold-check` (4) | Play-test: **UI size** - `HudStyle.Boost` (1.15) scales `HudStyle.S` and the text sized from the screen height; the start-menu logo is 1.3x, capped to the panel. **Generators** - none at the abandoned camp; the church one's `Interact_CableConnector` is moved onto the model and the model put under it (looking at it gives the prompt), the grey-box `Battery_Box` hidden; `BunkerPower` blocks the generator until `church_bunker_entered` (set the first time the player is down by the electric box). **Loot** - new `LootPlacement` (end of step 6) moves crowbar crates out of walls, roof loot down to the floor inside and floating loot onto its floor in the town, housing, port, camp and food cans, logging each move; food cans need a ground floor under a ceiling; `Pickup_Bandage_Floor` lies on a town building's ground floor. Verify checks each. Morse decoding ticked (Muditha, PR #27). |
+| 12-10 | `feature/story-cutscene-videos` | **Story videos (with Codex):** `UI/CutsceneVideo` plays the supplied clips from `Resources/Cutscenes` (radio, hatch, cliff edge, Act II wake-up, bear, burial, helicopter) with subtitles; hold Space or Esc skips. **Act I order (play-test):** radio first (the hatch is locked until then), hatch, cliff edge, batteries in the town, dog, machete box, clock, home to fit the batteries, sleep (`ObjectiveTable`, new `Story/Act1Flow`: hatch lock, auto-close, lines after the videos). New `Story/WarRadio`: the radio's stages through the acts; the Morse decoder moves to Act III (**Answer the radio**). Objectives wait for the current line. **Morse decoder:** the received code is written out letter by letter as it plays, with END OF MESSAGE. The clock sets the sky to 4 pm. |
 
 ## 3. Getting the project to open and run
 
