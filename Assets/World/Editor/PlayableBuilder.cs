@@ -69,6 +69,8 @@ namespace Subject22.World
             AddAreas(report);
             AddFastTravel(player, report);
             AddCraftingStations(report);
+            AddPaddleWood(report);
+            AddHookGuide(report);
             AddWorldMap(player, report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
@@ -384,7 +386,7 @@ namespace Subject22.World
             new Loot("Pickup_Crowbar_T1", "", StoryHold, ("Crowbar", 1)),
             new Loot("Pickup_GrapplingHook_Y65", "", StoryHold, ("GrapplingHook", 1)),
             new Loot("Pickup_Binoculars", "", StoryHold, ("Binoculars", 1)),
-            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", StoryHold, ("MakeshiftBow", 1), ("Arrow", 5)),
+            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", StoryHold, ("MakeshiftBow", 1), ("Arrow", 10)),   // play-test: 10 arrows at first
             new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", StoryHold, ("RustySword", 1), ("ScrapMetal", 5), ("Wire", 15))
                 .Locked("act2_white_wolf_defeated", "The wolf won't let you near the camp"),
             new Loot("Loot_2Batteries_Tape_Wires", "Search the shelf", StoryHold, ("Battery", 2), ("Tape", 1), ("Wire", 5)),
@@ -1327,6 +1329,89 @@ namespace Subject22.World
         /// floor by its crates, a pickup that gives the Connector Cables (wired to the bunker's fuse box). Not an
         /// objective; he says what they're for when he picks them up (A4_15).
         /// </summary>
+        public const string PaddleWoodName = "Pickup_PaddleWood";
+
+        /// <summary>
+        /// Play-test: the boat has no oars, and the tester never had the wood and tape to make anything. Planks and a
+        /// roll of tape lie beside the rock shelter's toolbox: exactly a paddle's worth (2 Wood, 1 Tape).
+        /// </summary>
+        static void AddPaddleWood(List<string> report)
+        {
+            var old = Find(PaddleWoodName);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var station = Find("Crafting_rock_shelter");
+            if (station == null) { report.Add("paddle wood: no Crafting_rock_shelter"); return; }
+            Physics.SyncTransforms();
+            Vector3 from = station.position + station.right * 0.9f;
+            float y = GroundProbe.Floor(from, 0.6f, 2f, station, out var f) ? f.point.y : station.position.y;
+            var go = new GameObject(PaddleWoodName);
+            go.transform.SetParent(station.parent, true);
+            go.transform.SetPositionAndRotation(new Vector3(from.x, y, from.z), station.rotation);
+            var model = new GameObject("PickupModel").transform;
+            model.SetParent(go.transform, false);
+            var wood = WorldAssets.Get("M_Prop_Firewood", new Color(0.45f, 0.32f, 0.2f), 0.15f);
+            var tape = WorldAssets.Get("M_Prop_TapeRoll", new Color(0.55f, 0.55f, 0.52f), 0.3f);
+            WorldAssets.Box(model, "Plank_A", new Vector3(0f, 0.025f, 0f), new Vector3(0.18f, 0.04f, 1.1f), wood, false);
+            var b2 = WorldAssets.Box(model, "Plank_B", new Vector3(0.06f, 0.065f, 0.02f), new Vector3(0.18f, 0.04f, 1.05f), wood, false);
+            b2.transform.localRotation = Quaternion.Euler(0f, 9f, 0f);
+            var roll = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            roll.name = "TapeRoll";
+            Object.DestroyImmediate(roll.GetComponent<Collider>());
+            roll.transform.SetParent(model, false);
+            roll.transform.localPosition = new Vector3(-0.22f, 0.03f, 0.25f);
+            roll.transform.localScale = new Vector3(0.12f, 0.03f, 0.12f);
+            roll.GetComponent<Renderer>().sharedMaterial = tape;
+            var col = go.AddComponent<BoxCollider>();
+            col.center = Vector3.up * 0.15f; col.size = new Vector3(0.7f, 0.3f, 1.2f);
+            MakePickup(go, new[] { ("Wood", 2), ("Tape", 1) }, "Take the planks and tape", 0.5f);
+            AddLootSparkle(go.transform, new Bounds(go.transform.position + Vector3.up * 0.1f, new Vector3(0.7f, 0.2f, 1.1f)));
+            report.Add("paddle wood beside the rock shelter toolbox");
+        }
+
+        public const string HookGuideName = "HookGuide";
+
+        /// <summary>
+        /// Play-test: "Where is the grappling hook? There was nowhere to jump to." Below the hook platform there are no
+        /// more ledges, and nothing said the hook was there. It now has the story-loot sparkle and a warm glint you can
+        /// see from the ledges above, and on the platform a hint says the way on is the hook and the rope anchor.
+        /// </summary>
+        static void AddHookGuide(List<string> report)
+        {
+            var hook = Find("Pickup_GrapplingHook_Y65");
+            var platform = Find("Descent_Platform_GrapplingHook");
+            if (hook == null || platform == null) { report.Add("hook guide: hook or its platform missing (run step 4)"); return; }
+            foreach (var n in new[] { HookGuideName, "HookGlint" })
+            {
+                var o = hook.Find(n) ?? platform.Find(n);
+                if (o != null) Object.DestroyImmediate(o.gameObject);
+            }
+            if (hook.Find("LootSparkle") == null)
+                AddLootSparkle(hook, new Bounds(hook.position, new Vector3(0.6f, 0.3f, 0.6f)));
+            var glint = new GameObject("HookGlint").AddComponent<Light>();
+            glint.transform.SetParent(hook, false);
+            glint.transform.localPosition = Vector3.up * 0.6f;
+            glint.type = LightType.Point; glint.range = 5f; glint.intensity = 2.2f;
+            glint.color = new Color(1f, 0.78f, 0.45f);
+            glint.shadows = LightShadows.None;
+
+            var col = platform.GetComponent<BoxCollider>() ?? platform.GetComponentInChildren<BoxCollider>();
+            var guide = new GameObject(HookGuideName);
+            guide.transform.SetParent(platform, false);
+            var box = guide.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            if (col != null)
+            {
+                guide.transform.position = col.bounds.center + Vector3.up * (col.bounds.extents.y + 1f);
+                guide.transform.rotation = Quaternion.identity;
+                box.size = new Vector3(col.bounds.size.x, 2f, col.bounds.size.z);
+                guide.transform.SetParent(platform, true);
+            }
+            else box.size = new Vector3(4f, 2f, 4f);
+            guide.AddComponent<Subject22.World.CrawlHint>().Configure(
+                "No more ledges below. Take the *grappling hook* (the glint), then hold *E* at the rope anchor to rope down.", true);
+            report.Add("hook guide: sparkle, glint and hint on the hook platform");
+        }
+
         static void AddChurchCables()
         {
             var church = Find("Zone06_Church");
@@ -1942,10 +2027,12 @@ namespace Subject22.World
         {
             ("arrows", "Arrows", "Five arrows from scrap tips and straight branches. Needs a bow to be worth making.",
              new[] { ("Wood", 2), ("ScrapMetal", 1) }, "Arrow", 5, 0, new[] { "MakeshiftBow", "SwordBowHybrid" }),
+            // Play-test: the dock boat has no oars; the player makes one here (one only: the paddle is a key item).
+            ("paddle", "Paddle", "Two planks lashed into an oar. The boat at the dock has none.",
+             new[] { ("Wood", 2), ("Tape", 1) }, "Paddle", 1, 0, new string[0]),
             ("bandage", "Bandage", "Tape wound into a dressing. Heals with H.",
              new[] { ("Tape", 2) }, "Bandage", 1, 0, new string[0]),
-            ("sword_bow", "Sword-Bow Hybrid", "The rusty sword lashed to the bow: a 40 / 60 blade that also shoots (hold RMB, LMB). Uses up the sword and the bow.",
-             new[] { ("RustySword", 1), ("MakeshiftBow", 1), ("Tape", 4), ("ScrapMetal", 2) }, "SwordBowHybrid", 1, 7, new string[0]),
+            // Play-test: the sword-bow hybrid is gone ("it makes things too complicated").
         };
 
         public const string CraftingRoot = "World_Crafting";

@@ -97,7 +97,9 @@ namespace Subject22.Progress
 
             // Act IV (level 5 to 6)
             Flag("a4_shelter", 4, "Make camp at the rock shelter", "FastTravel_rock_shelter", 0f, "camp_rock_shelter"),
+            Item("a4_paddle", 4, "Make a paddle at the camp's toolbox", "Crafting_rock_shelter", "Paddle", "act4_boat_broken"),
             Flag("a4_boat", 4, "Take the boat across the lake", "Boat_ActIV", 0f, "act4_boat_boarded"),
+            Item("a4_bow", 4, "Take the bow from the dead man on the shore", "Pickup_MakeshiftBow_ShoreCorpse", "MakeshiftBow"),
             Flag("a4_church", 4, "Climb the mountain to the church", "Zone06_Church", 30f, "area_summit_church"),
             // Play-test order (BunkerPower, FuseBox): down into the dark bunker, wire the church's cables to the fuse box,
             // start the generator up top, then switch the fuse on. The girl's room is closed off until the lights work,

@@ -789,6 +789,20 @@ namespace Subject22.World
                 r.Check(bandage != null && bandage.GetComponent<Subject22.Items.Pickup>() != null, "no bandage lying on a building floor (run step 8)");
             }
 
+            // Lake, hook and bow (play-test 2): a paddle to make (and its wood at the shelter), the hook's guide, 10 arrows.
+            {
+                bool paddle = PlayableBuilder.RecipeTable.Any(x => x.output == "Paddle") && PlayableBuilder.RecipeTable.All(x => x.output != "SwordBowHybrid");
+                r.Check(paddle, "no paddle recipe, or the sword-bow hybrid is still craftable");
+                r.Check(GameObject.Find(PlayableBuilder.PaddleWoodName) != null, "no planks and tape for the paddle at the rock shelter toolbox (run step 8)");
+                r.Check(GameObject.Find("Descent_Platform_GrapplingHook/" + PlayableBuilder.HookGuideName) != null || Object.FindObjectsByType<Subject22.World.CrawlHint>(FindObjectsInactive.Include).Any(h => h.name == PlayableBuilder.HookGuideName),
+                        "no hint on the grappling hook platform (run step 8)");
+                var bowPick = GameObject.Find("Pickup_MakeshiftBow_ShoreCorpse");
+                var bp = bowPick != null ? bowPick.GetComponentInChildren<Subject22.Items.Pickup>() : null;
+                int arrows = 0;
+                if (bp != null) foreach (var a in bp.Items) if (a.item != null && a.item.name == "Arrow") arrows += a.amount;
+                r.Check(arrows == 10, $"the shore bow gives {arrows} arrows, not 10 (run step 8)");
+            }
+
             // Church bunker order (play-test 2): cables in the church, a two-step fuse box, the corridor closed in the dark,
             // daylight down the shaft, and the bed locked until the burial.
             {

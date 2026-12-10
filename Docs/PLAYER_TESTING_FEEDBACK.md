@@ -104,12 +104,12 @@ Cave issues:
 - [x] Remove the stone between the sleeping bag and the campfire. _(Fixed in `fix/story-loot-hold-check`: the cave-exit boulders keep 3 m clear of the camp.)_
 - [x] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts. _(Fixed in `fix/story-loot-hold-check`: the bear waits until the player has walked on past the camp.)_
 - [x] The dead bear sometimes falls through the terrain after dying. _(Fixed in `fix/playtest-glitches`, B50.)_
-- [ ] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite.
-- [ ] Remove the 2nd paddle crafting and the boat crafting.
+- [x] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite. _(Fixed in `fix/story-loot-hold-check`: the boat needs a paddle, made at the rock shelter toolbox from the planks and tape beside it.)_
+- [x] Remove the 2nd paddle crafting and the boat crafting. _(Fixed in `fix/story-loot-hold-check`: one paddle only (a key item); there is no boat recipe.)_
 - [x] The boat is on the wrong side at the dock: turn it 180°. _(Fixed in `fix/story-loot-hold-check`: the model faces the way it rows.)_
 - [ ] In one run the boat didn't move with the player across the lake, and the only sign of the attack was a splash sound. (In a later run the boat and the crocodile animation worked; why did the first run fail?)
-- [ ] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health.
-- [ ] Then he swims. Fake a swim animation by tilting the head a little from side to side.  
+- [x] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health. _(Fixed in `fix/story-loot-hold-check`: the view turns to the crocodile as it comes in; the wreck takes the paddle and the food but 2 cans and leaves 18% health.)_
+- [x] Then he swims. Fake a swim animation by tilting the head a little from side to side. _(Fixed in `fix/story-loot-hold-check`: the head rolls gently side to side while swimming.)_
 - [x] wait till i'm passing the rock beside the sleeping bag to start the cut scene it too early. and the sleeping bag is floating on air. _(Fixed in `fix/story-loot-hold-check`: the bear waits until past the camp; the bag tilts to the ground.)_
 - [ ] the croccadiles poison cloud doesn't move with the crocadiel it's better if we add more fog when he is moving like a trail of poison cloud
 
@@ -139,12 +139,12 @@ Cave issues:
 
 ### The bow
 
-- [ ] Where is the bow? Add an objective to loot it, and give 10 arrows at first.
-- [ ] When the bow is equipped, hide the sword.
-- [ ] The bow is in the right hand only. Hold RMB to draw an arrow into the draw position; press LMB to shoot.
-- [ ] Don't use exaggerated projectile physics for arrows.
-- [ ] Remove the makeshift bow hybrid; it makes things too complicated.
-- [ ] Don't show the equipped weapon when climbing up ledges.
+- [x] Where is the bow? Add an objective to loot it, and give 10 arrows at first. _(Fixed in `fix/story-loot-hold-check`: objective after the lake crossing; the shore bow comes with 10 arrows.)_
+- [x] When the bow is equipped, hide the sword. _(Fixed in `fix/story-loot-hold-check`: choosing the bow in the wheel, or drawing it, puts the sword away.)_
+- [x] The bow is in the right hand only. Hold RMB to draw an arrow into the draw position; press LMB to shoot. _(Fixed in `fix/story-loot-hold-check`: held low in the right hand, RMB draws, LMB shoots.)_
+- [x] Don't use exaggerated projectile physics for arrows. _(Fixed in `fix/story-loot-hold-check`: arrows fly nearly straight.)_
+- [x] Remove the makeshift bow hybrid; it makes things too complicated. _(Fixed in `fix/story-loot-hold-check`: its recipe is gone.)_
+- [x] Don't show the equipped weapon when climbing up ledges. _(Fixed in `fix/story-loot-hold-check`: no weapon on ledges, ladders or ropes.)_
 
 ### Generator, church and the bunker by the generator
 
@@ -169,8 +169,8 @@ The intended order:
 
 ### Grappling hook and the waterfall descent
 
-- [ ] Where is the grappling hook? There was nowhere to jump to until the tester got down to it.
-- [ ] See the blockers at the top: respawning at the hook point, and a slow descent.
+- [x] Where is the grappling hook? There was nowhere to jump to until the tester got down to it. _(Fixed in `fix/story-loot-hold-check`: story sparkle and a glint on the hook, and a hint on its platform.)_
+- [x] See the blockers at the top: respawning at the hook point, and a slow descent. _(Fixed in `fix/story-loot-hold-check`: fixed in `fix/playtest-blockers`.)_
 
 ### Dialogue
 

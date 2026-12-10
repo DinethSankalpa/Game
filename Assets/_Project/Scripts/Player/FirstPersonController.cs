@@ -241,7 +241,24 @@ namespace Subject22.Player
             float sens = mouseSensitivity * GameSettings.Sensitivity;
             transform.Rotate(0f, mouseDelta.x * sens, 0f, Space.Self);
             _pitch = Mathf.Clamp(_pitch - mouseDelta.y * sens, -maxPitch, maxPitch);
-            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.Euler(_pitch, 0f, CameraRoll);
+        }
+
+        /// <summary>Head tilt in degrees (the swim sway). Applied with the look each frame.</summary>
+        public float CameraRoll { get; set; }
+
+        /// <summary>Turn the view towards a point, <paramref name="rate"/> of the way per second (a forced glance).</summary>
+        public void LookToward(Vector3 point, float rate)
+        {
+            var to = point - (cameraRoot != null ? cameraRoot.position : transform.position);
+            var flat = new Vector3(to.x, 0f, to.z);
+            if (flat.sqrMagnitude < 1e-4f) return;
+            float k = Mathf.Min(1f, rate * Time.deltaTime);
+            float yaw = Mathf.DeltaAngle(transform.eulerAngles.y, Quaternion.LookRotation(flat).eulerAngles.y);
+            transform.Rotate(0f, yaw * k, 0f, Space.World);
+            float wantPitch = Mathf.Clamp(-Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg, -maxPitch, maxPitch);
+            _pitch = Mathf.Lerp(_pitch, wantPitch, k);
+            if (cameraRoot != null) cameraRoot.localRotation = Quaternion.Euler(_pitch, 0f, CameraRoll);
         }
 
         void Move(Vector2 input, bool sprintHeld, bool jumpPressed)

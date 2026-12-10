@@ -178,6 +178,11 @@ namespace Subject22.Player
                 case State.Swimming: UpdateSwim(mv, input && kb[sprintKey].isPressed, jump, input && kb[letGoKey].isPressed, input && kb[jumpKey].isPressed); break;
                 case State.OnRope: UpdateRope(mv, input && kb[sprintKey].isPressed, jump || (input && kb[letGoKey].wasPressedThisFrame)); break;
             }
+            // Play-test: swimming has no body to animate, so the head rolls gently side to side with the strokes.
+            float roll = 0f;
+            if (_state == State.Swimming && !_underwater)
+                roll = Mathf.Sin(Time.time * 2.4f) * (1.2f + 1.8f * Mathf.Clamp01(mv.magnitude));
+            _fpc.CameraRoll = Mathf.MoveTowards(_fpc.CameraRoll, roll, 12f * Time.deltaTime);
         }
 
         static Vector2 ReadMove(Keyboard k)

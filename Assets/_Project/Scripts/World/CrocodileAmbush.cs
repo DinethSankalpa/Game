@@ -63,6 +63,7 @@ namespace Subject22.World
             if (_mode == Mode.Gone || _mode == Mode.Lunge || boat == null) return false;
             _boat = boat;
             _onHit = onHit;
+            foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = true;   // never strike unseen
             Vector3 b = boat.transform.position;
             // Comes at the hull from in front of where the player is looking (a little to one side), so the attack
             // is seen: first it swims round to that spot with its back out of the water, then it lunges.

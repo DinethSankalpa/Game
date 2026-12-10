@@ -55,6 +55,7 @@ namespace Subject22.World
         float _speed;
         float _sinkT = -1f;
         bool _striking;
+        CrocodileAmbush _croc;
         Vector3 _hullPos;
         Quaternion _hullRot;
         float _nextBlockedHint;
@@ -85,11 +86,32 @@ namespace Subject22.World
             this.breaks = breaks;
         }
 
+        Transform _paddles;
+
         void Awake()
         {
             if (hull != null) { _hullPos = hull.localPosition; _hullRot = hull.localRotation; }
             if (lantern != null) lantern.enabled = false;
+            // Play-test: the boat has no oars until the player makes a paddle (they show while rowing).
+            _paddles = transform.Find("Paddles");
+            if (_paddles != null) _paddles.gameObject.SetActive(false);
         }
+
+        static Items.ItemDefinition _paddleItem;
+        static Items.ItemDefinition PaddleItem
+        {
+            get
+            {
+                if (_paddleItem == null)
+                    foreach (var d in Resources.FindObjectsOfTypeAll<Items.ItemDefinition>())
+                        if (d != null && (d.Id == "paddle" || d.name == "Paddle")) { _paddleItem = d; break; }
+                return _paddleItem;
+            }
+        }
+
+        /// <summary>A paddle is carried (or the item doesn't exist in this build, or the gates are off for testing).</summary>
+        static bool HasPaddle(PlayerInteractor interactor)
+            => PaddleItem == null || !ActGate.Enforced || (interactor != null && interactor.Inventory != null && interactor.Inventory.Has(PaddleItem));
 
         // ------------------------------------------------------------------ interaction
 
@@ -99,10 +121,11 @@ namespace Subject22.World
         {
             if (_broken) return "Wrecked";
             if (!ActOpen) return "I've no reason to take the boat out yet.";
+            if (!HasPaddle(interactor)) return "No oars in it. I could make a paddle at the camp's toolbox.";
             return "Board the boat";
         }
 
-        public bool CanInteract(PlayerInteractor interactor) => !_broken && !_aboard && ActOpen && interactor != null;
+        public bool CanInteract(PlayerInteractor interactor) => !_broken && !_aboard && ActOpen && interactor != null && HasPaddle(interactor);
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -132,6 +155,7 @@ namespace Subject22.World
             _aboard = true;
             _speed = 0f;
             if (lantern != null) lantern.enabled = true;
+            if (_paddles != null) _paddles.gameObject.SetActive(true);
             StoryState.Set("act4_boat_boarded");
         }
 
@@ -158,7 +182,13 @@ namespace Subject22.World
 
             // Moved away some other way (a dev teleport, a checkpoint load): just let go.
             if (_player == null || (_player.position - SeatWorld).sqrMagnitude > 16f) { Release(); return; }
-            if (_striking) return;   // the crocodile is coming in: hold still until it hits
+            if (_striking)
+            {
+                // The crocodile is coming in: hold still until it hits, and turn the player's head to it (play-test:
+                // in one run the only sign of the attack was a splash).
+                if (_croc != null && _fpc != null) _fpc.LookToward(_croc.transform.position + Vector3.up * 0.3f, 5f);
+                return;
+            }
 
             var kb = Keyboard.current;
             bool input = kb != null && _fpc.InputEnabled && Cursor.lockState == CursorLockMode.Locked;
@@ -196,7 +226,7 @@ namespace Subject22.World
             {
                 // The crocodile (A5) lunges first and the hull breaks when it hits; without one it just breaks.
                 var croc = FindAnyObjectByType<CrocodileAmbush>();
-                if (croc != null && croc.isActiveAndEnabled && croc.Strike(this, Break)) { _striking = true; _speed = 0f; }
+                if (croc != null && croc.isActiveAndEnabled && croc.Strike(this, Break)) { _striking = true; _speed = 0f; _croc = croc; }
                 else Break();
             }
         }
@@ -300,9 +330,38 @@ namespace Subject22.World
                 // A swimmer who tires is put back on the mountain shore, not in the lake.
                 fpc.SetStableGround(landing);
             }
+            if (player != null) LoseTheCargo(player);
+            if (_paddles != null) _paddles.gameObject.SetActive(false);
             ScreenUI.Flash(new Color(0.75f, 0.85f, 0.9f), 0.05f, 0.6f);
-            ScreenUI.Say(new[] { "Something hit the hull-!", "It's going down. I have to swim for it." });
+            ScreenUI.Say(new[] { "Something hit the hull-!", "The paddle's gone... and the food. It's going down. I have to swim for it." });
             _sinkT = 0f;
+        }
+
+        /// <summary>
+        /// Play-test: the wreck costs him the paddle and all the food but 2 cans, and leaves him at 18% health.
+        /// </summary>
+        static void LoseTheCargo(Transform player)
+        {
+            var bag = player.GetComponent<Items.Inventory>();
+            if (bag != null)
+            {
+                var drop = new System.Collections.Generic.List<(Items.ItemDefinition, int)>();
+                int cansKept = 0;
+                foreach (var kv in bag.Items)
+                {
+                    var def = kv.Key;
+                    if (def == null) continue;
+                    if (def == PaddleItem) { drop.Add((def, kv.Value)); continue; }
+                    if (def.Category != Items.ItemCategory.Food) continue;
+                    bool can = def.Id == "food_can" || def.name == "CanOfFood";
+                    int keep = can ? Mathf.Min(kv.Value, 2 - cansKept) : 0;
+                    if (can) cansKept += keep;
+                    if (kv.Value - keep > 0) drop.Add((def, kv.Value - keep));
+                }
+                foreach (var (def, n) in drop) bag.Remove(def, n);
+            }
+            var survivor = player.GetComponent<Player.Survivor>();
+            if (survivor != null) survivor.SetLevel(survivor.Level, Mathf.Min(survivor.Health, survivor.Max * 0.18f));
         }
 
         void Sink()
