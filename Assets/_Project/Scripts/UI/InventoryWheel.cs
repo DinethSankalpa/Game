@@ -132,9 +132,18 @@ namespace Subject22.UI
         void Use(ItemDefinition item)
         {
             if (item == null) return;
+            var bow = Combat.PlayerBow.Instance;
+            if (bow != null && bow.IsBow(item))
+            {
+                if (_light != null) _light.Stow();
+                bow.Equip(true);
+                ScreenUI.Hint(item.DisplayName + " in hand. Hold RMB to draw, LMB to shoot.", 2.5f);
+                return;
+            }
             if (_combat != null && _combat.IsWeapon(item))
             {
                 if (_light != null) _light.Stow();
+                if (bow != null) bow.Equip(false);
                 _combat.Preferred = item;
                 ScreenUI.Hint(item.DisplayName + " in hand", 1.5f);
                 return;

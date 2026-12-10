@@ -378,7 +378,34 @@ namespace Subject22.World
             else floor = Floor(new Vector3(at.x, at.y + 0.3f, at.z), go);
             ground = floor;
             go.transform.position += new Vector3(at.x - b.center.x, floor - b.min.y + 0.01f, at.z - b.center.z);
+            if (skip != null) LieOnSlope(go, yaw, skip);
             return true;
+        }
+
+        /// <summary>
+        /// Play-test 2: the camp's sleeping bag still floated where the ground dips under one end. Tilt it to the ground
+        /// under its head, foot and sides, then sink it to the lowest of them, so no end hangs in the air.
+        /// </summary>
+        static void LieOnSlope(GameObject go, float yaw, Transform skip)
+        {
+            var own = go.GetComponentsInChildren<Collider>();
+            foreach (var c in own) c.enabled = false;
+            Physics.SyncTransforms();
+            var b = Bounds(go);
+            var along = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            var across = Vector3.Cross(Vector3.up, along);
+            float halfL = Mathf.Max(b.extents.x, b.extents.z) * 0.85f, halfW = Mathf.Min(b.extents.x, b.extents.z) * 0.8f;
+            float H(Vector3 off) => GroundProbe.Floor(b.center + off, 1.5f, 3f, skip, out var h) ? h.point.y : b.min.y;
+            float head = H(along * halfL), foot = H(-along * halfL), left = H(-across * halfW), right = H(across * halfW);
+            float pitch = Mathf.Atan2(head - foot, halfL * 2f) * Mathf.Rad2Deg;
+            float roll = Mathf.Atan2(right - left, halfW * 2f) * Mathf.Rad2Deg;
+            go.transform.RotateAround(b.center, across, -pitch);
+            go.transform.RotateAround(b.center, along, roll);
+            // Each end onto its own ground: the bag's lowest point onto the lowest ground under it.
+            b = Bounds(go);
+            float lowest = Mathf.Min(Mathf.Min(head, foot), Mathf.Min(left, right));
+            go.transform.position += Vector3.up * (lowest - b.min.y + 0.01f);
+            foreach (var c in own) c.enabled = true;
         }
 
         static int Paddles()

@@ -178,6 +178,11 @@ namespace Subject22.Player
                 case State.Swimming: UpdateSwim(mv, input && kb[sprintKey].isPressed, jump, input && kb[letGoKey].isPressed, input && kb[jumpKey].isPressed); break;
                 case State.OnRope: UpdateRope(mv, input && kb[sprintKey].isPressed, jump || (input && kb[letGoKey].wasPressedThisFrame)); break;
             }
+            // Play-test: swimming has no body to animate, so the head rolls gently side to side with the strokes.
+            float roll = 0f;
+            if (_state == State.Swimming && !_underwater)
+                roll = Mathf.Sin(Time.time * 2.4f) * (1.2f + 1.8f * Mathf.Clamp01(mv.magnitude));
+            _fpc.CameraRoll = Mathf.MoveTowards(_fpc.CameraRoll, roll, 12f * Time.deltaTime);
         }
 
         static Vector2 ReadMove(Keyboard k)
@@ -206,8 +211,12 @@ namespace Subject22.Player
 
             // W at the foot (or falling into the shaft), and S at the top: back down into the hatch (play-test: S at the
             // top did nothing, only W grabbed the ladder).
-            if ((mv.y > 0.1f || mv.y < -0.1f || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder)
-                && (mv.y > 0.1f || !_fpc.IsGrounded || transform.position.y > ladder.TopY - 0.6f))
+            // Play-test 2: from the hatch S needed a jump first (the ladder's volume ends at the ground, under the player's
+            // reach), so S looks for it below the feet too. And at the foot, W only grabs it when walking towards it
+            // (walking back to the bed past it kept catching the player).
+            bool downFromTop = mv.y < -0.1f && _fpc.IsGrounded;
+            if ((mv.y > 0.1f || downFromTop || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder, downFromTop)
+                && (!_fpc.IsGrounded || (mv.y > 0.1f && TowardsLadder(ladder, mv)) || (downFromTop && transform.position.y > ladder.TopY - 0.6f && ShaftOpen(ladder))))
             {
                 _fpc.StandUpNow();
                 BeginLadder(ladder);
@@ -548,11 +557,12 @@ namespace Subject22.Player
 
         // ------------------------------------------------------------------ ladders
 
-        bool TryFindLadder(out Ladder ladder)
+        bool TryFindLadder(out Ladder ladder, bool reachDown = false)
         {
             ladder = null;
             Vector3 p = transform.position;
-            int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.4f, p + Vector3.up * 1.4f, _cc.radius, _overlap, ~0, QueryTriggerInteraction.Collide);
+            int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * (reachDown ? -1.2f : 0.4f), p + Vector3.up * 1.4f,
+                _cc.radius + (reachDown ? 0.35f : 0f), _overlap, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 if (!_overlap[i].isTrigger) continue;
@@ -560,6 +570,22 @@ namespace Subject22.Player
                 if (ladder != null) return true;
             }
             return false;
+        }
+
+        /// <summary>Nothing solid (a shut hatch lid) right under the top of the ladder.</summary>
+        bool ShaftOpen(Ladder ladder)
+        {
+            var from = new Vector3(ladder.ClimbLine.x, transform.position.y + 0.4f, ladder.ClimbLine.z);
+            return !Physics.Raycast(from, Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>The player's walk (W/A/S/D as pressed) points at the ladder's climb line, within about 70 degrees.</summary>
+        bool TowardsLadder(Ladder ladder, Vector2 mv)
+        {
+            var to = ladder.ClimbLine - transform.position; to.y = 0f;
+            if (to.sqrMagnitude < 0.09f) return true;   // already right on it
+            var walk = transform.forward * mv.y + transform.right * mv.x; walk.y = 0f;
+            return walk.sqrMagnitude > 0.01f && Vector3.Dot(walk.normalized, to.normalized) > 0.35f;
         }
 
         void BeginLadder(Ladder ladder)
@@ -728,7 +754,9 @@ namespace Subject22.Player
             _hasNextLeg = false;
             _rope = rope;
             _ropeTired = false;
-            _ropeDown = fromTop ? Mathf.Min(ropeTopDrop, rope.Length) : rope.Length;
+            // From the foot: start a little way up. At the very end the rope's own "reached the foot" check let go at once
+            // unless W was already held (play-test: "Climb the rope" at the lighthouse did nothing).
+            _ropeDown = fromTop ? Mathf.Min(ropeTopDrop, rope.Length) : Mathf.Max(Mathf.Min(ropeTopDrop, rope.Length), rope.Length - 0.7f);
             LastAction = (fromTop ? "rope down from " : "climb rope to ") + rope.name;
             Vector3 target = RopeFeet(_ropeDown);
             Vector3 mid = Vector3.Lerp(transform.position, target, 0.5f) + Vector3.up * 0.25f;

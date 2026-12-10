@@ -760,7 +760,8 @@ namespace Subject22.World
                     float toFire = Vector2.Distance(new Vector2(bagB.center.x, bagB.center.z), new Vector2(campFire.transform.position.x, campFire.transform.position.z));
                     r.Check(toFire < 3.2f && toFire > 1.6f, $"the cave-exit camp's sleeping bag is {toFire:0.0} m from the campfire (should be in its light, 1.6-3.2 m)");
                 }
-                r.Check(onGround && Mathf.Abs(bagB.min.y - bagFloor.point.y) < 0.15f,
+                r.Check(onGround && bagB.min.y - bagFloor.point.y < 0.15f && bagFloor.point.y - bagB.min.y < 0.4f,   // tilted to the slope: its low end may be under the middle
+                       
                         $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
             }
 
@@ -786,6 +787,37 @@ namespace Subject22.World
                 }
                 var bandage = GameObject.Find(PlayableBuilder.FloorBandageName);
                 r.Check(bandage != null && bandage.GetComponent<Subject22.Items.Pickup>() != null, "no bandage lying on a building floor (run step 8)");
+            }
+
+            // Lake, hook and bow (play-test 2): a paddle to make (and its wood at the shelter), the hook's guide, 10 arrows.
+            {
+                bool paddle = PlayableBuilder.RecipeTable.Any(x => x.output == "Paddle") && PlayableBuilder.RecipeTable.All(x => x.output != "SwordBowHybrid");
+                r.Check(paddle, "no paddle recipe, or the sword-bow hybrid is still craftable");
+                r.Check(GameObject.Find(PlayableBuilder.PaddleWoodName) != null, "no planks and tape for the paddle at the rock shelter toolbox (run step 8)");
+                r.Check(GameObject.Find("Descent_Platform_GrapplingHook/" + PlayableBuilder.HookGuideName) != null || Object.FindObjectsByType<Subject22.World.CrawlHint>(FindObjectsInactive.Include).Any(h => h.name == PlayableBuilder.HookGuideName),
+                        "no hint on the grappling hook platform (run step 8)");
+                var bowPick = GameObject.Find("Pickup_MakeshiftBow_ShoreCorpse");
+                var bp = bowPick != null ? bowPick.GetComponentInChildren<Subject22.Items.Pickup>() : null;
+                int arrows = 0;
+                if (bp != null) foreach (var a in bp.Items) if (a.item != null && a.item.name == "Arrow") arrows += a.amount;
+                r.Check(arrows == 10, $"the shore bow gives {arrows} arrows, not 10 (run step 8)");
+            }
+
+            // Church bunker order (play-test 2): cables in the church, a two-step fuse box, the corridor closed in the dark,
+            // daylight down the shaft, and the bed locked until the burial.
+            {
+                var cables = GameObject.Find(PlayableBuilder.ChurchCablesName);
+                var cp = cables != null ? cables.GetComponent<Subject22.Items.Pickup>() : null;
+                bool givesCable = false;
+                if (cp != null) foreach (var a in cp.Items) if (a.item != null && a.item.name == "ConnectorCable") givesCable = true;
+                r.Check(givesCable && cables.transform.IsChildOf(GameObject.Find("Zone06_Church").transform), "no connector cables to pick up in the church (run step 8)");
+                var bp2 = Object.FindAnyObjectByType<BunkerPower>();
+                r.Check(bp2 != null && bp2.ElectricBox != null && bp2.ElectricBox.Cables != null, "the church bunker fuse box doesn't take the connector cables (run step 8)");
+                r.Check(bp2 != null && bp2.DarkBlock != null && bp2.DarkBlock.enabled && !bp2.DarkBlock.isTrigger, "the church bunker corridor isn't closed until the lights are on (run step 8)");
+                r.Check(GameObject.Find(PlayableBuilder.ShaftDaylightName) != null, "no daylight down the church bunker shaft (run step 8)");
+                var bed = GameObject.Find("Zone06_ChurchBunker_Campsite3/Bunker_RealProps/FG_Prop_Bed_B");
+                var ss = bed != null ? bed.GetComponent<Subject22.Story.SleepSpot>() : null;
+                r.Check(ss != null && ss.RequiresFlag == BunkerDressing.ChurchSleepFlag, "the church bunker bed can be slept in before the burial (run step 6)");
             }
 
             // Generators (play-test): none at the camp; the church one is the model, gives the prompt itself, has no
@@ -1871,7 +1903,7 @@ namespace Subject22.World
                     }
                 }
             }
-            r.Check(Exists("ConnectorCable_Model"), "connector cable model not placed (run step 5)");
+            r.Check(GameObject.Find(PlayableBuilder.ChurchCablesName + "/PickupModel") != null, "connector cable model not placed in the church (run step 8)");   // moved from the generator (play-test 2)
         }
     }
 }

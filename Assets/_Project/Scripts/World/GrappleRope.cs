@@ -100,6 +100,9 @@ namespace Subject22.World
         {
             var traversal = interactor != null ? interactor.GetComponent<PlayerTraversal>() : null;
             if (traversal == null) return;
+            // Play-test: E at the anchor did nothing in fly mode (V / G), which switches climbing off. Land first.
+            if (!traversal.enabled && interactor.TryGetComponent<PlayerDevTools>(out var dev)) dev.Land();
+            if (!traversal.enabled) return;
             bool fromTop = NearTop(interactor);
             Deploy();
             traversal.BeginRope(this, fromTop);

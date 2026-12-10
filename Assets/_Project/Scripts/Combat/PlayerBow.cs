@@ -35,7 +35,7 @@ namespace Subject22.Combat
         [SerializeField] ItemDefinition arrowItem;
         [SerializeField] float drawSeconds = 0.75f;
         [Tooltip("Arrow speed at the lightest and at full draw (m/s).")]
-        [SerializeField] Vector2 speed = new Vector2(18f, 55f);
+        [SerializeField] Vector2 speed = new Vector2(40f, 60f);   // play-test: a light draw no longer lobs the arrow
         [Tooltip("Fraction of full damage at the lightest draw.")]
         [SerializeField] float minDamage = 0.35f;
         [SerializeField] float holdStaminaPerSecond = 4f;
@@ -70,6 +70,25 @@ namespace Subject22.Combat
 
         /// <summary>True while the bow is raised: the blade stays down.</summary>
         public bool Aiming => _aiming;
+
+        /// <summary>
+        /// Play-test: the bow is held (in the right hand, lowered) once chosen in the inventory wheel or drawn with RMB,
+        /// and the sword is put away while it is. Choosing a melee weapon in the wheel puts the bow away again.
+        /// </summary>
+        public bool Equipped => _equipped && _current.HasValue;
+        bool _equipped;
+
+        public void Equip(bool on)
+        {
+            if (!on) StopAim();
+            _equipped = on;
+        }
+
+        public bool IsBow(ItemDefinition item)
+        {
+            foreach (var b in bows) if (b.item == item) return true;
+            return false;
+        }
         public float Draw => _draw;
         public IReadOnlyList<Bow> Bows => bows;
         public ItemDefinition ArrowItem => arrowItem;
@@ -121,6 +140,7 @@ namespace Subject22.Combat
             {
                 if (held && mouse.rightButton.wasPressedThisFrame && CanAct && _current.HasValue)
                 {
+                    _equipped = true;
                     if (Arrows <= 0) ScreenUI.Hint("No arrows.", 1.5f);
                     else if (_stamina != null && _stamina.Current < 2f) ScreenUI.Hint("Too tired to draw the bow.", 1.2f);
                     else StartAim();
@@ -149,9 +169,25 @@ namespace Subject22.Combat
                 }
             }
 
-            _raise = Mathf.MoveTowards(_raise, _aiming ? 1f : 0f, Time.deltaTime * 6f);
+            if (!_current.HasValue) _equipped = false;
+            // Held low while equipped, raised to the eye while aiming; out of sight while climbing or swimming.
+            float rest = Equipped && !Busy ? HeldLow : 0f;
+            _raise = Mathf.MoveTowards(_raise, _aiming ? 1f : rest, Time.deltaTime * 6f);
             Zoom();
             AnimateView();
+        }
+
+        const float HeldLow = 0.28f;
+        PlayerTraversal _traversal;
+
+        /// <summary>Climbing, on a rope or ladder, or swimming: no bow in view.</summary>
+        bool Busy
+        {
+            get
+            {
+                if (_traversal == null) _traversal = GetComponent<PlayerTraversal>();
+                return _traversal != null && _traversal.Current != PlayerTraversal.State.Normal;
+            }
         }
 
         void StartAim()
@@ -305,11 +341,12 @@ namespace Subject22.Combat
             _view.gameObject.SetActive(show);
             if (!show) return;
             float r = Mathf.SmoothStep(0f, 1f, _raise);
-            // Low and out of sight when lowered; up in front of the left eye when raised.
-            var down = new Vector3(-0.12f, -0.55f, 0.35f);
-            var up = new Vector3(-0.09f, -0.04f, 0.42f);
+            // Play-test: the bow is in the right hand only. Low on the right when held, up in front of the right eye
+            // when drawn.
+            var down = new Vector3(0.3f, -0.62f, 0.38f);
+            var up = new Vector3(0.07f, -0.04f, 0.42f);
             _view.localPosition = Vector3.Lerp(down, up, r);
-            _view.localRotation = Quaternion.Euler(Mathf.Lerp(40f, 0f, r), 0f, Mathf.Lerp(-30f, -12f, r));
+            _view.localRotation = Quaternion.Euler(Mathf.Lerp(40f, 0f, r), 0f, Mathf.Lerp(30f, 12f, r));
             // The limbs flex a little as the string comes back.
             float flex = 6f * _draw;
             _upper.localRotation = Quaternion.Euler(-flex, 0f, 0f);
@@ -323,8 +360,8 @@ namespace Subject22.Combat
             _string.SetPosition(2, bottom);
             bool loaded = Time.time >= _readyAt && Arrows > 0;
             _nocked.gameObject.SetActive(loaded);
-            // The arrow lies on the string with its tip past the grip.
-            _nocked.localPosition = nock + new Vector3(0.012f, 0f, 0.66f);
+            // The arrow lies on the string with its tip past the grip (left of it, for a bow in the right hand).
+            _nocked.localPosition = nock + new Vector3(-0.012f, 0f, 0.66f);
             _nocked.localRotation = Quaternion.identity;
         }
 

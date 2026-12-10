@@ -11,6 +11,10 @@ namespace Subject22.World
     /// ("Start the generator", sets <see cref="GeneratorFlag"/>) and then wired the electric box inside
     /// ("Wire up the electric box", sets <see cref="PowerFlag"/>). The box says it has no power until the
     /// generator runs. Developer mode (pause menu) lets the box be wired without the generator.
+    /// Play-test order (VOICE_LINES A4_15-A4_23): the connector cables lie in the church; down in the dark bunker
+    /// ("What is that bad smell?") they're wired to the <see cref="FuseBox"/>; the generator up top starts only once
+    /// the player has been down and the box is wired; then the fuse is switched on. Until then a wall with a veil
+    /// closes the corridor between the fuse box and the girl's room.
     /// The generator itself won't start until the player has been down in the bunker (play-test: it could be started
     /// first): <see cref="EnteredFlag"/> is set the first time they're below the hatch, near the electric box.
     /// The full cable puzzle (carry the cable from the generator, about 25 m) is TODO P4.
@@ -25,7 +29,13 @@ namespace Subject22.World
         [SerializeField] Interactable generator;
         Transform _player;
 
-        [SerializeField] Interactable electricBox;
+        [SerializeField] FuseBox electricBox;
+        [Tooltip("Solid wall across the corridor between the fuse box and the girl's room, until the lights are on.")]
+        [SerializeField] Collider darkBlock;
+        [Tooltip("Lights that aren't the bunker's own (the daylight down the open hatch): never switched off.")]
+        [SerializeField] Light[] alwaysOn = new Light[0];
+        Renderer _veil;
+        float _nextBlockHint;
         [Tooltip("Groups switched on with the power (e.g. the corridor lights, built switched off).")]
         [SerializeField] GameObject[] switchedOn = new GameObject[0];
 
@@ -34,17 +44,21 @@ namespace Subject22.World
         MaterialPropertyBlock _dark;
         bool? _powered;
 
-        public void Configure(Interactable box, GameObject[] groups, Interactable generator = null)
+        public void Configure(FuseBox box, GameObject[] groups, Interactable generator, Collider darkBlock, Light[] alwaysOn)
         {
             electricBox = box;
             switchedOn = groups;
             this.generator = generator;
+            this.darkBlock = darkBlock;
+            this.alwaysOn = alwaysOn ?? new Light[0];
         }
+
+        public Collider DarkBlock => darkBlock;
 
         public Interactable Generator => generator;
 
         public bool Powered => StoryState.Has(PowerFlag);
-        public Interactable ElectricBox => electricBox;
+        public FuseBox ElectricBox => electricBox;
 
         void Start()
         {
@@ -56,7 +70,12 @@ namespace Subject22.World
                 g.SetActive(true);
                 foreach (var l in g.GetComponentsInChildren<Light>(true)) l.gameObject.SetActive(true);
             }
-            foreach (var l in GetComponentsInChildren<Light>(true)) _lights.Add(l);
+            foreach (var l in GetComponentsInChildren<Light>(true))
+                if (System.Array.IndexOf(alwaysOn, l) < 0) _lights.Add(l);
+            // Play-test: the way to the girl could be walked in the dark, before any of the power steps. A veil shows
+            // where it's closed (the same look as the other story boundaries).
+            if (darkBlock is BoxCollider bc)
+                _veil = LocationVeil.Create(bc.transform, bc.center, Quaternion.Euler(0f, 90f, 0f), new Vector2(bc.size.z, bc.size.y));
             // Emissive bits (bulb glass, glowsticks): darkened with a property block while there's no power.
             foreach (var r in GetComponentsInChildren<Renderer>(true))
                 foreach (var m in r.sharedMaterials)
@@ -70,6 +89,7 @@ namespace Subject22.World
         {
             bool on = Powered;
             if (_powered != on) Apply(on);
+            if (_player == null) { var p = FindAnyObjectByType<Subject22.Player.FirstPersonController>(); if (p != null) _player = p.transform; }
             if (generator != null && generator.enabled)
             {
                 if (!StoryState.Has(EnteredFlag) && electricBox != null)
@@ -78,18 +98,50 @@ namespace Subject22.World
                     if (_player != null)
                     {
                         var d = _player.position - electricBox.transform.position;
-                        if (d.y < 1f && new Vector2(d.x, d.z).magnitude < 16f) StoryState.Set(EnteredFlag);
+                        if (d.y < 1f && new Vector2(d.x, d.z).magnitude < 16f)
+                        {
+                            StoryState.Set(EnteredFlag);
+                            Subject22.UI.ScreenUI.SayVoice("A4_18", "What is that bad smell?");
+                        }
                     }
                 }
                 bool inside = StoryState.Has(EnteredFlag) || !ActGate.Enforced;
-                generator.SetBlocked(!inside, "Fuel's in it. I should see what's down in that bunker first.");
+                bool wired = StoryState.Has(FuseBox.WiredFlag) || !ActGate.Enforced;
+                generator.SetBlocked(!inside || !wired, !inside
+                    ? "A generator. No line running from it... I'd better see what it's meant to power first."
+                    : "Nothing's wired to it yet. The fuse box down there first.");
             }
-            if (electricBox != null && electricBox.enabled)
+            // Play-test: no subtitles for a long stretch here. The Act IV lines at the church and at the girl (VOICE_LINES).
+            if (_player != null && Time.frameCount % 15 == 0)
             {
-                bool generator = StoryState.Has(GeneratorFlag) || !ActGate.Enforced;
-                electricBox.SetBlocked(!generator, "No power. The generator up top isn't running.");
-                if (on) electricBox.enabled = false;   // a loaded save: already wired
+                if (_church == null) _church = GameObject.Find("Zone06_Church")?.transform;
+                if (_girl == null) _girl = GameObject.Find("Body_ChurchGirl")?.transform;
+                Line(_church, 14f, "line_a4_14", "A4_14", "A church. Up here?", true);
+                Line(_girl, 3.5f, "line_a4_19", "A4_19", "Damn... too late.", on);
             }
+            if (darkBlock != null)
+            {
+                bool closed = !on && ActGate.Enforced;
+                if (darkBlock.enabled != closed) darkBlock.enabled = closed;
+                if (_veil != null && _veil.enabled != closed) _veil.enabled = closed;
+                if (closed && _player != null && Time.time > _nextBlockHint &&
+                    darkBlock.bounds.SqrDistance(_player.position + Vector3.up) < 1.2f)
+                {
+                    _nextBlockHint = Time.time + 6f;
+                    Subject22.UI.ScreenUI.Hint("Too dark to go any further. The fuse box needs power first.", 3f);
+                }
+            }
+        }
+
+        Transform _church, _girl;
+
+        void Line(Transform at, float radius, string flag, string id, string text, bool allowed)
+        {
+            if (!allowed || at == null || StoryState.Has(flag)) return;
+            var d = _player.position - at.position;
+            if (Mathf.Abs(d.y) > 6f || new Vector2(d.x, d.z).magnitude > radius) return;
+            StoryState.Set(flag);
+            Subject22.UI.ScreenUI.SayVoice(id, text);
         }
 
         void Apply(bool on)

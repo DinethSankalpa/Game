@@ -207,11 +207,19 @@ namespace Subject22.World
             {
                 var bed = GameObject.Find(path);
                 if (bed != null && Sleep(bed, label)) n++;
+                // Play-test: not in the church bunker until the girl is buried (the burial video at Act V's return).
+                if (bed != null && path.StartsWith("Zone06"))
+                {
+                    bed.GetComponent<Subject22.Story.SleepSpot>().Lock(ChurchSleepFlag, "Not with her lying in there.");
+                    EditorUtility.SetDirty(bed.GetComponent<Subject22.Story.SleepSpot>());
+                }
             }
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 if (t.name == "Bedroll" && Sleep(t.gameObject, "Sleep")) n++;
             return n;
         }
+
+        public const string ChurchSleepFlag = "cutscene_burial_seen";
 
         /// <summary>Name of the point beside a bunker bed (+ "_" + the bed's name) where the objective marker shows, not on top of the bed.</summary>
         public const string SideMarker = "Marker_SleepSide";

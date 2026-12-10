@@ -65,9 +65,11 @@ namespace Subject22.Player
             _beam.innerSpotAngle = 25f;
             _beam.intensity = 10f;
             _beam.color = new Color(0.95f, 0.97f, 1f);
-            _glow = MakeLight(eye, "HandLight_Glow", LightType.Point, new Vector3(0.3f, -0.3f, 0.45f));
+            _glow = MakeLight(eye, "HandLight_Glow", LightType.Point, GlowRest);
             Apply();
         }
+
+        static readonly Vector3 GlowRest = new Vector3(0.3f, -0.3f, 0.45f);
 
         static Light MakeLight(Transform parent, string name, LightType type, Vector3 local)
         {
@@ -96,10 +98,13 @@ namespace Subject22.Player
 
             if (_on == Kind.Fire)
             {
+                // Play-test: too weak to see with. Brighter and further, flickering, from the flame itself.
                 float t = Time.time * 9f;
-                _glow.intensity = 2.4f + (Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 1.2f;
-                _glow.range = 9f + (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 1.5f;
+                _glow.intensity = 4.2f + (Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 1.4f;
+                _glow.range = 14f + (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 2f;
+                if (_flameTip != null && _flameTip.gameObject.activeInHierarchy) _glow.transform.position = _flameTip.position + Vector3.up * 0.08f;
             }
+            else if (_glow != null && _glow.transform.localPosition != GlowRest) _glow.transform.localPosition = GlowRest;
         }
 
         /// <summary>Same as pressing F: the next light the player has, then off (used by the inventory wheel).</summary>
@@ -209,6 +214,7 @@ namespace Subject22.Player
             {
                 view.localPosition = new Vector3(0.25f, -0.47f, 0.56f);
                 AddMesh(view, fireMesh, null, Vector3.zero, Quaternion.Euler(8f, 20f, -14f), Vector3.one * 0.72f);
+                AddFlame(view);
                 return view.gameObject;
             }
             if (pickup != null)
@@ -217,7 +223,87 @@ namespace Subject22.Player
                     if (mesh.sharedMesh != null)
                         AddMesh(view, mesh, null, mesh.transform.localPosition, mesh.transform.localRotation, mesh.transform.localScale);
             }
+            if (kind == Kind.Fire) AddFlame(view);
             return view.gameObject;
+        }
+
+        /// <summary>
+        /// Play-test: the lit firetorch showed no fire, and its light came from the body. A flame on the torch's top
+        /// (the highest point of its mesh as held) and the glow light moved there.
+        /// </summary>
+        void AddFlame(Transform view)
+        {
+            Vector3 tip = Vector3.up * 0.3f;
+            bool any = false;
+            foreach (var mf in view.GetComponentsInChildren<MeshFilter>())
+            {
+                var b = mf.sharedMesh.bounds;
+                for (int c = 0; c < 8; c++)
+                {
+                    var corner = new Vector3((c & 1) == 0 ? b.min.x : b.max.x, (c & 2) == 0 ? b.min.y : b.max.y, (c & 4) == 0 ? b.min.z : b.max.z);
+                    var p = view.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (!any || p.y > tip.y) { tip = p; any = true; }
+                }
+            }
+            var flame = new GameObject("Flame").transform;
+            flame.SetParent(view, false);
+            flame.localPosition = tip + Vector3.up * 0.02f;
+            var ps = flame.gameObject.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main;
+            m.loop = true; m.playOnAwake = true; m.duration = 1f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.45f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.75f, 0.35f, 0.9f), new Color(1f, 0.45f, 0.12f, 0.8f));
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.gravityModifier = -0.2f;
+            m.maxParticles = 40;
+            var em = ps.emission; em.rateOverTime = 45f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.02f;
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.4f, 0.1f), 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+            var r = flame.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = FlameMaterial();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            ps.Play();
+            _flameTip = flame;
+        }
+
+        Transform _flameTip;
+        static Material _flameMat;
+
+        static Material FlameMaterial()
+        {
+            if (_flameMat != null) return _flameMat;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            _flameMat = new Material(shader != null ? shader : Shader.Find("Sprites/Default"));
+            const int n = 32;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            tex.Apply();
+            _flameMat.mainTexture = tex;
+            _flameMat.SetTexture("_BaseMap", tex);
+            // Additive: the flame glows.
+            _flameMat.SetFloat("_Surface", 1f);
+            _flameMat.SetFloat("_Blend", 2f);
+            _flameMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            _flameMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            _flameMat.SetFloat("_ZWrite", 0f);
+            _flameMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            _flameMat.renderQueue = 3100;
+            return _flameMat;
         }
 
         static void AddMesh(Transform root, MeshFilter source, Material[] materials, Vector3 position, Quaternion rotation, Vector3 scale)

@@ -97,12 +97,17 @@ namespace Subject22.Progress
 
             // Act IV (level 5 to 6)
             Flag("a4_shelter", 4, "Make camp at the rock shelter", "FastTravel_rock_shelter", 0f, "camp_rock_shelter"),
+            Item("a4_paddle", 4, "Make a paddle at the camp's toolbox", "Crafting_rock_shelter", "Paddle", "act4_boat_broken"),
             Flag("a4_boat", 4, "Take the boat across the lake", "Boat_ActIV", 0f, "act4_boat_boarded"),
+            Item("a4_bow", 4, "Take the bow from the dead man on the shore", "Pickup_MakeshiftBow_ShoreCorpse", "MakeshiftBow"),
             Flag("a4_church", 4, "Climb the mountain to the church", "Zone06_Church", 30f, "area_summit_church"),
-            Flag("a4_bunker", 4, "Find the bunker by the church", "FastTravel_church_bunker", 0f, "camp_church_bunker"),
-            // Playtest: the bunker is dark until it's powered (BunkerPower).
-            Flag("a4_generator", 4, "Start the generator next to the bunker hatch", "Interact_CableConnector", 0f, "church_generator_on"),
-            Flag("a4_power", 4, "Wire up the electric box inside the bunker", "Interact_ElectricBox", 0f, "church_bunker_power"),
+            // Play-test order (BunkerPower, FuseBox): down into the dark bunker, wire the church's cables to the fuse box,
+            // start the generator up top, then switch the fuse on. The girl's room is closed off until the lights work,
+            // so its campsite is found after that. The cables themselves aren't an objective (he finds them in the church).
+            Flag("a4_bunker", 4, "Go down into the bunker by the church", "Interact_OpenHatch", 0f, Subject22.World.BunkerPower.EnteredFlag),
+            Flag("a4_fuse", 4, "Wire cables to the fuse box", "Interact_ElectricBox", 0f, Subject22.World.FuseBox.WiredFlag),
+            Flag("a4_generator", 4, "Start the generator up top", "Interact_CableConnector", 0f, "church_generator_on"),
+            Flag("a4_power", 4, "Switch on the fuse in the bunker", "Interact_ElectricBox", 0f, "church_bunker_power"),
 
             // Act V (level 6)
             Reach("a5_lamp", 5, "Take the green lamp", "Prop_GreenLamp_Base", 2.5f),
