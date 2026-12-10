@@ -89,9 +89,27 @@ namespace Subject22.World
             // Lie it down: head toward yaw, face up (or on the side), then rest the lowest point on the floor.
             // Rx(-90) lays a standing humanoid on its back (face up, head toward -z); turning it first about its own
             // up axis rolls it onto its side.
-            go.transform.rotation = Quaternion.Euler(0f, b.yaw + 180f, 0f) * Quaternion.Euler(-90f, 0f, 0f) * Quaternion.Euler(0f, b.onSide ? 80f : 0f, 0f);
+            float yaw = b.yaw;
+            // Play-test: the cave survivor floated with a leg in the tunnel wall. In the cave he lies along the tunnel's
+            // middle (away from both walls), head up the tunnel, tilted to the floor's slope.
+            Vector3 along = Vector3.zero;
+            if (b.name == "Body_CaveSurvivor" && TunnelMiddle(spot, out var mid, out along))
+            {
+                spot = mid;
+                yaw = Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg;
+            }
+            go.transform.rotation = Quaternion.Euler(0f, yaw + 180f, 0f) * Quaternion.Euler(-90f, 0f, 0f) * Quaternion.Euler(0f, b.onSide ? 80f : 0f, 0f);
             go.transform.position = spot;
             var bounds = RenderBounds(go);
+            if (along != Vector3.zero)
+            {
+                // Tilt head-to-feet to match the floor under the two ends.
+                float half = Mathf.Max(bounds.extents.x, bounds.extents.z) * 0.8f;
+                float yHead = Floor(spot + along * half), yFeet = Floor(spot - along * half);
+                float pitch = Mathf.Atan2(yHead - yFeet, half * 2f) * Mathf.Rad2Deg;
+                go.transform.RotateAround(bounds.center, Vector3.Cross(Vector3.up, along).normalized, -pitch);
+                bounds = RenderBounds(go);
+            }
             var floor = Floor(new Vector3(spot.x, spot.y, spot.z));
             go.transform.position += new Vector3(spot.x - bounds.center.x, floor - bounds.min.y + 0.01f, spot.z - bounds.center.z);
             Physics.SyncTransforms();
@@ -111,6 +129,24 @@ namespace Subject22.World
             col.size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
             GameObjectUtility.SetStaticEditorFlags(go, 0);
             return true;
+        }
+
+        /// <summary>The nearest point on the cave's main route centre line (floor height), and the tunnel direction there.</summary>
+        static bool TunnelMiddle(Vector3 p, out Vector3 mid, out Vector3 along)
+        {
+            mid = p; along = Vector3.zero;
+            var M = WorldLayout.CaveMainPath;
+            float best = float.MaxValue;
+            for (int i = 0; i + 1 < M.Length; i++)
+            {
+                Vector3 a = M[i].p, c = M[i + 1].p;
+                var ab = c - a; ab.y = 0f;
+                float t = Mathf.Clamp01(Vector3.Dot(new Vector3(p.x - a.x, 0f, p.z - a.z), ab) / Mathf.Max(0.01f, ab.sqrMagnitude));
+                var q = Vector3.Lerp(a, c, t);
+                float dd = new Vector2(q.x - p.x, q.z - p.z).magnitude;
+                if (dd < best) { best = dd; mid = q; along = ab.normalized; }
+            }
+            return best < 8f;
         }
 
         /// <summary>The ground or floor under p: the highest collider hit from a little above p, else the terrain.</summary>
@@ -307,7 +343,13 @@ namespace Subject22.World
             if (longest > 1e-4f) go.transform.localScale = Vector3.one * (length / longest) / Mathf.Max(1e-4f, root.lossyScale.x);
             b = RenderBounds(go);
             var spot = host.position + offset;
+            // The host's own colliders (the "Start the generator" point's aim sphere, left where the last model stood)
+            // would be found as the ground: the rebuilt generator then sat on top of it (Verify: "floats").
+            var hostCols = new List<Collider>();
+            foreach (var c in host.GetComponentsInChildren<Collider>()) if (c.enabled) { c.enabled = false; hostCols.Add(c); }
+            Physics.SyncTransforms();
             float floor = Floor(spot);
+            foreach (var c in hostCols) c.enabled = true;
             go.transform.position += new Vector3(spot.x - b.center.x, floor - b.min.y, spot.z - b.center.z);
             b = RenderBounds(go);
             var col = go.AddComponent<BoxCollider>();

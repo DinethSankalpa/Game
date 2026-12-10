@@ -16,11 +16,18 @@ namespace Subject22.Story
         public static event Action<SleepSpot> Slept;
 
         [SerializeField] string label = "Sleep";
+        [Tooltip("Story flag needed before this bed can be slept in (empty = always), e.g. the church bunker's after the burial.")]
+        [SerializeField] string requiresFlag = "";
+        [SerializeField] string lockedPrompt = "Not here. Not yet.";
         bool _sleeping;
 
+        public void Lock(string flag, string prompt) { requiresFlag = flag; lockedPrompt = prompt; }
+        public string RequiresFlag => requiresFlag;
+        bool Locked => !string.IsNullOrEmpty(requiresFlag) && !StoryState.Has(requiresFlag) && ActGate.Enforced;
+
         public float HoldDuration => 1f;
-        public string GetPrompt(PlayerInteractor interactor) => label;
-        public bool CanInteract(PlayerInteractor interactor) => !_sleeping;
+        public string GetPrompt(PlayerInteractor interactor) => Locked ? lockedPrompt : label;
+        public bool CanInteract(PlayerInteractor interactor) => !_sleeping && !Locked;
 
         public void Interact(PlayerInteractor interactor)
         {

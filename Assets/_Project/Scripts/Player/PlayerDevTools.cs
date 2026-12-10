@@ -104,6 +104,12 @@ namespace Subject22.Player
             UI.ScreenUI.Hint(d.label, 2.5f);
         }
 
+        /// <summary>Stop flying (fly mode switches climbing off): a rope or ladder used while flying lands first.</summary>
+        public void Land()
+        {
+            if (_flying) SetFlying(false, false);
+        }
+
         void SetFlying(bool on, bool ghost)
         {
             _flying = on;

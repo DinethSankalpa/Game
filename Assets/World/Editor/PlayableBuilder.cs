@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Subject22.Interaction;
 using Subject22.Items;
@@ -696,6 +697,54 @@ namespace Subject22.World
             report.Add($"crawl gap: ceiling {CrawlCeiling} m over {len:0.0} m, hints at both ends");
         }
 
+        /// <summary>
+        /// Play-test: the brambles were grey-box sticks. They're dead tree branches now: the Flooded Grounds branch
+        /// cards in a dry, dark tint, piled across the tunnel. The sticks from step 2 are removed (re-run safe).
+        /// </summary>
+        static void DeadBranches(Transform brambles, float halfWidth)
+        {
+            var kill = new List<GameObject>();
+            foreach (Transform c in brambles) if (c.name.StartsWith("Bramble_") && c.name != "Bramble_Block" && c.name != "Bramble_Flames") kill.Add(c.gameObject);
+            foreach (var k in kill) Object.DestroyImmediate(k);
+            const string dir = "Assets/Flooded_Grounds/Content/Trees/SrcPrefabs/";
+            var prefabs = new[] { "Branch1_Yellow", "Branch2", "Branch3", "Branch1" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<GameObject>(dir + n + ".prefab")).Where(x => x != null).ToArray();
+            if (prefabs.Length == 0) return;   // the pack isn't imported: keep none (the block still closes the way)
+            var src = AssetDatabase.LoadAssetAtPath<Material>("Assets/Flooded_Grounds/Content/Trees/SrcMaterials/Branch2.mat");
+            const string matPath = "Assets/World/Materials/M_Bramble_DeadBranch.mat";
+            var dead = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (dead == null && src != null) { dead = new Material(src); AssetDatabase.CreateAsset(dead, matPath); }
+            if (dead != null && src != null)
+            {
+                dead.CopyPropertiesFromMaterial(src);
+                if (dead.HasProperty("_BaseColor")) dead.SetColor("_BaseColor", new Color(0.42f, 0.33f, 0.22f));
+                if (dead.HasProperty("_Color")) dead.SetColor("_Color", new Color(0.42f, 0.33f, 0.22f));
+                EditorUtility.SetDirty(dead);
+            }
+            var rng = new System.Random(11);
+            for (int i = 0; i < 22; i++)
+            {
+                var pf = prefabs[i % prefabs.Length];
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, brambles);
+                PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                go.name = $"Bramble_Branch_{i:00}";
+                foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                foreach (var lod in go.GetComponentsInChildren<LODGroup>()) Object.DestroyImmediate(lod);
+                if (dead != null) foreach (var r in go.GetComponentsInChildren<Renderer>()) { var ms = r.sharedMaterials; for (int k = 0; k < ms.Length; k++) ms[k] = dead; r.sharedMaterials = ms; }
+                float x = (float)(rng.NextDouble() * 2.0 - 1.0) * halfWidth * 0.95f;
+                float z = (float)(rng.NextDouble() * 1.4 - 0.7);
+                go.transform.localPosition = new Vector3(x, 0f, z);
+                // Upright or leaning, turned every way, so the pile reads as a thicket from the front.
+                go.transform.localRotation = Quaternion.Euler((float)rng.NextDouble() * 50f - 25f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 50f - 25f);
+                var b = PrefabDressing.Bounds(go);
+                float tallest = Mathf.Max(b.size.y, 0.01f);
+                float want = 1.6f + (float)rng.NextDouble() * 1.0f;
+                go.transform.localScale *= want / tallest;
+                b = PrefabDressing.Bounds(go);
+                go.transform.position += Vector3.up * (brambles.position.y - 0.1f - b.min.y);   // rooted on the floor
+            }
+        }
+
         static void AddBrambleBarrier(List<string> report)
         {
             var brambles = Find("Prop_BrambleBarrier");
@@ -709,6 +758,7 @@ namespace Subject22.World
             block.transform.localPosition = new Vector3(0f, h * 0.5f - 0.5f, 0f);
             var box = block.AddComponent<BoxCollider>();
             box.size = new Vector3(node.rx * 2f + 1.5f, h, 1.2f);
+            DeadBranches(brambles, node.rx);
             // Flames across the brambles, hidden until they're set alight (play-test: no fire when it burned).
             var oldFlames = brambles.Find("Bramble_Flames");
             if (oldFlames != null) Object.DestroyImmediate(oldFlames.gameObject);
@@ -1198,7 +1248,8 @@ namespace Subject22.World
                 sc.radius = 0.45f;
                 string note = zm != null && !string.IsNullOrEmpty(zm.notes) ? zm.notes : kv.Value;
                 if (kv.Key == "Interact_CableConnector")
-                    MakeInteractable(m.gameObject, kv.Value, StoryHold, new[] { "It's running. Now the electric box down in the bunker." }, Subject22.World.BunkerPower.GeneratorFlag);
+                    MakeInteractable(m.gameObject, "Connect the cable and start the generator", StoryHold,
+                        new[] { "Come on... start. ...There we go.", "Now the fuse, down in the bunker." }, Subject22.World.BunkerPower.GeneratorFlag);
                 else
                     MakeInteractable(m.gameObject, kv.Value, 1f, new[] { note }, kv.Key.Replace("Interact_", "").ToLowerInvariant() + "_done");
                 n++;
@@ -1221,6 +1272,11 @@ namespace Subject22.World
             if (old != null) Object.DestroyImmediate(old.gameObject);
             // The corridor group sits at the corridor's middle on the floor; the corridor is 14 m long and 2.4 m wide and
             // starts at the ladder shaft on its east end (LandmarksBuilder.BuildChurchBunker).
+            foreach (var n in new[] { DarkBlockName, ShaftDaylightName })
+            {
+                var o = FindUnder(bunker, n);
+                if (o != null) Object.DestroyImmediate(o.gameObject);
+            }
             var c = corridor.position;
             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
             box.name = "Interact_ElectricBox";
@@ -1228,12 +1284,97 @@ namespace Subject22.World
             box.transform.position = new Vector3(c.x + 7f - 1.6f, c.y + 1.35f, c.z + 1.2f - 0.13f);
             box.transform.localScale = new Vector3(0.55f, 0.7f, 0.22f);
             box.GetComponent<Renderer>().sharedMaterial = WorldAssets.Get("M_ElectricBox", new Color(0.32f, 0.36f, 0.3f), 0.5f, 0.6f);
-            MakeInteractable(box, "Wire up the electric box", StoryHold, new[] { "There. Lights." }, Subject22.World.BunkerPower.PowerFlag);
+            // Two steps on the one box (play-test order): wire the church cables to it, later switch on the fuse.
+            var fuse = box.AddComponent<Subject22.World.FuseBox>();
+            fuse.Configure(Item("ConnectorCable"));
+
+            // Play-test: the girl's room could be reached in the dark, before any power step. A wall across the
+            // corridor 1.8 m past the fuse box (towards the room), solid until the lights come on.
+            var block = new GameObject(DarkBlockName);
+            block.transform.SetParent(bunker, true);
+            block.transform.SetPositionAndRotation(new Vector3(c.x + 7f - 3.4f, c.y + 1.3f, c.z), Quaternion.identity);
+            block.transform.localScale = Vector3.one;
+            var bc = block.AddComponent<BoxCollider>();
+            bc.size = new Vector3(0.3f, 2.6f, 2.6f);
+
+            // Play-test: from the open hatch the shaft was pitch black (no ladder to be seen). A soft daylight spill
+            // down the shaft, kept on whatever the power (BunkerPower leaves it alone).
+            var hatch = FindUnder(bunker, "Hatch_Frame");
+            Light spill = null;
+            if (hatch != null)
+            {
+                var sg = new GameObject(ShaftDaylightName);
+                sg.transform.SetParent(bunker, true);
+                sg.transform.position = hatch.position + Vector3.down * 1.2f;
+                spill = sg.AddComponent<Light>();
+                spill.type = LightType.Point; spill.color = new Color(0.85f, 0.9f, 1f); spill.range = 7f; spill.intensity = 1.6f;
+                spill.shadows = LightShadows.None;
+            }
+
             var power = GetOrAdd<Subject22.World.BunkerPower>(bunker.gameObject);
             var gen = Find("Interact_CableConnector");
-            power.Configure(box.GetComponent<Interactable>(), new[] { corridor.gameObject }, gen != null ? gen.GetComponent<Interactable>() : null);
+            power.Configure(fuse, new[] { corridor.gameObject }, gen != null ? gen.GetComponent<Interactable>() : null, bc,
+                spill != null ? new[] { spill } : new Light[0]);
             EditorUtility.SetDirty(power);
+            AddChurchCables();
             return true;
+        }
+
+        public const string DarkBlockName = "Bunker_DarkBlock", ShaftDaylightName = "Shaft_Daylight", ChurchCablesName = "Pickup_ConnectorCables";
+
+        /// <summary>
+        /// The must-use connector cables (play-test: lost, the model sat inside the generator): a coil on the church
+        /// floor by its crates, a pickup that gives the Connector Cables (wired to the bunker's fuse box). Not an
+        /// objective; he says what they're for when he picks them up (A4_15).
+        /// </summary>
+        static void AddChurchCables()
+        {
+            var church = Find("Zone06_Church");
+            var near = Find("Loot_ChurchCrates");
+            if (church == null) return;
+            var oldPick = Find(ChurchCablesName);
+            if (oldPick != null) Object.DestroyImmediate(oldPick.gameObject);
+            // The coil that used to be placed at the generator (MustUsePropsPlacer) is moved here.
+            var atGen = Find("ConnectorCable_Model");
+            if (atGen != null) Object.DestroyImmediate(atGen.gameObject);
+            var from = near != null ? near.position + church.right * -1.6f + church.forward * -1.2f : church.position + Vector3.up;
+            Physics.SyncTransforms();
+            float y = GroundProbe.Floor(from, 0.5f, 3f, null, out var f) ? f.point.y : church.position.y + 0.3f;
+            var go = new GameObject(ChurchCablesName);
+            go.transform.SetParent(church, true);
+            go.transform.position = new Vector3(from.x, y, from.z);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MustUse/PowerCable/PowerCable.fbx");
+            if (prefab != null)
+            {
+                var m = (GameObject)PrefabUtility.InstantiatePrefab(prefab, go.transform);
+                m.name = "PickupModel";
+                foreach (var c in m.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/Materials/M_MU_PowerCable.mat");
+                if (mat != null) foreach (var r in m.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
+                var b = PrefabDressing.Bounds(m);
+                float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                if (longest > 1e-4f) m.transform.localScale *= 0.9f / longest;
+                b = PrefabDressing.Bounds(m);
+                m.transform.position += new Vector3(go.transform.position.x - b.center.x, y - b.min.y, go.transform.position.z - b.center.z);
+            }
+            else
+            {
+                var coil = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                coil.name = "PickupModel";
+                Object.DestroyImmediate(coil.GetComponent<Collider>());
+                coil.transform.SetParent(go.transform, false);
+                coil.transform.localPosition = Vector3.up * 0.08f;
+                coil.transform.localScale = new Vector3(0.6f, 0.08f, 0.6f);
+                coil.GetComponent<Renderer>().sharedMaterial = WorldAssets.Get("M_CableCoil", new Color(0.08f, 0.08f, 0.08f), 0.4f);
+            }
+            var col = go.AddComponent<BoxCollider>();
+            col.center = Vector3.up * 0.3f; col.size = new Vector3(1.2f, 0.6f, 1.2f);
+            MakePickup(go, new[] { ("ConnectorCable", 1) }, "Take the cables", 0.5f);
+            var p = go.GetComponent<Pickup>();
+            var line = go.AddComponent<Subject22.Story.SayLine>();
+            line.Configure("A4_15", "Cables. Long enough to run power somewhere.");
+            UnityEditor.Events.UnityEventTools.AddPersistentListener(p.OnPickedUp, line.Say);
+            AddLootSparkle(go.transform, new Bounds(go.transform.position + Vector3.up * 0.2f, new Vector3(0.9f, 0.3f, 0.9f)));
         }
 
         static void MakeInteractable(GameObject go, string prompt, float hold, string[] lines, string flag)
