@@ -172,7 +172,7 @@ namespace Subject22.World
                 var so = new SerializedObject(wheel);
                 var list = so.FindProperty("fixedSlots");
                 list.arraySize = 0;
-                foreach (var name in new[] { "RustyKnife", "MacheteKnife", "RustySword", "SwordBowHybrid", "MakeshiftBow", "Crowbar",
+                foreach (var name in new[] { "RustyKnife", "MacheteKnife", "RustySword", "MakeshiftBow", "Crowbar",   // no sword-bow hybrid (play-test)
                                              "ElectricTorch", "Lantern", "Firetorch", "CanOfFood", "GrapplingHook", "Binoculars" })
                 {
                     var def = Item(name);
@@ -201,6 +201,7 @@ namespace Subject22.World
                                                   outputCount = r.count, minLevel = r.level, needsAny = needs });
             }
             player.AddComponent<Crafting>().Configure(recipes);
+            ItemCatalogBuilder.Refresh();   // every item findable by name in a build
             // U3, S4: XP and levels, and the objective chain with its HUD marker.
             player.AddComponent<Subject22.Progress.Experience>();
             player.AddComponent<Subject22.Progress.Objectives>();
@@ -1799,12 +1800,14 @@ namespace Subject22.World
         /// </summary>
         public static readonly (string id, string label, string description, (string item, int n)[] inputs, string output, int count, int level, string[] needsAny)[] RecipeTable =
         {
+            // Play-test 10 Dec: cheaper arrows and bandages (the tester couldn't afford them); the paddle is crafted at the
+            // cave-exit camp before the boat; no sword-bow hybrid (removed: too complicated) and no boat crafting.
             ("arrows", "Arrows", "Five arrows from scrap tips and straight branches. Needs a bow to be worth making.",
-             new[] { ("Wood", 2), ("ScrapMetal", 1) }, "Arrow", 5, 0, new[] { "MakeshiftBow", "SwordBowHybrid" }),
+             new[] { ("Wood", 1), ("ScrapMetal", 1) }, "Arrow", 5, 0, new[] { "MakeshiftBow" }),
             ("bandage", "Bandage", "Tape wound into a dressing. Heals with H.",
-             new[] { ("Tape", 2) }, "Bandage", 1, 0, new string[0]),
-            ("sword_bow", "Sword-Bow Hybrid", "The rusty sword lashed to the bow: a 40 / 60 blade that also shoots (hold RMB, LMB). Uses up the sword and the bow.",
-             new[] { ("RustySword", 1), ("MakeshiftBow", 1), ("Tape", 4), ("ScrapMetal", 2) }, "SwordBowHybrid", 1, 7, new string[0]),
+             new[] { ("Tape", 1) }, "Bandage", 1, 0, new string[0]),
+            ("paddle", "Paddle", "Boards lashed with tape into a paddle, to row the boat.",
+             new[] { ("Wood", 4), ("Tape", 1) }, "Paddle", 1, 0, new string[0]),
         };
 
         public const string CraftingRoot = "World_Crafting";

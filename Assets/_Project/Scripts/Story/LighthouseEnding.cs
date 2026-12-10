@@ -270,6 +270,9 @@ namespace Subject22.Story
                 yield return Rescue();
                 if (CutsceneVideo.TryPlay(_fpc, "helicopter_rescue", null, (1f, "Here! I'm here!")))
                     yield return new WaitWhile(() => CutsceneVideo.Active);
+                // The credits, then the post-credits lab scene (one video, Tools/make_credits.py).
+                if (CutsceneVideo.TryPlay(_fpc, "credits", null))
+                    yield return new WaitWhile(() => CutsceneVideo.Active);
                 _endAt = Time.unscaledTime;   // the end card, then the start menu
             }
             _busy = false;

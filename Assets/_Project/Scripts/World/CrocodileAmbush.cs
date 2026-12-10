@@ -1,3 +1,4 @@
+using Subject22.Story;
 using Subject22.Player;
 using Subject22.UI;
 using UnityEngine;
@@ -56,6 +57,12 @@ namespace Subject22.World
             this.lurkY = lurkY;
             this.modelYaw = modelYaw;
         }
+
+        /// <summary>Set once the player is out of the lake after the attack (objective a4_swim).</summary>
+        public const string SurvivedFlag = "act4_croc_survived";
+
+        /// <summary>Where it is now, for the boat to turn the view to it (play-test: show the crocodile).</summary>
+        public Vector3 Position => transform.position;
 
         /// <summary>Called by the boat at its break point: lunge at it, then call <paramref name="onHit"/>.</summary>
         public bool Strike(Boat boat, System.Action onHit)
@@ -188,10 +195,19 @@ namespace Subject22.World
 
         void Stalk()
         {
-            if (_player == null) { _mode = Mode.Gone; return; }
+            if (_player == null) { _mode = Mode.Gone; StoryState.Set(SurvivedFlag); return; }
             bool swimming = _traversal != null && _traversal.Current == PlayerTraversal.State.Swimming;
             _dryTime = swimming ? 0f : _dryTime + Time.deltaTime;
-            if (_dryTime > 2f) { _mode = Mode.Gone; _sinkT = 0f; return; }
+            if (_dryTime > 2f)
+            {
+                _mode = Mode.Gone; _sinkT = 0f;
+                if (!StoryState.Has(SurvivedFlag))
+                {
+                    StoryState.Set(SurvivedFlag);
+                    ScreenUI.Say(new[] { "Made it... barely. Two cans left. Make them count." });
+                }
+                return;
+            }
             _stalkT += Time.deltaTime;
             if (_biteT >= 0f) { UpdateBite(); return; }
             // A2: every so often it closes in for a lunge bite (red: no parry; swim away from it).

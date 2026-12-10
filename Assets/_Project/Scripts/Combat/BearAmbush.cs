@@ -54,6 +54,8 @@ namespace Subject22.Combat
             _creature.enabled = !hide;
         }
 
+        Transform _bag;
+
         void Update()
         {
             if (_player == null) return;
@@ -62,6 +64,10 @@ namespace Subject22.Combat
             bool itsTime = ActGate.ActReached(3) || !ActGate.Enforced;
             var d = _player.position - _land; d.y = 0f;
             if (!itsTime || d.magnitude > triggerRange) return;
+            // Play-test: not while still at the campfire; only once he has walked on past the rock by the sleeping bag.
+            if (_bag == null) foreach (var g in GameObject.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    if (g.name.StartsWith("SleepingBag") && (g.position - _land).sqrMagnitude < 60f * 60f) { _bag = g; break; }
+            if (_bag != null && (_player.position - _bag.position).magnitude < 7f) return;
             if (!_player.TryGetComponent<FirstPersonController>(out var controller) || !controller.InputEnabled) return;
             if (CutsceneVideo.TryPlay(controller, "bear", Land, (0.3f, "Oh shit."))) return;
             // Start on the rocks above, on the far side from the player.

@@ -65,7 +65,7 @@ namespace Subject22.Player
             _beam.innerSpotAngle = 25f;
             _beam.intensity = 10f;
             _beam.color = new Color(0.95f, 0.97f, 1f);
-            _glow = MakeLight(eye, "HandLight_Glow", LightType.Point, new Vector3(0.3f, -0.3f, 0.45f));
+            _glow = MakeLight(eye, "HandLight_Glow", LightType.Point, new Vector3(0.28f, 0.02f, 0.55f));   // at the torch head (play-test: it came from the body)
             Apply();
         }
 
@@ -97,9 +97,42 @@ namespace Subject22.Player
             if (_on == Kind.Fire)
             {
                 float t = Time.time * 9f;
-                _glow.intensity = 2.4f + (Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 1.2f;
-                _glow.range = 9f + (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 1.5f;
+                // Play-test: too weak to see by. Brighter and wider, with a small flame on the head.
+                _glow.intensity = 5.5f + (Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 2f;
+                _glow.range = 16f + (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 2f;
             }
+            Flame(_on == Kind.Fire);
+        }
+
+        ParticleSystem _flame;
+
+        void Flame(bool on)
+        {
+            if (on && _flame == null && _glow != null)
+            {
+                var go = new GameObject("HandLight_Flame");
+                go.transform.SetParent(_glow.transform, false);
+                go.transform.localPosition = Vector3.down * 0.05f;
+                _flame = go.AddComponent<ParticleSystem>();
+                var m = _flame.main;
+                m.startLifetime = 0.35f; m.startSpeed = 0.6f; m.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+                m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.75f, 0.25f), new Color(1f, 0.4f, 0.1f));
+                m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 80;
+                var em = _flame.emission; em.rateOverTime = 60f;
+                var sh = _flame.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 8f; sh.radius = 0.02f;
+                go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                var col = _flame.colorOverLifetime; col.enabled = true;
+                var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.3f, 0f), 1f) },
+                                                  new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+                col.color = g;
+                var r = go.GetComponent<ParticleSystemRenderer>();
+                var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 2f); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha); mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                mat.SetInt("_ZWrite", 0); mat.renderQueue = 3000;
+                r.sharedMaterial = mat;
+            }
+            if (_flame != null && _flame.gameObject.activeSelf != on) _flame.gameObject.SetActive(on);
         }
 
         /// <summary>Same as pressing F: the next light the player has, then off (used by the inventory wheel).</summary>

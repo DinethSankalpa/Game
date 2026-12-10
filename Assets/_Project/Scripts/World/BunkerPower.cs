@@ -70,26 +70,72 @@ namespace Subject22.World
         {
             bool on = Powered;
             if (_powered != on) Apply(on);
-            if (generator != null && generator.enabled)
+            if (!StoryState.Has(EnteredFlag) && electricBox != null)
             {
-                if (!StoryState.Has(EnteredFlag) && electricBox != null)
+                if (_player == null) { var p = FindAnyObjectByType<Subject22.Player.FirstPersonController>(); if (p != null) _player = p.transform; }
+                if (_player != null)
                 {
-                    if (_player == null) { var p = FindAnyObjectByType<Subject22.Player.FirstPersonController>(); if (p != null) _player = p.transform; }
-                    if (_player != null)
+                    var d = _player.position - electricBox.transform.position;
+                    if (d.y < 1f && new Vector2(d.x, d.z).magnitude < 16f)
                     {
-                        var d = _player.position - electricBox.transform.position;
-                        if (d.y < 1f && new Vector2(d.x, d.z).magnitude < 16f) StoryState.Set(EnteredFlag);
+                        StoryState.Set(EnteredFlag);
+                        Subject22.UI.ScreenUI.Say(new[] { "Hello? Anyone inside?", "What is that bad smell?" });
                     }
                 }
-                bool inside = StoryState.Has(EnteredFlag) || !ActGate.Enforced;
-                generator.SetBlocked(!inside, "Fuel's in it. I should see what's down in that bunker first.");
             }
-            if (electricBox != null && electricBox.enabled)
+        }
+
+        // ------------------------------------------------------------------ the power order (play-test 10 Dec)
+        // Dark bunker and the smell → wire the church's cables to the fuse box → up top, connect the cable to the
+        // generator and start it → back down, switch the fuse box on → light. The fuse box and the generator are
+        // Interactables whose flags are PowerFlag and GeneratorFlag; Interactable asks these for prompt and use.
+
+        public const string WiredFlag = "church_fusebox_wired";
+        static bool Has(string f) => StoryState.Has(f);
+
+        static bool HasCables(Subject22.Items.Inventory bag)
+        {
+            if (bag == null) return false;
+            foreach (var kv in bag.Items) if (kv.Key != null && kv.Key.name == "ConnectorCables" && kv.Value > 0) return true;
+            return false;
+        }
+
+        public static string BoxPrompt(PlayerInteractor who) =>
+            !Has(WiredFlag) ? (HasCables(who != null ? who.Inventory : null) ? "Wire the cables to the fuse box" : "A fuse box. No cable to it. There were cables in the church.")
+            : !Has(GeneratorFlag) ? "No power. The generator up top isn't running."
+            : !Has(PowerFlag) ? "Switch on the fuse box" : "";
+
+        public static bool CanUseBox(PlayerInteractor who) =>
+            !Has(WiredFlag) ? HasCables(who != null ? who.Inventory : null) : Has(GeneratorFlag) && !Has(PowerFlag);
+
+        public static void UseBox(PlayerInteractor who)
+        {
+            if (!CanUseBox(who)) return;
+            if (!Has(WiredFlag))
             {
-                bool generator = StoryState.Has(GeneratorFlag) || !ActGate.Enforced;
-                electricBox.SetBlocked(!generator, "No power. The generator up top isn't running.");
-                if (on) electricBox.enabled = false;   // a loaded save: already wired
+                var bag = who != null ? who.Inventory : null;
+                if (bag != null)
+                    foreach (var kv in new List<KeyValuePair<Subject22.Items.ItemDefinition, int>>(bag.Items))
+                        if (kv.Key != null && kv.Key.name == "ConnectorCables") bag.Remove(kv.Key, kv.Value);
+                StoryState.Set(WiredFlag);
+                Subject22.UI.ScreenUI.Say(new[] { "That's this end. Now the generator up top." });
+                return;
             }
+            StoryState.Set(PowerFlag);
+            Subject22.UI.ScreenUI.Say(new[] { "Lights. Finally." });
+        }
+
+        public static string GeneratorPrompt() =>
+            Has(GeneratorFlag) ? "" : Has(WiredFlag) ? "Connect the cable and start the generator"
+            : "A generator. No line running from it. I'd better see what it's meant to power first.";
+
+        public static bool CanUseGenerator() => Has(WiredFlag) && !Has(GeneratorFlag);
+
+        public static void UseGenerator()
+        {
+            if (!CanUseGenerator()) return;
+            StoryState.Set(GeneratorFlag);
+            Subject22.UI.ScreenUI.Say(new[] { "Come on... start. ...There we go.", "Now the fuse box down below." });
         }
 
         void Apply(bool on)
