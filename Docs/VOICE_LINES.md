@@ -176,23 +176,32 @@ line with its tags into a v3 voice. On an older model, leave the tags out and us
 | A7_02 | Throws the hook up the lighthouse | "Up we go." | effort |
 | A7_03 | Picks up the binoculars on the gallery | "Binoculars." | curious |
 | A7_04 | CS 16: sees the third island | "What is that? Is it an island? ...It's floating too... all of them are floating." | slow, awed |
-| A7_05 | CS 16: sees the blinking light | "Wait— that light... someone should be over there!" | `[excited]` |
+| A7_05 | Looks through the binoculars: the far island | "Another island. Another lighthouse." | slow, awed |
 | A7_06 | Tries the lighthouse lamp switch | "Come on, come on... nothing. It's dead." | |
-| A7_07 | CS 17: smashes the lamp | "Work! Damn you, work!" | `[shouting]` rage |
-| A7_08 | After the smash | "...Smart. Real smart." | `[sighs]` bitter |
-| A7_09 | The new plan (objective: 60 wood and 50 scrap) | "No lamp. Then a fire, big enough to see from over there. Scrap for a pit so I don't burn the deck down." | thinking, resolved |
+| A7_07 | Smashes the dead lamp (CS 17) | "Useless!" | `[shouting]` rage |
+| A7_08 | After the smash | "Smart. Really smart." | `[sighs]` bitter |
+| A7_09 | The new plan | "A fire, then. A big one, up here, where they can see it." |  |
 | A7_10 | Enough wood and scrap | "That's enough. Back up top." | |
-| A7_11 | Builds the fire pit | "That'll hold a fire." | |
+| A7_11 | Builds the fire pit | "That'll hold a fire. Now wood to burn, and the lighter." |  |
 | A7_12 | Lights the first fire | "Come on... burn." | `[whispering]` |
-| A7_13 | Watching the third island | "Through the dark it'll show. Now someone has to see it." | hopeful |
+| A7_13 | Lights the first fire, watching the far island | "Come on... see it. Please see it." | `[whispering]` hopeful |
 | A7_14 | No reply | "Nothing. No answer." | flat |
-| A7_15 | Objective: rest | "Maybe there's nobody there at all." | `[defeated]` |
-| A7_16 | Wakes at night; the fire is out | "It's burned out. One more try. More wood." | tired but stubborn |
+| A7_15 | The first fire burns out | "It's burned out. I can't... I need to rest." | `[defeated]` |
+| A7_16 | Wakes at midnight | "Midnight. I can't just give up." | tired but stubborn |
 | A7_17 | Lights the second fire | "Please. Please..." | `[whispering]` |
 | A7_18 | A light blinks back | "Is that... a light?" | `[gasps]` |
 | A7_19 | CS 18: the rotor sound grows | "...What's that sound?" | |
 | A7_20 | CS 18: the helicopter rises from the clouds | "A helicopter..." | `[breathless]` |
 | A7_21 | CS 18: the searchlight hits him | "Here! I'm here!" | `[shouting]` crying out |
+| A7_22 | Pries the padlock off the lighthouse gate | "Come on... there." | effort |
+| A7_23 | After A7_05 | "Someone's out there, signalling." | `[excited]` |
+| A7_24 | Wakes in the morning on the gallery | "Morning." | tired |
+| A7_25 | After A7_24 (objective: 60 wood and 50 scrap) | "Wood and scrap metal: enough for a fire pit they can't miss." |  |
+| A7_26 | After A7_16 (objective: 20 more wood) | "More wood. One more try." |  |
+| A7_27 | The far light answers | "There! It's blinking back!" | `[excited]` |
+| A7_28 | After A7_27 | "I can't read it... I can't read Morse." | laughing, close to tears |
+| A7_29 | The helicopter hovers by the gallery | "They saw it. They came." | `[breathless]` |
+| A7_30 | After A7_29 | "I'm going home." | `[crying]` quiet |
 
 ## Post-credits: the lab (CS 20)
 
