@@ -355,6 +355,12 @@ namespace Subject22.World
             }
         }
 
+        /// <summary>Objective targets created when play starts, and the scene object each one is placed in.</summary>
+        static readonly Dictionary<string, string> RuntimeTargets = new Dictionary<string, string>
+        {
+            { "Pickup_ConnectorCables", "Zone06_Church" },   // StoryBeats → ChurchCables.Install()
+        };
+
         /// <summary>U3 and S4: the GDD level curve, the XP tables, and every objective's target and condition.</summary>
         private static void CheckProgress(Report r)
         {
@@ -402,7 +408,11 @@ namespace Subject22.World
                 lastAct = Mathf.Max(lastAct, s.act);
                 acts.Add(s.act);
                 r.Check(!string.IsNullOrWhiteSpace(s.text), $"objective {s.id} has no text");
-                r.Check(names.Contains(s.target), $"objective {s.id} ('{s.text}'): its target '{s.target}' isn't in the scene");
+                // Some targets are made when play starts (StoryBeats): check what they are built from instead.
+                if (RuntimeTargets.TryGetValue(s.target, out var builtFrom))
+                    r.Check(names.Contains(builtFrom), $"objective {s.id} ('{s.text}'): its target '{s.target}' is made in play inside '{builtFrom}', which isn't in the scene");
+                else
+                    r.Check(names.Contains(s.target), $"objective {s.id} ('{s.text}'): its target '{s.target}' isn't in the scene");
                 switch (s.kind)
                 {
                     case Subject22.Progress.ObjectiveKind.Item:
@@ -760,7 +770,8 @@ namespace Subject22.World
                     float toFire = Vector2.Distance(new Vector2(bagB.center.x, bagB.center.z), new Vector2(campFire.transform.position.x, campFire.transform.position.z));
                     r.Check(toFire < 3.2f && toFire > 1.6f, $"the cave-exit camp's sleeping bag is {toFire:0.0} m from the campfire (should be in its light, 1.6-3.2 m)");
                 }
-                r.Check(onGround && Mathf.Abs(bagB.min.y - bagFloor.point.y) < 0.15f,
+                r.Check(onGround && bagB.min.y - bagFloor.point.y < 0.15f && bagFloor.point.y - bagB.min.y < 0.4f,   // tilted to the slope: its low end may be under the middle
+                       
                         $"the cave-exit camp's sleeping bag floats" + (onGround ? $" {bagB.min.y - bagFloor.point.y:0.00} m above {GroundProbe.Describe(bagFloor)}" : ""));
             }
 
@@ -786,6 +797,19 @@ namespace Subject22.World
                 }
                 var bandage = GameObject.Find(PlayableBuilder.FloorBandageName);
                 r.Check(bandage != null && bandage.GetComponent<Subject22.Items.Pickup>() != null, "no bandage lying on a building floor (run step 8)");
+            }
+
+            // Lake, hook and bow (play-test 2): a paddle to make (and its wood at the shelter), the hook's guide, 10 arrows.
+            {
+                bool paddle = PlayableBuilder.RecipeTable.Any(x => x.output == "Paddle") && PlayableBuilder.RecipeTable.All(x => x.output != "SwordBowHybrid");
+                r.Check(paddle, "no paddle recipe, or the sword-bow hybrid is still craftable");
+                r.Check(GameObject.Find("Descent_Platform_GrapplingHook/" + PlayableBuilder.HookGuideName) != null || Object.FindObjectsByType<Subject22.World.CrawlHint>(FindObjectsInactive.Include).Any(h => h.name == PlayableBuilder.HookGuideName),
+                        "no hint on the grappling hook platform (run step 8)");
+                var bowPick = GameObject.Find("Pickup_MakeshiftBow_ShoreCorpse");
+                var bp = bowPick != null ? bowPick.GetComponentInChildren<Subject22.Items.Pickup>() : null;
+                int arrows = 0;
+                if (bp != null) foreach (var a in bp.Items) if (a.item != null && a.item.name == "Arrow") arrows += a.amount;
+                r.Check(arrows == 10, $"the shore bow gives {arrows} arrows, not 10 (run step 8)");
             }
 
             // Generators (play-test): none at the camp; the church one is the model, gives the prompt itself, has no

@@ -93,7 +93,21 @@ namespace Subject22.Combat
         /// <summary>True during a swing, a parry or a dodge (the bow waits).</summary>
         public bool Busy => _action != Action.None;
         bool BowUp => PlayerBow.Instance != null && PlayerBow.Instance.Aiming;
-        public bool WeaponInHand => _current.HasValue && (_handLight == null || !_handLight.IsOn) && !BowUp;
+        public bool WeaponInHand => _current.HasValue && (_handLight == null || !_handLight.IsOn) && !BowUp && !BowHeld && !Climbing;
+
+        /// <summary>Play-test: the sword is put away while the bow is equipped.</summary>
+        bool BowHeld => PlayerBow.Instance != null && PlayerBow.Instance.Equipped;
+
+        PlayerTraversal _trav;
+        /// <summary>Play-test: no weapon in view while hanging on ledges, on ladders or ropes, or swimming.</summary>
+        bool Climbing
+        {
+            get
+            {
+                if (_trav == null) _trav = GetComponent<PlayerTraversal>();
+                return _trav != null && _trav.Current != PlayerTraversal.State.Normal && _trav.Current != PlayerTraversal.State.Swimming;
+            }
+        }
         public IReadOnlyList<Weapon> Weapons => weapons;
 
         public void Configure(List<Weapon> list) => weapons = list;

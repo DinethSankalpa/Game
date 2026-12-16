@@ -10,7 +10,8 @@ namespace Subject22.Combat
     /// </summary>
     public sealed class Arrow : MonoBehaviour
     {
-        const float Gravity = 6f;           // a bit under real gravity: a game arrow flies flatter
+        // Play-test: "don't use exaggerated projectile physics". Nearly straight: a slight drop only over long shots.
+        const float Gravity = 1.5f;
         const float MaxFlight = 6f;         // seconds before an arrow that hit nothing is gone
         const float StuckLife = 180f;       // seconds an arrow stays in the ground
         const float PickupRadius = 1.6f;

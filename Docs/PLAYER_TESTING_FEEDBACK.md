@@ -26,11 +26,11 @@ _The 4 blockers above are fixed (PR `fix/playtest-blockers`); see "Fixed so far"
 
 ### Story order: the opening (Act I)
 
-The opening should play in this order:
+The opening should play in this order. _(Done in `feature/story-cutscene-videos`: the objective chain below, with the radio, hatch and cliff-edge videos. See the table at the end.)_
 
 1. **Don't** start by picking up the torch. The torch isn't lootable at first.
 2. The first task is the **radio**. He adjusts it, trying to reach someone. Then he talks to himself: the radio's battery may have worn off; it's been almost 10 years inside this bunker; let's see what's happening outside.
-3. Objective: **go outside**. As soon as he opens the hatch, a cutscene plays (not built yet).
+3. Objective: **go outside**. As soon as he opens the hatch, a cutscene plays.
 4. Go to the edge. He says in disbelief: "Are we floating? What has happened? Am I on top of a mountain?"
 5. Objective: **find new batteries**.
 6. At the abandoned place, the objective changes to **kill the mutated dog**.
@@ -45,7 +45,7 @@ Other notes on the opening:
 - [x] Climbing down the ladder with S sometimes doesn't work. _(Fixed in `fix/story-loot-hold-check`: S at the top grabs the ladder, and the body gets over the shaft before going down.)_
 - [x] Bed: pressing or holding E doesn't sleep. Put the prompt marker beside the bed, not on top, and make sleeping work. _(Fixed in `fix/story-loot-hold-check`: the whole bed is the sleep spot; the objective marker stands beside it.)
 - [ ] when continue from where we left sometimes i get a matchete equipped but i was still in act 1 how was that possible?  _
-- [ ] when opening the hatch from the above we need to press space before s to start decending on the ladder fix that only s is needed to go down the ladder. at the bottom of the ladder some times the player keep trying to go on the ladder even i want to go back to the bed. 
+- [x] when opening the hatch from the above we need to press space before s to start decending on the ladder fix that only s is needed to go down the ladder. at the bottom of the ladder some times the player keep trying to go on the ladder even i want to go back to the bed. _(Fixed in `fix/story-loot-hold-check`: S alone climbs down from the hatch; W at the foot only grabs when walking towards the ladder.)_
 
 ### The clock and the batteries
 
@@ -65,8 +65,8 @@ Other notes on the opening:
 - [x] A loot box is stuck between the walls. _(Fixed in `fix/story-loot-hold-check`: crates in a wall move to free ground; OrganizerLootBox_02 was in a brick house wall.)_
 - [x] At the abandoned buildings, some loot is on a roof the player can't reach. _(Fixed in `fix/story-loot-hold-check`: food cans only on a ground floor under a ceiling; Verify fails for loot on a roof.)_
 - [ ] Tape and scrap-metal 3D models were requested but aren't visible in the game.
-- [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar.
-- [ ] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models.
+- [ ] Add objectives for important lootable items (machete, crowbar, bow) so players don't miss them. The tester never saw the crowbar. _(Machete done in `feature/story-cutscene-videos`; the crowbar and the bow still have none.)_
+- [x] The rusty sword (katana) and the knife show the low-poly stand-ins, not the imported 3D models. _(Done in `feature/story-cutscene-videos`: the held knife, machete and katana use the imported meshes.)_
 
 ### UI
 
@@ -81,36 +81,36 @@ Other notes on the opening:
 
 Before heading to the cave:
 
-1. He checks the radio and does the **Morse-code decoding**. _(Done: built by Muditha in PR #27.)_
-2. The radio's battery dies again.
+1. He checks the radio and does the **Morse-code decoding**. _(Done: built by Muditha in PR #27; moved to the Act III "Answer the radio" objective and written letter by letter in `feature/story-cutscene-videos`.)_
+2. The radio's battery dies again. _(Done in `feature/story-cutscene-videos`: "Dead again" after the Morse.)_
 3. He packs his bag and takes the **torch**, which is lootable now, along with some food cans that are only lootable inside the bunker at this point.
 
 Cave issues:
 
 - [x] The dead body, the lighter and the torch in the cave float in the air instead of lying on the floor. _(Fixed in `fix/story-loot-hold-check`: placing skips the terrain hole over the cave mouth and dead bodies; the torch lies beside the body.)_
-- [ ] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see?
-- [ ] The fire torch's light is too weak to see with.
+- [x] When the torch or lighter is equipped, show it and put the weapon away; otherwise how do we see? _(Done in `feature/story-cutscene-videos`: choosing a light shows it in the hand and stows the blade; the electric torch uses `SM_Flashlight_01`.)_
+- [x] The fire torch's light is too weak to see with. _(Fixed in `fix/story-loot-hold-check`: brighter, from the flame.)_
 - [x] No prompt to burn the wood in the cave with the fire torch (no "press E"), and the player can walk through the wood. Add a fire animation after igniting it. _(Fixed in `fix/story-loot-hold-check`: the prompt says to light the torch (F) then hold E; the wall stays solid with the act gates off; flames burn across it.)_
 - [x] No "press Z to crawl" message just before the narrow path. _(Fixed in `fix/story-loot-hold-check`: a hint at each end of the gap.)_
 - [x] The player can **crouch** through the small gap; only crawling should work there. _(Fixed in `fix/story-loot-hold-check`: an invisible ceiling 0.8 m over the gap floor.)_
 - [ ] The water layer in the cave is far above the ground, above the player, instead of at the floor. _(Fixed in `fix/story-loot-hold-check`: the Act V flood is lowered under the dry floors and its surface follows the shortcut tunnel.)_
-- [ ] the man in the cave front is floating on air with his leg inside the sidewall fix that. 
-- [ ] there is no fire when we equipped the firetorch on top of it and the light source seems to come from our body not the top of the firetorch, use the dead tree branches to replace the place holder boxes inside the cave which we are firing up
+- [x] the man in the cave front is floating on air with his leg inside the sidewall fix that. _(Fixed in `fix/story-loot-hold-check`: lies along the tunnel's middle, tilted to the floor.)_
+- [x] there is no fire when we equipped the firetorch on top of it and the light source seems to come from our body not the top of the firetorch, use the dead tree branches to replace the place holder boxes inside the cave which we are firing up _(Fixed in `fix/story-loot-hold-check`: flame on the tip, light there; brambles are dead branches.)_
 
 ### Cave-exit campsite and the lake
 
 - [x] The sleeping bag floats in the air. _(Fixed in `fix/story-loot-hold-check`: laid on the ground, not on the grey-box bedroll over the slope.)_
 - [x] At night the sleeping bag can't be seen. Move it closer to the fire or highlight it. _(Fixed in `fix/story-loot-hold-check`: moved into the firelight, 2.8 m from the fire.)_
 - [x] Remove the stone between the sleeping bag and the campfire. _(Fixed in `fix/story-loot-hold-check`: the cave-exit boulders keep 3 m clear of the camp.)_
-- [ ] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts.
+- [x] Don't play the bear sound yet; let the player walk a few steps forward from the campfire before the next quest starts. _(Fixed in `fix/story-loot-hold-check`: the bear waits until the player has walked on past the camp.)_
 - [x] The dead bear sometimes falls through the terrain after dying. _(Fixed in `fix/playtest-glitches`, B50.)_
-- [ ] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite.
-- [ ] Remove the 2nd paddle crafting and the boat crafting.
+- [x] At first he can't ride the boat, because he has no paddles. He must craft them at the campsite. _(Fixed in `fix/story-loot-hold-check`: the boat needs a paddle, made at the rock shelter toolbox from the planks and tape beside it.)_
+- [x] Remove the 2nd paddle crafting and the boat crafting. _(Fixed in `fix/story-loot-hold-check`: one paddle only (a key item); there is no boat recipe.)_
 - [x] The boat is on the wrong side at the dock: turn it 180°. _(Fixed in `fix/story-loot-hold-check`: the model faces the way it rows.)_
 - [ ] In one run the boat didn't move with the player across the lake, and the only sign of the attack was a splash sound. (In a later run the boat and the crocodile animation worked; why did the first run fail?)
-- [ ] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health.
-- [ ] Then he swims. Fake a swim animation by tilting the head a little from side to side.  
-- [ ] wait till i'm passing the rock beside the sleeping bag to start the cut scene it too early. and the sleeping bag is floating on air. 
+- [x] After the attack the player should glimpse the crocodile (a cutscene is fine if that's easier). Then he loses the paddle and all the food except 2 cans, and drops to 18% health. _(Fixed in `fix/story-loot-hold-check`: the view turns to the crocodile as it comes in; the wreck takes the paddle and the food but 2 cans and leaves 18% health.)_
+- [x] Then he swims. Fake a swim animation by tilting the head a little from side to side. _(Fixed in `fix/story-loot-hold-check`: the head rolls gently side to side while swimming.)_
+- [x] wait till i'm passing the rock beside the sleeping bag to start the cut scene it too early. and the sleeping bag is floating on air. _(Fixed in `fix/story-loot-hold-check`: the bear waits until past the camp; the bag tilts to the ground.)_
 - [ ] the croccadiles poison cloud doesn't move with the crocadiel it's better if we add more fog when he is moving like a trail of poison cloud
 
 ### Crafting
@@ -139,22 +139,22 @@ Cave issues:
 
 ### The bow
 
-- [ ] Where is the bow? Add an objective to loot it, and give 10 arrows at first.
-- [ ] When the bow is equipped, hide the sword.
-- [ ] The bow is in the right hand only. Hold RMB to draw an arrow into the draw position; press LMB to shoot.
-- [ ] Don't use exaggerated projectile physics for arrows.
-- [ ] Remove the makeshift bow hybrid; it makes things too complicated.
-- [ ] Don't show the equipped weapon when climbing up ledges.
+- [x] Where is the bow? Add an objective to loot it, and give 10 arrows at first. _(Fixed in `fix/story-loot-hold-check`: objective after the lake crossing; the shore bow comes with 10 arrows.)_
+- [x] When the bow is equipped, hide the sword. _(Fixed in `fix/story-loot-hold-check`: choosing the bow in the wheel, or drawing it, puts the sword away.)_
+- [x] The bow is in the right hand only. Hold RMB to draw an arrow into the draw position; press LMB to shoot. _(Fixed in `fix/story-loot-hold-check`: held low in the right hand, RMB draws, LMB shoots.)_
+- [x] Don't use exaggerated projectile physics for arrows. _(Fixed in `fix/story-loot-hold-check`: arrows fly nearly straight.)_
+- [x] Remove the makeshift bow hybrid; it makes things too complicated. _(Fixed in `fix/story-loot-hold-check`: its recipe is gone.)_
+- [x] Don't show the equipped weapon when climbing up ledges. _(Fixed in `fix/story-loot-hold-check`: no weapon on ledges, ladders or ropes.)_
 
 ### Generator, church and the bunker by the generator
 
 - [x] There's a generator at the camp. The generator belongs on top of the mountain, not there. _(Fixed in `fix/story-loot-hold-check`: removed from the camp.)_
 - [x] The real generator shows a black box instead of the generator model. _(Fixed in `fix/story-loot-hold-check`: the prompt is on the generator model; the grey-box battery box is hidden.)_
 - [x] Don't let the player start the generator before going into the bunker. _(Fixed in `fix/story-loot-hold-check`: it stays locked until the player has been down in the bunker.)_
-- [ ] seems like we lost the must use connector cables please check it should be inside the church and loot it and then go to the bunker smell bad lights gone then come up start the generator and wire up the both ends.  
-- [ ] even without firing up the generator and fixing light i can pass the level when i go along the bunker to the dead girl, i don't see any subtitles from a long time add those subtitles check the md file. but remember there is no fog in the lake if the voice line says about the lake fog add fog or change the voice line . be responsible about level clearance if you want add a blocking veil we are using to block the player from going futher the bunker before fixing light
-- [ ] there is no attention grabbing method to the crafting point in the bunker players can miss it. without the subtitles the player atually don't understand the story  
-- [ ] before moving into the bunker after burying the girl i shouldn't be able to sleep in this bunker.  
+- [x] seems like we lost the must use connector cables please check it should be inside the church and loot it and then go to the bunker smell bad lights gone then come up start the generator and wire up the both ends. _(Fixed in `fix/story-loot-hold-check`: cables in the church; bunker, fuse box, generator, fuse.)_
+- [x] even without firing up the generator and fixing light i can pass the level when i go along the bunker to the dead girl, i don't see any subtitles from a long time add those subtitles check the md file. but remember there is no fog in the lake if the voice line says about the lake fog add fog or change the voice line . be responsible about level clearance if you want add a blocking veil we are using to block the player from going futher the bunker before fixing light _(Fixed in `fix/story-loot-hold-check`: the corridor is closed in the dark until the lights are on; A4 lines added.)_
+- [x] there is no attention grabbing method to the crafting point in the bunker players can miss it. without the subtitles the player atually don't understand the story _(Fixed in `fix/story-loot-hold-check`: toolbox light and a first-visit crafting hint.)_
+- [x] before moving into the bunker after burying the girl i shouldn't be able to sleep in this bunker. _(Fixed in `fix/story-loot-hold-check`: the bed is locked until the burial.)_
 - [ ] 
 
 The intended order:
@@ -165,12 +165,12 @@ The intended order:
 4. He goes up and connects the wire to the generator, then starts the generator.
 5. He turns on the fuse in the bunker. Only then do the bunker lights come on.
 
-- [ ] When the hatch opens you can't see inside: no ladder, just the same black background until you go in.
+- [x] When the hatch opens you can't see inside: no ladder, just the same black background until you go in. _(Fixed in `fix/story-loot-hold-check`: daylight down the shaft.)_
 
 ### Grappling hook and the waterfall descent
 
-- [ ] Where is the grappling hook? There was nowhere to jump to until the tester got down to it.
-- [ ] See the blockers at the top: respawning at the hook point, and a slow descent.
+- [x] Where is the grappling hook? There was nowhere to jump to until the tester got down to it. _(Fixed in `fix/story-loot-hold-check`: story sparkle and a glint on the hook, and a hint on its platform.)_
+- [x] See the blockers at the top: respawning at the hook point, and a slow descent. _(Fixed in `fix/story-loot-hold-check`: fixed in `fix/playtest-blockers`.)_
 
 ### Dialogue
 

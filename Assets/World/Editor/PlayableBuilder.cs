@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Subject22.Interaction;
 using Subject22.Items;
@@ -68,6 +69,7 @@ namespace Subject22.World
             AddAreas(report);
             AddFastTravel(player, report);
             AddCraftingStations(report);
+            AddHookGuide(report);
             AddWorldMap(player, report);
             AddTeleports(player, report);
             Debug.Log("PlayableBuilder:\n  " + string.Join("\n  ", report));
@@ -384,7 +386,7 @@ namespace Subject22.World
             new Loot("Pickup_Crowbar_T1", "", StoryHold, ("Crowbar", 1)),
             new Loot("Pickup_GrapplingHook_Y65", "", StoryHold, ("GrapplingHook", 1)),
             new Loot("Pickup_Binoculars", "", StoryHold, ("Binoculars", 1)),
-            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", StoryHold, ("MakeshiftBow", 1), ("Arrow", 5)),
+            new Loot("Pickup_MakeshiftBow_ShoreCorpse", "Take the makeshift bow", StoryHold, ("MakeshiftBow", 1), ("Arrow", 10)),   // play-test: 10 arrows at first
             new Loot("Loot_Bag_5Scrap_15Wires", "Search the bag", StoryHold, ("RustySword", 1), ("ScrapMetal", 5), ("Wire", 15))
                 .Locked("act2_white_wolf_defeated", "The wolf won't let you near the camp"),
             new Loot("Loot_2Batteries_Tape_Wires", "Search the shelf", StoryHold, ("Battery", 2), ("Tape", 1), ("Wire", 5)),
@@ -697,6 +699,54 @@ namespace Subject22.World
             report.Add($"crawl gap: ceiling {CrawlCeiling} m over {len:0.0} m, hints at both ends");
         }
 
+        /// <summary>
+        /// Play-test: the brambles were grey-box sticks. They're dead tree branches now: the Flooded Grounds branch
+        /// cards in a dry, dark tint, piled across the tunnel. The sticks from step 2 are removed (re-run safe).
+        /// </summary>
+        static void DeadBranches(Transform brambles, float halfWidth)
+        {
+            var kill = new List<GameObject>();
+            foreach (Transform c in brambles) if (c.name.StartsWith("Bramble_") && c.name != "Bramble_Block" && c.name != "Bramble_Flames") kill.Add(c.gameObject);
+            foreach (var k in kill) Object.DestroyImmediate(k);
+            const string dir = "Assets/Flooded_Grounds/Content/Trees/SrcPrefabs/";
+            var prefabs = new[] { "Branch1_Yellow", "Branch2", "Branch3", "Branch1" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<GameObject>(dir + n + ".prefab")).Where(x => x != null).ToArray();
+            if (prefabs.Length == 0) return;   // the pack isn't imported: keep none (the block still closes the way)
+            var src = AssetDatabase.LoadAssetAtPath<Material>("Assets/Flooded_Grounds/Content/Trees/SrcMaterials/Branch2.mat");
+            const string matPath = "Assets/World/Materials/M_Bramble_DeadBranch.mat";
+            var dead = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (dead == null && src != null) { dead = new Material(src); AssetDatabase.CreateAsset(dead, matPath); }
+            if (dead != null && src != null)
+            {
+                dead.CopyPropertiesFromMaterial(src);
+                if (dead.HasProperty("_BaseColor")) dead.SetColor("_BaseColor", new Color(0.42f, 0.33f, 0.22f));
+                if (dead.HasProperty("_Color")) dead.SetColor("_Color", new Color(0.42f, 0.33f, 0.22f));
+                EditorUtility.SetDirty(dead);
+            }
+            var rng = new System.Random(11);
+            for (int i = 0; i < 22; i++)
+            {
+                var pf = prefabs[i % prefabs.Length];
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, brambles);
+                PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                go.name = $"Bramble_Branch_{i:00}";
+                foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                foreach (var lod in go.GetComponentsInChildren<LODGroup>()) Object.DestroyImmediate(lod);
+                if (dead != null) foreach (var r in go.GetComponentsInChildren<Renderer>()) { var ms = r.sharedMaterials; for (int k = 0; k < ms.Length; k++) ms[k] = dead; r.sharedMaterials = ms; }
+                float x = (float)(rng.NextDouble() * 2.0 - 1.0) * halfWidth * 0.95f;
+                float z = (float)(rng.NextDouble() * 1.4 - 0.7);
+                go.transform.localPosition = new Vector3(x, 0f, z);
+                // Upright or leaning, turned every way, so the pile reads as a thicket from the front.
+                go.transform.localRotation = Quaternion.Euler((float)rng.NextDouble() * 50f - 25f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 50f - 25f);
+                var b = PrefabDressing.Bounds(go);
+                float tallest = Mathf.Max(b.size.y, 0.01f);
+                float want = 1.6f + (float)rng.NextDouble() * 1.0f;
+                go.transform.localScale *= want / tallest;
+                b = PrefabDressing.Bounds(go);
+                go.transform.position += Vector3.up * (brambles.position.y - 0.1f - b.min.y);   // rooted on the floor
+            }
+        }
+
         static void AddBrambleBarrier(List<string> report)
         {
             var brambles = Find("Prop_BrambleBarrier");
@@ -710,6 +760,7 @@ namespace Subject22.World
             block.transform.localPosition = new Vector3(0f, h * 0.5f - 0.5f, 0f);
             var box = block.AddComponent<BoxCollider>();
             box.size = new Vector3(node.rx * 2f + 1.5f, h, 1.2f);
+            DeadBranches(brambles, node.rx);
             // Flames across the brambles, hidden until they're set alight (play-test: no fire when it burned).
             var oldFlames = brambles.Find("Bramble_Flames");
             if (oldFlames != null) Object.DestroyImmediate(oldFlames.gameObject);
@@ -1809,6 +1860,50 @@ namespace Subject22.World
             ("paddle", "Paddle", "Boards lashed with tape into a paddle, to row the boat.",
              new[] { ("Wood", 4), ("Tape", 1) }, "Paddle", 1, 0, new string[0]),
         };
+
+        public const string HookGuideName = "HookGuide";
+
+        /// <summary>
+        /// Play-test: "Where is the grappling hook? There was nowhere to jump to." Below the hook platform there are no
+        /// more ledges, and nothing said the hook was there. It now has the story-loot sparkle and a warm glint you can
+        /// see from the ledges above, and on the platform a hint says the way on is the hook and the rope anchor.
+        /// </summary>
+        static void AddHookGuide(List<string> report)
+        {
+            var hook = Find("Pickup_GrapplingHook_Y65");
+            var platform = Find("Descent_Platform_GrapplingHook");
+            if (hook == null || platform == null) { report.Add("hook guide: hook or its platform missing (run step 4)"); return; }
+            foreach (var n in new[] { HookGuideName, "HookGlint" })
+            {
+                var o = hook.Find(n) ?? platform.Find(n);
+                if (o != null) Object.DestroyImmediate(o.gameObject);
+            }
+            if (hook.Find("LootSparkle") == null)
+                AddLootSparkle(hook, new Bounds(hook.position, new Vector3(0.6f, 0.3f, 0.6f)));
+            var glint = new GameObject("HookGlint").AddComponent<Light>();
+            glint.transform.SetParent(hook, false);
+            glint.transform.localPosition = Vector3.up * 0.6f;
+            glint.type = LightType.Point; glint.range = 5f; glint.intensity = 2.2f;
+            glint.color = new Color(1f, 0.78f, 0.45f);
+            glint.shadows = LightShadows.None;
+
+            var col = platform.GetComponent<BoxCollider>() ?? platform.GetComponentInChildren<BoxCollider>();
+            var guide = new GameObject(HookGuideName);
+            guide.transform.SetParent(platform, false);
+            var box = guide.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            if (col != null)
+            {
+                guide.transform.position = col.bounds.center + Vector3.up * (col.bounds.extents.y + 1f);
+                guide.transform.rotation = Quaternion.identity;
+                box.size = new Vector3(col.bounds.size.x, 2f, col.bounds.size.z);
+                guide.transform.SetParent(platform, true);
+            }
+            else box.size = new Vector3(4f, 2f, 4f);
+            guide.AddComponent<Subject22.World.CrawlHint>().Configure(
+                "No more ledges below. Take the *grappling hook* (the glint), then hold *E* at the rope anchor to rope down.", true);
+            report.Add("hook guide: sparkle, glint and hint on the hook platform");
+        }
 
         public const string CraftingRoot = "World_Crafting";
 

@@ -773,7 +773,9 @@ namespace Subject22.Player
             _hasNextLeg = false;
             _rope = rope;
             _ropeTired = false;
-            _ropeDown = fromTop ? Mathf.Min(ropeTopDrop, rope.Length) : rope.Length;
+            // From the foot: start a little way up. At the very end the rope's own "reached the foot" check let go at once
+            // unless W was already held (play-test: "Climb the rope" at the lighthouse did nothing).
+            _ropeDown = fromTop ? Mathf.Min(ropeTopDrop, rope.Length) : Mathf.Max(Mathf.Min(ropeTopDrop, rope.Length), rope.Length - 0.7f);
             LastAction = (fromTop ? "rope down from " : "climb rope to ") + rope.name;
             Vector3 target = RopeFeet(_ropeDown);
             Vector3 mid = Vector3.Lerp(transform.position, target, 0.5f) + Vector3.up * 0.25f;

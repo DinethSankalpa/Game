@@ -11,7 +11,7 @@ namespace Subject22.Items
     /// Crafting at campsites (TODO I4, GDD 3.3). The recipes:
     /// - Arrows: 2 Wood + 1 Scrap Metal = 5 Arrows (needs a bow; arrows aren't loot).
     /// - Bandage: 2 Tape = 1 Bandage (not in the GDD's table: bandages aren't loot either, so this is the way to get them).
-    /// - Sword-Bow Hybrid: Rusty Sword + Makeshift Bow + 4 Tape + 2 Scrap Metal, from level 7.
+    /// - Paddle: 2 Wood + 1 Tape (one only: the dock boat has no oars).
     /// The table is <c>PlayableBuilder.RecipeTable</c> (step 8). A <see cref="CraftingStation"/> at each camp opens
     /// the window (E); W/S or the mouse picks a recipe, Enter, Space or a click crafts it, Esc or E closes.
     /// Crafting gives no XP (the items aren't finds).
