@@ -122,6 +122,7 @@ namespace Subject22.Player
         bool _rescuing;
 
         GrappleRope _rope;
+        float _strokeT;
         float _ropeDown;   // how far below the rope's top the feet are
         bool _ropeTired;
 
@@ -178,11 +179,7 @@ namespace Subject22.Player
                 case State.Swimming: UpdateSwim(mv, input && kb[sprintKey].isPressed, jump, input && kb[letGoKey].isPressed, input && kb[jumpKey].isPressed); break;
                 case State.OnRope: UpdateRope(mv, input && kb[sprintKey].isPressed, jump || (input && kb[letGoKey].wasPressedThisFrame)); break;
             }
-            // Play-test: swimming has no body to animate, so the head rolls gently side to side with the strokes.
-            float roll = 0f;
-            if (_state == State.Swimming && !_underwater)
-                roll = Mathf.Sin(Time.time * 2.4f) * (1.2f + 1.8f * Mathf.Clamp01(mv.magnitude));
-            _fpc.CameraRoll = Mathf.MoveTowards(_fpc.CameraRoll, roll, 12f * Time.deltaTime);
+            if (_state != State.Swimming) _fpc.Roll = 0f;
         }
 
         static Vector2 ReadMove(Keyboard k)
@@ -211,16 +208,20 @@ namespace Subject22.Player
 
             // W at the foot (or falling into the shaft), and S at the top: back down into the hatch (play-test: S at the
             // top did nothing, only W grabbed the ladder).
-            // Play-test 2: from the hatch S needed a jump first (the ladder's volume ends at the ground, under the player's
-            // reach), so S looks for it below the feet too. And at the foot, W only grabs it when walking towards it
-            // (walking back to the bed past it kept catching the player).
-            bool downFromTop = mv.y < -0.1f && _fpc.IsGrounded;
-            if ((mv.y > 0.1f || downFromTop || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil && TryFindLadder(out var ladder, downFromTop)
-                && (!_fpc.IsGrounded || (mv.y > 0.1f && TowardsLadder(ladder, mv)) || (downFromTop && transform.position.y > ladder.TopY - 0.6f && ShaftOpen(ladder))))
+            // Play-test 10 Dec: at the foot, W only grabs it when facing the rungs (walking away to the bed with W grabbed
+            // it again); at the top, S beside the open hatch steps onto it (it needed Space to drop in first).
+            if ((mv.y > 0.1f || mv.y < -0.1f || !_fpc.IsGrounded) && Time.time > _ladderCooldownUntil
+                && (TryFindLadder(out var ladder) || (mv.y < -0.1f && _fpc.IsGrounded && TryFindLadderBeside(out ladder))))
             {
-                _fpc.StandUpNow();
-                BeginLadder(ladder);
-                return;
+                bool atTop = transform.position.y > ladder.TopY - 0.6f;
+                bool facing = Vector3.Dot(Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized, ladder.Facing) > 0.3f;
+                if ((mv.y > 0.1f && (facing || atTop)) || !_fpc.IsGrounded || (mv.y < -0.1f && atTop))
+                {
+                    _fpc.StandUpNow();
+                    BeginLadder(ladder);
+                    if (atTop && _fpc.IsGrounded) SnapOntoLadderTop(ladder);
+                    return;
+                }
             }
 
             if ((!_fpc.IsGrounded || jump) && TryGrabLedge(_fpc.IsGrounded)) return;
@@ -557,12 +558,11 @@ namespace Subject22.Player
 
         // ------------------------------------------------------------------ ladders
 
-        bool TryFindLadder(out Ladder ladder, bool reachDown = false)
+        bool TryFindLadder(out Ladder ladder)
         {
             ladder = null;
             Vector3 p = transform.position;
-            int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * (reachDown ? -1.2f : 0.4f), p + Vector3.up * 1.4f,
-                _cc.radius + (reachDown ? 0.35f : 0f), _overlap, ~0, QueryTriggerInteraction.Collide);
+            int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.4f, p + Vector3.up * 1.4f, _cc.radius, _overlap, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 if (!_overlap[i].isTrigger) continue;
@@ -572,20 +572,36 @@ namespace Subject22.Player
             return false;
         }
 
-        /// <summary>Nothing solid (a shut hatch lid) right under the top of the ladder.</summary>
-        bool ShaftOpen(Ladder ladder)
+        /// <summary>A ladder whose top is right beside the player (standing by the open hatch).</summary>
+        bool TryFindLadderBeside(out Ladder ladder)
         {
-            var from = new Vector3(ladder.ClimbLine.x, transform.position.y + 0.4f, ladder.ClimbLine.z);
-            return !Physics.Raycast(from, Vector3.down, 1.2f, ~0, QueryTriggerInteraction.Ignore);
+            ladder = null;
+            Vector3 p = transform.position;
+            int n = Physics.OverlapSphereNonAlloc(p + Vector3.up * 0.5f, 1.3f, _overlap, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
+            {
+                if (!_overlap[i].isTrigger) continue;
+                var l = _overlap[i].GetComponent<Ladder>();
+                if (l == null || Mathf.Abs(p.y - l.TopY) >= 0.8f) continue;
+                // Only when the shaft is open (a shut hatch lid would be hit just under the top).
+                Vector3 line = l.ClimbLine;
+                if (Physics.Raycast(new Vector3(line.x, l.TopY + 1.2f, line.z), Vector3.down, out var lid, 2f, mask, QueryTriggerInteraction.Ignore)
+                    && lid.point.y > l.TopY - 0.6f) continue;
+                ladder = l; return true;
+            }
+            return false;
         }
 
-        /// <summary>The player's walk (W/A/S/D as pressed) points at the ladder's climb line, within about 70 degrees.</summary>
-        bool TowardsLadder(Ladder ladder, Vector2 mv)
+        /// <summary>From the top: straight onto the climb line, just under the rim, so S goes down at once.</summary>
+        void SnapOntoLadderTop(Ladder ladder)
         {
-            var to = ladder.ClimbLine - transform.position; to.y = 0f;
-            if (to.sqrMagnitude < 0.09f) return true;   // already right on it
-            var walk = transform.forward * mv.y + transform.right * mv.x; walk.y = 0f;
-            return walk.sqrMagnitude > 0.01f && Vector3.Dot(walk.normalized, to.normalized) > 0.35f;
+            Vector3 line = ladder.ClimbLine;
+            bool was = _cc.enabled;
+            _cc.enabled = false;
+            transform.position = new Vector3(line.x, ladder.TopY - 0.4f, line.z);
+            transform.rotation = Quaternion.LookRotation(ladder.Facing);
+            _cc.enabled = was;
+            _ladderNeedsFreshUp = true;
         }
 
         void BeginLadder(Ladder ladder)
@@ -675,6 +691,9 @@ namespace Subject22.Player
         /// <param name="up">Space held: swim up (under water).</param>
         void UpdateSwim(Vector2 mv, bool sprint, bool jump, bool down, bool up)
         {
+            // Play-test: a swim "animation": the head tilts side to side with each stroke while moving.
+            _strokeT += Time.deltaTime * (sprint ? 3.2f : 2.2f);
+            _fpc.Roll = mv.sqrMagnitude > 0.01f ? Mathf.Sin(_strokeT) * 5f : Mathf.Sin(_strokeT * 0.5f) * 1.5f;
             Vector3 p = transform.position;
             if (!WaterVolume.TryGetSurface(p + Vector3.up * 0.1f, out float surface)) { EndControl(); return; }
 

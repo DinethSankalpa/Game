@@ -15,7 +15,7 @@ MonoBehaviour:
   id: paddle
   displayName: 'Paddle'
   category: 3
-  description: 'A rough oar: two planks lashed with tape. Enough to row the dock boat.'
+  description: 'A rough paddle of lashed boards. Needed to row the boat.'
   icon: {fileID: 0}
   staminaRestore: 0
   healthRestore: 0

@@ -22,6 +22,7 @@ namespace Subject22.UI
         PlayerInteractor _interactor;
         readonly List<(Transform t, Vector3 offset)> _loot = new List<(Transform, Vector3)>();
         float _nextScan;
+        readonly List<Transform> _craft = new List<Transform>();
         Texture2D _diamond, _ring;
         GUIStyle _dist;
 
@@ -41,6 +42,10 @@ namespace Subject22.UI
                 float top = col != null ? col.bounds.max.y - p.transform.position.y : 0.5f;
                 _loot.Add((p.transform, Vector3.up * (top + 0.35f)));
             }
+            // Play-test: the camp toolboxes were easy to miss. A "CRAFT" marker over each within 30 m.
+            _craft.Clear();
+            foreach (var cs in FindObjectsByType<Subject22.Items.CraftingStation>(FindObjectsSortMode.None))
+                if ((cs.transform.position - me).sqrMagnitude < 30f * 30f) _craft.Add(cs.transform);
             foreach (var c in Creature.All)
             {
                 if (c == null || c.Alive || (c.transform.position - me).sqrMagnitude > lootRange * lootRange) continue;
@@ -87,6 +92,19 @@ namespace Subject22.UI
                     Draw(rr, _ring, new Color(1f, 0.9f, 0.6f, 0.95f));
                 }
                 Draw(r, _diamond, new Color(1f, 0.85f, 0.45f, focused ? 1f : 0.75f));
+            }
+
+            foreach (var t in _craft)
+            {
+                if (t == null) continue;
+                var w = t.position + Vector3.up * 1.1f;
+                var sp = cam.WorldToScreenPoint(w);
+                if (sp.z <= 0f) continue;
+                if (Physics.Linecast(eye, w, out var hit, ~0, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(t) && (hit.point - w).sqrMagnitude > 1f) continue;
+                float s = Mathf.Lerp(20f, 12f, Mathf.InverseLerp(2f, 30f, sp.z));
+                var r = new Rect(sp.x - s * 0.5f, Screen.height - sp.y - s * 0.5f, s, s);
+                Draw(r, _diamond, new Color(0.45f, 0.85f, 1f, 0.9f));
+                GUI.Label(new Rect(r.center.x - 40f, r.yMax + 1f, 80f, 18f), "CRAFT", _dist);
             }
 
             // The objective marker is drawn by Progress/Objectives.

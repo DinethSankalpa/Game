@@ -251,7 +251,9 @@ namespace Subject22.Combat
             // A little homing in the first half, then straight: that's the moment to dodge.
             var face = PlayerFace;
             float toPlayer = Vector3.Distance(_pos, face);
-            if (toPlayer > 6f) _aim = Vector3.Lerp(_aim, face, 2.5f * dt);
+            // Play-test: the warning showed and then it flew past. It now homes all the way, so a warned dive lands
+            // (dodge and parry still beat it).
+            _aim = Vector3.Lerp(_aim, face, (toPlayer > 6f ? 2.5f : 7f) * dt);
             var dir = (_aim - _pos).normalized;
             _vel = Vector3.MoveTowards(_vel, dir * diveSpeed, 90f * dt);
             _pos += _vel * dt;
@@ -264,7 +266,7 @@ namespace Subject22.Combat
                 if (PlayerCombat.Instance != null) PlayerCombat.Instance.WarnIncoming(Telegraph.Yellow, timeLeft + 0.05f);
             }
 
-            if (!_resolved && toPlayer < 1.9f)
+            if (!_resolved && toPlayer < 2.4f)
             {
                 _resolved = true;
                 var outcome = PlayerCombat.Instance != null ? PlayerCombat.Instance.ReceiveAttack(Telegraph.Yellow, swoopDamage, _pos, "an eagle tore into you") : AttackOutcome.Missed;

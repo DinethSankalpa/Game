@@ -66,7 +66,7 @@ namespace Subject22.Story
             Add("Marker_CaveMouth_Entrance", new Vector3(24f, -4.7f, 42f), new Vector3(67f, 26f, 76f),
                 () => CaveUnlocked, "I should finish at the camp and answer the radio first.", underground: true, showVeils: false);
             Add("Marker_FloodLine_ActV", new Vector3(0f, -4f, 0f), new Vector3(23f, 22f, 23f),
-                () => ActGate.ActReached(5), "I'll come back to this passage later.", underground: true);
+                () => ActGate.ActReached(6) || StoryState.Has("slept_a5_sleep"), "I'll come back to this passage later.", underground: true);
             Add("FastTravel_rock_shelter", Vector3.up * 3f, new Vector3(8f, 20f, 7f),
                 () => StepDone("a3_exit") || ActGate.ActReached(4), "I should find my way through the cave first.");
             Add("Dock_Deck", new Vector3(2f, 1f, -1f), new Vector3(12f, 33f, 9f),
@@ -75,6 +75,9 @@ namespace Subject22.Story
                 () => MountainUnlocked, "I should take the boat across first.");
             Add("Zone06_ChurchBunker_Campsite3", new Vector3(0f, -7f, 0f), new Vector3(25f, 15f, 24f),
                 () => StepDone("a4_church") || ActGate.ActReached(5), "I should find the church first.", underground: true);
+            // Play-test: the bunker could be walked to the girl in the dark before the power was on.
+            Add("Body_ChurchGirl", Vector3.zero, new Vector3(30f, 10f, 26f),
+                () => StoryState.Has(World.BunkerPower.PowerFlag) || ActGate.ActReached(5), "Too dark to go any further. I need the lights on.", underground: true);
             Add("Spawn_Eagle_Descent", new Vector3(12f, -41f, -2f), new Vector3(37f, 93f, 27f),
                 () => ActGate.ActReached(6), "I'm not ready to climb down the waterfall.");
             Add("Area_island2", new Vector3(8f, 45f, 0f), new Vector3(184f, 190f, 204f),
@@ -154,6 +157,8 @@ namespace Subject22.Story
         void LateUpdate()
         {
             var point = transform.position;
+            // Play-test: on the boat, a push-back left the player behind and the boat rowed on alone.
+            if (Subject22.World.Boat.Riding) { _previous = point; return; }
             var movement = point - _previous;
             float distance = movement.magnitude;
             float allowed = distance;

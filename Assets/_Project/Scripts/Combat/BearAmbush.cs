@@ -46,27 +46,6 @@ namespace Subject22.Combat
             if (!StoryState.Has(Flag) && _creature.Alive) Hide(true);
         }
 
-        Transform _campFire;
-
-        /// <summary>
-        /// Play-test: the bear (its video and roar) came while the player was still at the cave-exit camp. Wait until
-        /// they've walked on past the camp (the rock beside the sleeping bag) towards the bear.
-        /// </summary>
-        bool PastTheCamp()
-        {
-            if (_campFire == null)
-            {
-                var shelter = GameObject.Find("Campsite2_RockShelter");
-                _campFire = shelter != null ? shelter.transform.Find("Campfire") ?? shelter.transform : null;
-                if (_campFire == null) return true;
-            }
-            Vector3 fire = _campFire.position, me = _player.position;
-            float fromFire = new Vector2(me.x - fire.x, me.z - fire.z).magnitude;
-            float fireToBear = new Vector2(_land.x - fire.x, _land.z - fire.z).magnitude;
-            float meToBear = new Vector2(_land.x - me.x, _land.z - me.z).magnitude;
-            return fromFire > 6f && meToBear < fireToBear - 2f;
-        }
-
         void Hide(bool hide)
         {
             _hidden = hide;
@@ -74,6 +53,8 @@ namespace Subject22.Combat
             foreach (var c in _colliders) if (c != null) c.enabled = !hide;
             _creature.enabled = !hide;
         }
+
+        Transform _bag;
 
         void Update()
         {
@@ -83,7 +64,10 @@ namespace Subject22.Combat
             bool itsTime = ActGate.ActReached(3) || !ActGate.Enforced;
             var d = _player.position - _land; d.y = 0f;
             if (!itsTime || d.magnitude > triggerRange) return;
-            if (!PastTheCamp()) return;
+            // Play-test: not while still at the campfire; only once he has walked on past the rock by the sleeping bag.
+            if (_bag == null) foreach (var g in GameObject.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    if (g.name.StartsWith("SleepingBag") && (g.position - _land).sqrMagnitude < 60f * 60f) { _bag = g; break; }
+            if (_bag != null && (_player.position - _bag.position).magnitude < 7f) return;
             if (!_player.TryGetComponent<FirstPersonController>(out var controller) || !controller.InputEnabled) return;
             if (CutsceneVideo.TryPlay(controller, "bear", Land, (0.3f, "Oh shit."))) return;
             // Start on the rocks above, on the far side from the player.

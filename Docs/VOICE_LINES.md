@@ -117,7 +117,7 @@ line with its tags into a v3 voice. On an older model, leave the tags out and us
 | A4_01 | Sees the boat at the lake | "A boat. No paddles though." | |
 | A4_02 | Objective: craft paddles at the camp | "Some wood and tape, I can make a paddle." | practical |
 | A4_03 | Crafts the paddle | "That'll row." | |
-| A4_04 | Rowing into the fog | "Can't see a thing in this fog." | uneasy, low |
+| A4_04 | Rowing out on the dark lake (there is no fog) | "Dark water. Keep rowing." | uneasy, low |
 | A4_05 | CS 9: the boat hits something | "What was— " | cut off |
 | A4_06 | CS 9: the crocodile smashes the boat | "Shit! The boat!" | `[shouting]` |
 | A4_07 | In the water after the attack | "Lost the paddle... the food... Swim. Just swim!" | `[panting]` panicked |

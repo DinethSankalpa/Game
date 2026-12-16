@@ -48,22 +48,41 @@ namespace Subject22.Interaction
         }
 
         bool IsWarRadio => setsFlag == Story.Act1Bunker.FlagRadioTested;
+        bool IsFuseBox => setsFlag == World.BunkerPower.PowerFlag;
+        bool IsGenerator => setsFlag == World.BunkerPower.GeneratorFlag;
 
         public virtual string GetPrompt(PlayerInteractor interactor)
         {
             if (IsWarRadio) return Story.WarRadio.Prompt();
+            if (IsFuseBox) return World.BunkerPower.BoxPrompt(interactor);
+            if (IsGenerator) return World.BunkerPower.GeneratorPrompt();
             if (blocked && !string.IsNullOrEmpty(blockedPrompt)) return blockedPrompt;
             if (!requires.IsMet(interactor?.Inventory)) return requires.MissingText(interactor?.Inventory);
             return prompt;
         }
 
         public virtual bool CanInteract(PlayerInteractor interactor) =>
-            IsWarRadio ? Story.WarRadio.CanUse() && !UI.CutsceneVideo.Active : !blocked && requires.IsMet(interactor?.Inventory);
+            IsWarRadio ? Story.WarRadio.CanUse() && !UI.CutsceneVideo.Active
+            : IsFuseBox ? World.BunkerPower.CanUseBox(interactor) || !Story.ActGate.Enforced && !Story.StoryState.Has(World.BunkerPower.PowerFlag)
+            : IsGenerator ? World.BunkerPower.CanUseGenerator() || !Story.ActGate.Enforced && !Story.StoryState.Has(World.BunkerPower.GeneratorFlag)
+            : !blocked && requires.IsMet(interactor?.Inventory);
 
         public virtual void Interact(PlayerInteractor interactor)
         {
             // The war radio runs its own story stages (Story/WarRadio) and stays usable across the acts.
             if (IsWarRadio) { Story.WarRadio.Use(interactor, () => Used = true); return; }
+            if (IsFuseBox)
+            {
+                // Developer mode (no act gates): straight to light.
+                if (!Story.ActGate.Enforced && !World.BunkerPower.CanUseBox(interactor))
+                { Story.StoryState.Set(World.BunkerPower.WiredFlag); Story.StoryState.Set(World.BunkerPower.GeneratorFlag); Story.StoryState.Set(World.BunkerPower.PowerFlag); return; }
+                World.BunkerPower.UseBox(interactor); return;
+            }
+            if (IsGenerator)
+            {
+                if (!Story.ActGate.Enforced && !World.BunkerPower.CanUseGenerator()) Story.StoryState.Set(World.BunkerPower.WiredFlag);
+                World.BunkerPower.UseGenerator(); return;
+            }
             CompleteInteraction(interactor);
         }
 

@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c717575e6d804ab0b3a1f7d08b33f792, type: 3}
-  m_Name: ConnectorCable
+  m_Name: ConnectorCables
   m_EditorClassIdentifier: Assembly-CSharp::Subject22.Items.ItemDefinition
-  id: connector_cable
+  id: connector_cables
   displayName: 'Connector Cables'
   category: 3
-  description: 'A long coil of heavy cable from the church. Long enough to run power somewhere.'
+  description: 'A heavy coil of power cable. Long enough to run from a generator down into a bunker.'
   icon: {fileID: 0}
   staminaRestore: 0
   healthRestore: 0
