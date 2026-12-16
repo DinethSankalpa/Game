@@ -63,14 +63,91 @@ namespace Subject22.Story
                 () => !_busy && ((StoryState.Has(LampSmashed) && !StoryState.Has(Camped)) || (StoryState.Has(NoAnswer) && !StoryState.Has(Rested))),
                 () => StartCoroutine(Sleep()));
             Station(pitPoint, 2f, PitPrompt, PitReady, () => StartCoroutine(PitUse()));
+            // The pit model's own box collider surrounds the point, so the aim hits the model first: it answers E too
+            // (play-test: no prompt at the built pit, so neither fire could be lit).
+            if (pit != null) Station(pit.transform, 2f, PitPrompt, PitReady, () => StartCoroutine(PitUse()));
 
-            // Put a loaded game back.
+            ShowState();
+        }
+
+        /// <summary>Puts the gate, lamp, pit, fire and far light in step with the flags (a loaded game, the dev skip).</summary>
+        void ShowState()
+        {
             if (StoryState.Has(GateOpen)) { OpenGateNow(true); if (padlock != null) { padlock.gameObject.SetActive(false); padlock = null; } }
             if (StoryState.Has(Scoped) && farBeacon != null) farBeacon.SetActive(true);
             if (StoryState.Has(LampSmashed) && lampGlass != null) lampGlass.SetActive(false);
             if (pit != null) pit.SetActive(StoryState.Has(PitBuilt));
             Burn(StoryState.Has(FireTwo) || (StoryState.Has(FireOne) && !StoryState.Has(NoAnswer)));
             if (StoryState.Has(Answered) && farBeacon != null) Answer();
+        }
+
+        /// <summary>A free spot on the deck 1.8 m from the fire pit with a clear view of it, and the yaw that faces it.</summary>
+        bool FinaleStand(out Vector3 stand, out float yaw)
+        {
+            stand = default; yaw = 0f;
+            if (pitPoint == null) return false;
+            var target = pitPoint.position;
+            float deck = target.y - 0.4f;   // the point sits 0.4 m above the deck (LighthouseBuilder)
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * 22.5f * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                var top = new Vector3(target.x, deck + 1.5f, target.z) + dir * 1.8f;
+                if (!Physics.Raycast(top, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (Mathf.Abs(hit.point.y - deck) > 0.5f) continue;   // off the deck, or on the rail
+                var feet = hit.point;
+                if (Physics.CheckCapsule(feet + Vector3.up * 0.45f, feet + Vector3.up * 1.6f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                var eye = feet + Vector3.up * 1.6f;
+                if (Physics.Linecast(eye, target, out var seen, ~0, QueryTriggerInteraction.Ignore) && seen.transform != pitPoint &&
+                    !(pit != null && seen.transform.IsChildOf(pit.transform))) continue;
+                stand = feet + Vector3.up * 0.1f;
+                yaw = Quaternion.LookRotation(-dir).eulerAngles.y;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Developer mode (N): jump to the last beat, for testing the ending. Every earlier act and every Act VII
+        /// step up to "Sleep until midnight" counts as done, the gate is open, the lamp smashed, the pit built and the
+        /// first fire burned out; it is midnight, the bag gets the lighter and 20 wood, and the player stands on the
+        /// gallery beside the pit, facing it. Hold E at the pit to light the fire and play the whole ending.
+        /// </summary>
+        public static void DevSkipToFinale()
+        {
+            var end = FindFirstObjectByType<LighthouseEnding>();
+            if (end == null) { ScreenUI.Hint("No lighthouse ending in this scene (run Build Steps > 6)", 3f); return; }
+            if (end._busy || StoryState.Has(FireTwo)) { ScreenUI.Hint("The ending is already playing", 2.5f); return; }
+            if (end._fpc == null || end._bag == null) return;
+
+            // Like the pause menu's developer act jump: quiet, no act banners, XP or old discovery lines.
+            PauseMenu.DevQuiet(() =>
+            {
+                Subject22.Progress.Experience.Muted = true;
+                try
+                {
+                    for (int n = 1; n < 7; n++) StoryState.Set($"act{n}_complete");
+                    StoryState.Set("act7_started");
+                    foreach (var l in VoiceLines.Lines)
+                        if (!l.id.StartsWith("A7")) StoryState.Set("said_" + l.id);
+                    foreach (var s in Subject22.Progress.ObjectiveTable.Steps)
+                        if (s.act == 7 && s.id != "a7_relight") StoryState.Set(Subject22.Progress.Objectives.FlagOf(s));
+                    foreach (var f in new[] { "area_island2", GateOpen, Scoped, LampSmashed, Camped, Materials, PitBuilt,
+                                              FireOne, NoAnswer, Rested, MoreWood })
+                        StoryState.Set(f);
+                }
+                finally { Subject22.Progress.Experience.Muted = false; }
+            });
+            end.ShowState();
+
+            if (end.lighter != null && !end.Has(end.lighter)) end._bag.Add(end.lighter);
+            if (end.wood != null && end.Count(end.wood) < FireWood) end._bag.Add(end.wood, FireWood - end.Count(end.wood));
+            if (DayNightCycle.Instance != null) DayNightCycle.Instance.SkipTo(0.5f);
+
+            // Stand on the gallery deck beside the pit, facing it (the bed is a quarter turn round the lamp room).
+            if (end.FinaleStand(out var stand, out float yaw)) end._fpc.Teleport(stand, yaw);
+            else if (end.bedPoint != null) end._fpc.Teleport(end.bedPoint.position + Vector3.up * 0.1f);
+            ScreenUI.Hint("Developer: skipped to the ending. Hold E at the fire pit to light the last fire.", 5f);
         }
 
         void Update()
