@@ -45,13 +45,27 @@ namespace Subject22.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetForPlayMode() => _instance = null;
 
-        /// <summary>Show a monologue line at the bottom. Lines queue up and play one after another.</summary>
+        /// <summary>Show a monologue line at the bottom. Lines queue up and play one after another. If the line is one
+        /// of the hero's recorded lines (VoiceLines), its clip plays and the subtitle stays up until the clip ends.</summary>
         /// <param name="seconds">How long to show it. Leave out to base it on the line's length.</param>
         public static void Say(string text, float seconds = 0f)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             if (seconds <= 0f) seconds = Mathf.Clamp(1.5f + text.Length * 0.06f, 2.5f, 7f);
-            Instance._queue.Enqueue(new Subtitle { Text = text, Seconds = seconds });
+            AudioClip voice = null;
+            if (FindVoice(text, out var id, out bool start, out float part, out var show))
+            {
+                var clip = LoadVoice(id);
+                if (clip != null)
+                {
+                    if (start) voice = clip;
+                    if (show != null) text = show;
+                    // A whole line stays up at least as long as its clip, plus a short pause. A line split over several
+                    // subtitles gives each part its share of the clip, so the next part shows as it is spoken.
+                    seconds = part >= 1f ? Mathf.Max(seconds, clip.length + 0.4f) : clip.length * part + (start ? 0f : 0.4f);
+                }
+            }
+            Instance._queue.Enqueue(new Subtitle { Text = text, Seconds = seconds, Voice = voice });
         }
 
         /// <summary>Say several lines in order.</summary>
@@ -61,11 +75,46 @@ namespace Subject22.UI
             foreach (var line in lines) Say(line);
         }
 
+        /// <summary>Say a line by its voice ID (Docs/VOICE_LINES.md). Without a clip it is just a subtitle.</summary>
         public static void SayVoice(string id, string text)
         {
-            var clip = Resources.Load<AudioClip>("Voice/" + id);
+            var clip = LoadVoice(id);
             if (clip == null) { Say(text); return; }
             Instance._queue.Enqueue(new Subtitle { Text = text, Seconds = clip.length, Voice = clip });
+        }
+
+        // Recorded lines by their words (lower case, letters and digits only), and the clips loaded so far.
+        static Dictionary<string, (string id, bool start, float part, string show)> _voiceByText;
+        static readonly Dictionary<string, AudioClip> _voiceClips = new Dictionary<string, AudioClip>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetVoices() => _voiceClips.Clear();
+
+        static string VoiceKey(string text)
+        {
+            var sb = new System.Text.StringBuilder(text.Length);
+            foreach (char c in text) if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+            return sb.ToString();
+        }
+
+        static bool FindVoice(string text, out string id, out bool start, out float part, out string show)
+        {
+            if (_voiceByText == null)
+            {
+                _voiceByText = new Dictionary<string, (string, bool, float, string)>();
+                foreach (var l in VoiceLines.Lines) _voiceByText[VoiceKey(l.text)] = (l.id, true, 1f, null);
+                foreach (var a in VoiceLines.Aliases) _voiceByText[VoiceKey(a.text)] = (a.id, a.start, a.part, a.show);
+            }
+            bool found = _voiceByText.TryGetValue(VoiceKey(text), out var v);
+            (id, start, part, show) = v;
+            return found;
+        }
+
+        static AudioClip LoadVoice(string id)
+        {
+            if (!_voiceClips.TryGetValue(id, out var clip))
+                _voiceClips[id] = clip = Resources.Load<AudioClip>("Voice/" + id);
+            return clip;
         }
 
         public static void SayThen(IEnumerable<string> lines, Action complete)
@@ -139,6 +188,7 @@ namespace Subject22.UI
                             Subject22.Settings.SoundMixer.Scripted(_voice);
                         }
                         _voice.volume = Subject22.Settings.GameSettings.Effects;
+                        _voice.Stop();
                         _voice.PlayOneShot(next.Voice);
                     }
                     break;
