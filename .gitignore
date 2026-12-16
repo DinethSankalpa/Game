@@ -146,3 +146,6 @@ InitTestScene*.unity*
 /[Aa]ssets/Plugins/NuGet/
 /[Aa]ssets/Plugins/NuGet.meta
 /.freebuff/
+
+# Finals submission files (build zips, documents, videos): kept out of git
+/Submission/
