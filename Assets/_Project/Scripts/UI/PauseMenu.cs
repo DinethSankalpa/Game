@@ -32,6 +32,14 @@ namespace Subject22.UI
         /// <summary>True for the frame(s) when developer mode moves the story on, so the act cards stay quiet.</summary>
         public static bool DevSwitching { get; private set; }
 
+        /// <summary>Move the story on for a developer tool, with the act cards kept quiet.</summary>
+        public static void DevQuiet(System.Action change)
+        {
+            DevSwitching = true;
+            try { change(); }
+            finally { DevSwitching = false; }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { IsOpen = false; DevSwitching = false; AudioListener.pause = false; }
 

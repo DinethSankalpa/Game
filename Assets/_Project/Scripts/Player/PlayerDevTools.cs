@@ -77,6 +77,7 @@ namespace Subject22.Player
                     UI.ScreenUI.Hint("Developer: crowbar upgraded to Tier 2 (loot boxes and steel boxes open)", 3f);
                 }
             }
+            if (Settings.DevMode.Keys && kb[Key.N].wasPressedThisFrame) Story.LighthouseEnding.DevSkipToFinale();
             if (Settings.DevMode.Keys && kb[Key.K].wasPressedThisFrame)
             {
                 World.CaveFlood.DevFlood = !World.CaveFlood.DevFlood;
@@ -161,6 +162,7 @@ namespace Subject22.Player
                 "O opens / closes every act gate (the invisible walls that keep you out of later acts' places; also lets you take the Act IV boat early)",
                 "K floods the cave shortcut now (Act V)    J completes the current objective (XP and act end included)",
                 "L gives the Tier 2 crowbar now (opens the organizer loot boxes and the port steel box)",
+                "N skips to the ending: midnight on the lighthouse gallery with the lighter and 20 wood (hold E at the fire pit)",
                 "",
                 "TELEPORTS"
             };
