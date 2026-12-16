@@ -355,6 +355,12 @@ namespace Subject22.World
             }
         }
 
+        /// <summary>Objective targets created when play starts, and the scene object each one is placed in.</summary>
+        static readonly Dictionary<string, string> RuntimeTargets = new Dictionary<string, string>
+        {
+            { "Pickup_ConnectorCables", "Zone06_Church" },   // StoryBeats → ChurchCables.Install()
+        };
+
         /// <summary>U3 and S4: the GDD level curve, the XP tables, and every objective's target and condition.</summary>
         private static void CheckProgress(Report r)
         {
@@ -402,7 +408,11 @@ namespace Subject22.World
                 lastAct = Mathf.Max(lastAct, s.act);
                 acts.Add(s.act);
                 r.Check(!string.IsNullOrWhiteSpace(s.text), $"objective {s.id} has no text");
-                r.Check(names.Contains(s.target), $"objective {s.id} ('{s.text}'): its target '{s.target}' isn't in the scene");
+                // Some targets are made when play starts (StoryBeats): check what they are built from instead.
+                if (RuntimeTargets.TryGetValue(s.target, out var builtFrom))
+                    r.Check(names.Contains(builtFrom), $"objective {s.id} ('{s.text}'): its target '{s.target}' is made in play inside '{builtFrom}', which isn't in the scene");
+                else
+                    r.Check(names.Contains(s.target), $"objective {s.id} ('{s.text}'): its target '{s.target}' isn't in the scene");
                 switch (s.kind)
                 {
                     case Subject22.Progress.ObjectiveKind.Item:
